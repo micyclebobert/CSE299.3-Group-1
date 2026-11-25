@@ -186,7 +186,7 @@
           <button id="btn-run">Run</button>
           <button id="btn-breakpoint">Toggle BP</button>
           <button id="btn-run-to-bp">Run to BP</button>
-          <label for="bp-column" class="toolbar-label">Breakpoint column:</label><input id="bp-column" type="number" value="0" min="0" style="width:50px" aria-label="Breakpoint column index">
+          <label for="bp-step" class="toolbar-label">Breakpoint step:</label><input id="bp-step" type="number" value="0" min="0" style="width:50px" aria-label="Breakpoint step index">
           <label for="timeline-scrub" class="toolbar-label">Timeline:</label><input id="timeline-scrub" type="range" min="0" max="0" style="width:150px" aria-label="Timeline scrubber">
           <div id="breakpoint-list" class="breakpoint-list" aria-label="Breakpoints"></div>
           <div class="small">Step k = state after column k-1; breakpoint at step k halts before column k.</div>
@@ -203,6 +203,9 @@
     </aside>
   </div>
 
-  <script type="module" src="./src/ui/browserApp.js"></script>
+  <script type="module">
+    import { browserApp } from './src/ui/browserApp.js';
+    browserApp();
+  </script>
 </body>
 </html>

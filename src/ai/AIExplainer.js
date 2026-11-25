@@ -187,10 +187,11 @@ export class AIExplainer {
     const cache = options.cache;
     const canonicalJson = options.canonicalJson;
     const stateIdentity = options.stateIdentity;
+    const model = options.model || DEFAULT_MODEL;
     const cacheKeyInput =
       stateIdentity !== undefined && canonicalJson
-        ? `${canonicalJson}|${stateIdentity}`
-        : canonicalJson;
+        ? `${canonicalJson}|${stateIdentity}|${model}`
+        : `${canonicalJson}|${model}`;
     const cacheKey =
       cache && canonicalJson ? Cache.computeKey(cacheKeyInput) : null;
 

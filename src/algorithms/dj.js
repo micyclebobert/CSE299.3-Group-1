@@ -51,3 +51,5 @@ export function deutschJozsa(n, oracleGates) {
   columns.push(new GateColumn({ gates: finalGates }));
   return new Circuit({ numQubits: n + 1, columns });
 }
+
+export { deutschJozsa as dj };

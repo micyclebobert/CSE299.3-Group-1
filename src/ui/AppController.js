@@ -1,12 +1,14 @@
 import { encode as urlEncode, decode as urlDecode } from '../circuit/URLCodec.js';
 import { evaluate as evaluateLimits, MAX_EPHEMERAL_QUBITS } from '../sim/limits.js';
-import { placementMethods } from './app-controller-placement.js';
-import { gatesMethods } from './app-controller-gates.js';
-import { structureMethods } from './app-controller-structure.js';
-import { debuggerMethods } from './app-controller-debugger.js';
-import { inspectorMethods } from './app-controller-inspector.js';
-import { shotsMethods } from './app-controller-shots.js';
+import { appControllerPlacement } from './app-controller-placement.js';
+import { appControllerGates } from './app-controller-gates.js';
+import { appControllerStructure } from './app-controller-structure.js';
+import { appControllerDebugger } from './app-controller-debugger.js';
+import { appControllerInspector } from './app-controller-inspector.js';
+import { appControllerShots } from './app-controller-shots.js';
 export class AppController {
+  // Properties prefixed with `_` are private and must not be accessed directly
+  // from browser views or tests. Use the public getters below instead.
   constructor({
     history, interaction, catalog, theme, Inspector,
     Debugger, DebuggerUI,
@@ -54,9 +56,17 @@ export class AppController {
   onInspector(cb) { this._inspectorCb = cb; }
   onCode(cb) { this._codeCb = cb; }
   notify() {
-    if (this._renderCb) this._renderCb();
-    if (this._inspectorCb) this._inspectorCb();
-    if (this._codeCb) this._codeCb();
+    const payload = {
+      circuit: this._currentCircuit,
+      purity: this._inspector ? this.purityGammas() : null,
+      selectedCell: this.getSelectedCell(),
+      currentVirtualColumn: this.getCurrentVirtualColumn(),
+      breakpoints: this.getBreakpoints(),
+      pointer: this._pointer ? { ...this._pointer } : { x: 0, y: 0 },
+    };
+    if (this._renderCb) this._renderCb(payload);
+    if (this._inspectorCb) this._inspectorCb(payload);
+    if (this._codeCb) this._codeCb(payload);
   }
   refreshDebuggerTimeline() {
     this.notify();
@@ -134,12 +144,32 @@ export class AppController {
   get catalog() { return this._catalog; }
   get canUndo() { return this._history.canUndo(); }
   get canRedo() { return this._history.canRedo(); }
+  // aiBuilder/ioAnalyzer/cache are feature instances with their own controlled APIs.
   get aiBuilder() { return this._aiBuilder; }
   get ioAnalyzer() { return this._ioAnalyzer; }
   get cache() { return this._cache; }
   get builderNumQubits() { return this._aiBuilder ? this._aiBuilder.numQubits : 0; }
-  get debuggerUI() { return this._debuggerUI; }
-  get debugger() { return this._debugger; }
+  get debuggerUI() {
+    if (!this._debuggerUI) return null;
+    return {
+      getCurrentStep: () => this._debuggerUI.getCurrentStep(),
+      getTotalSteps: () => this._debuggerUI.getTotalSteps(),
+      isAtStart: () => this._debuggerUI.isAtStart(),
+      isAtEnd: () => this._debuggerUI.isAtEnd(),
+    };
+  }
+  get debugger() {
+    if (!this._debugger) return null;
+    return {
+      getCurrentStep: () => this._debugger.getCurrentStep(),
+      getTotalSteps: () => this._debugger.getTotalSteps(),
+      isAtStart: () => this._debugger.isAtStart(),
+      isAtEnd: () => this._debugger.isAtEnd(),
+      getMode: () => this._debugger.getMode(),
+      getNumQubits: () => this._debugger.getNumQubits(),
+      getTimelineSummary: () => this._debugger.getTimelineSummary(),
+    };
+  }
   setBuilderNumQubits(numQubits) {
     if (this._aiBuilder) this._aiBuilder.setNumQubits(numQubits);
   }
@@ -228,4 +258,4 @@ export class AppController {
   _status(msg) { if (this._statusEl) this._statusEl.textContent = msg; }
   setStatus(msg) { this._status(msg); }
 }
-Object.assign(AppController.prototype, placementMethods, gatesMethods, structureMethods, debuggerMethods, inspectorMethods, shotsMethods);
+Object.assign(AppController.prototype, appControllerPlacement, appControllerGates, appControllerStructure, appControllerDebugger, appControllerInspector, appControllerShots);

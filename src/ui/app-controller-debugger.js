@@ -1,4 +1,4 @@
-export const debuggerMethods = {
+export const appControllerDebugger = {
   simulate() {
     if (!this._stepTrace) return;
     if (this._debugger) {
@@ -91,6 +91,20 @@ export const debuggerMethods = {
     return this.getBreakpoints().map((col) => ({ column: col, active: col === step }));
   },
   hasBreakpoint(col) { return this._debugger?.hasColumnBreakpoint(col) ?? false; },
+  addStepBreakpoint(step) {
+    if (!this._debugger || !this._validBreakpointCol(step)) { this._status(`Invalid breakpoint step ${step}.`); return false; }
+    try { return this._debugger.addStepBreakpoint(step); } catch (err) { this._status(`Invalid breakpoint step ${step}: ${err.message}`); return false; }
+  },
+  removeStepBreakpoint(step) {
+    if (!this._debugger || !this._validBreakpointCol(step)) { this._status(`Invalid breakpoint step ${step}.`); return false; }
+    return this._debugger.removeStepBreakpoint(step);
+  },
+  toggleStepBreakpoint(step) {
+    if (!this._debugger || !this._validBreakpointCol(step)) { this._status(`Invalid breakpoint step ${step}.`); return false; }
+    try { return this._debugger.toggleStepBreakpoint(step); } catch (err) { this._status(`Invalid breakpoint step ${step}: ${err.message}`); return false; }
+  },
+  getStepBreakpoints() { return this._debugger?.getStepBreakpoints() ?? []; },
+  hasStepBreakpoint(step) { return this._debugger?.hasStepBreakpoint(step) ?? false; },
   getDebuggerStep() { return this._debuggerUI?.getCurrentStep() ?? 0; },
   getDebuggerTotal() { return this._debuggerUI?.getTotalSteps() ?? 0; },
   isDebuggerAtStart() { return this._debuggerUI?.isAtStart() ?? true; },
@@ -107,3 +121,4 @@ export const debuggerMethods = {
   isAtStart() { return this._stepTrace ? this._stepTrace.step === 0 : true; },
   isAtEnd() { return this._stepTrace ? this._stepTrace.step >= this._stepTrace.scheduleLength : true; },
 };
+export { appControllerDebugger as debuggerMethods };

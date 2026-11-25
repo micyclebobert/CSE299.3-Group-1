@@ -22,7 +22,7 @@ export function initDebuggerView(app, stepCurrent, stepTotal, breakpointListEl) 
   });
 
   document.getElementById('btn-breakpoint').addEventListener('click', () => {
-    const col = parseInt(document.getElementById('bp-column').value, 10) || 0;
+    const col = parseInt(document.getElementById('bp-step').value, 10) || 0;
     app.toggleBreakpoint(col);
     refreshTimeline();
   });

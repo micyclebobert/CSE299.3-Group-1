@@ -1,7 +1,7 @@
 import { StateVector } from '../core/StateVector.js';
 import { sampleHistogram } from '../measurement/measurement.js';
 
-export const shotsMethods = {
+export const appControllerShots = {
   setShots(shots) {
     const value = Number(shots);
     if (!Number.isFinite(value) || value < 1) { this._status(`Invalid shots value ${shots}. Keeping ${this._shots}.`); return; }
@@ -21,3 +21,4 @@ export const shotsMethods = {
     return sampleHistogram(state, this._shots);
   },
 };
+export { appControllerShots as shotsMethods };

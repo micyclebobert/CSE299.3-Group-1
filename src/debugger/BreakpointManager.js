@@ -67,6 +67,30 @@ export class BreakpointManager {
     this.#columnBreakpoints.clear();
   }
 
+  addStepBreakpoint(step) {
+    return this.addColumnBreakpoint(step);
+  }
+
+  removeStepBreakpoint(step) {
+    return this.removeColumnBreakpoint(step);
+  }
+
+  toggleStepBreakpoint(step) {
+    return this.toggleColumnBreakpoint(step);
+  }
+
+  hasStepBreakpoint(step) {
+    return this.hasColumnBreakpoint(step);
+  }
+
+  getStepBreakpoints() {
+    return this.getColumnBreakpoints();
+  }
+
+  clearStepBreakpoints() {
+    this.clearColumnBreakpoints();
+  }
+
   addPredicateBreakpoint(id, predicate) {
     if (typeof id !== 'string' || id.length === 0) {
       throw new TypeError('Predicate breakpoint id must be a non-empty string');

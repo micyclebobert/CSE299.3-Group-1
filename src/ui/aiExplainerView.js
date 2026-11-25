@@ -33,7 +33,8 @@ function summarizeAtBoundary(app, sparseSummary, boundary, vcs) {
   // so the trace is never permanently mutated.
   const summaries = [];
   for (const vc of vcs) {
-    const state = app.getStateAtStep(Math.min(vc, targetStep));
+    const stateStep = boundary.kind == 'final' ? targetStep : Math.min(vc + 1, targetStep);
+    const state = app.getStateAtStep(stateStep);
     if (!state) continue;
     summaries[vc] = sparseSummary.summarize(state);
   }

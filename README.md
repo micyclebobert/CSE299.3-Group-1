@@ -59,16 +59,16 @@ The goal is a simulator that is **numerically correct**, **efficient**, and **in
 | Gate application on target qubits only | Committed | ✅ Done | n/a (headless core) |
 | Measurement and repeated-shot sampling | Committed | ✅ Done | ✅ Done (implemented) |
 | At least three of Deutsch–Jozsa, Grover, QFT | Committed | ✅ Done | n/a (headless core) |
-| Custom drag-and-drop circuit editor | Committed | ✅ Done | ✅ Done (implemented) |
+| Custom drag-and-drop circuit editor | Committed | ✅ Done | 🟨 In progress |
 | State displays (probabilities, amplitudes, state-vector text, histogram) | Committed | ✅ Done | ✅ Done (implemented) |
 | Extended gates (I, S, T, CZ, SWAP, Toffoli) | Extension | ✅ Done | ✅ Done (implemented) |
 | JSON and URL persistence | Planned | 🟨 In progress | ✅ Done (implemented) |
 | Breakpoints and stepwise inspection | Proposed feature | ✅ Done | ✅ Done (implemented) |
-| Reusable circuit blocks | Proposed feature | ⬜ Planned | ✅ Done (implemented) |
-| Entanglement highlighting | Proposed feature | ⬜ Planned | ✅ Done (implemented) |
+| Reusable circuit blocks | Proposed feature | ⬜ Planned | ⬜ Planned |
+| Entanglement highlighting | Proposed feature | ⬜ Planned | 🟨 In progress |
 | Explainer AI and builder AI | Proposed feature | ✅ Done | ✅ Done (implemented) |
 | I/O Analyzer with causal chain analysis | Proposed feature | ✅ Done | ✅ Done (implemented) |
-| Bloch sphere and density-matrix displays | Deferred | ⬜ Later | ✅ Done (implemented) |
+| Bloch sphere and density-matrix displays | Deferred | ⬜ Later | ⬜ Planned |
 
 *Update this table as work lands: ⬜ Planned → 🟨 In progress → ✅ Done.*
 *Engine = `src/core`, `src/circuit`, `src/sim`, `src/gates` (headless, runs in bare Node). Browser UI = `src/ui`, `src/canvas`, `index.html` (browser acceptance). "n/a" means the component is headless-only.*
@@ -109,14 +109,14 @@ It is also a learning project: the team is implementing quantum circuits and alg
 - **Targeted gate application:** a gate updates only the amplitudes it affects.
 - **Measurement** by repeated-shot sampling with state collapse.
 - **Canonical algorithms** built on the public simulator interface, with at least three of Deutsch–Jozsa, Grover and QFT.
-- **Custom drag-and-drop editor** that drives the simulation core.
+- **Custom gate placement editor (select-then-pointer)** that drives the simulation core.
 - **Browser-only:** open a page and use it. No installation of a quantum SDK, no backend.
 
 ### Proposed (aimed for, not guaranteed)
 
 - 🔴 **Breakpoint-based stepwise inspection:** pause the simulation at a chosen column and examine the state.
-- 🧩 **Reusable circuit blocks:** save a subcircuit and use it as a single block. While paused, select a subcircuit or place a breakpoint inside it to see how those gates transform their current input.
-- 🌈 **Entanglement highlighting:** distinct visual cues for qubits whose joint state is entangled.
+- 🧩 **Reusable circuit blocks:** save a subcircuit and use it as a single block. While paused, select a subcircuit or place a breakpoint inside it to see how those gates transform their current input. (proposed — not yet implemented in the browser UI)
+- 🌈 **Entanglement highlighting:** distinct visual cues for qubits whose joint state is entangled. (proposed — not yet implemented in the browser UI)
 - 🤖 **AI module:**
   - *Explainer:* turns a circuit into a textual description.
   - *Builder:* turns a textual description into a circuit.

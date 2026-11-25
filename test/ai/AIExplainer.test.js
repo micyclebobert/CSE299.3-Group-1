@@ -118,7 +118,7 @@ describe('AIExplainer', () => {
   it('cache hit returns cached value without calling fetch', async () => {
     const fetchMock = mockFetch(okResponse('should not be called'));
     const cache = new Cache();
-    const key = Cache.computeKey('some-json');
+    const key = Cache.computeKey('some-json|qwen2.5:3b');
     cache.set(key, 'cached explanation');
     const explainer = new AIExplainer();
     const result = await explainer.explain(
@@ -141,7 +141,7 @@ describe('AIExplainer', () => {
       2,
       { cache, canonicalJson: 'some-json' }
     );
-    const key = Cache.computeKey('some-json');
+    const key = Cache.computeKey('some-json|qwen2.5:3b');
     assert.equal(cache.get(key), 'new explanation');
   });
 

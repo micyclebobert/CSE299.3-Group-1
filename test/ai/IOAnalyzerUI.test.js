@@ -53,7 +53,8 @@ describe('IOAnalyzerUI', () => {
     assert.equal(ui.status, 'ok');
     assert.equal(ui.error, null);
     assert.equal(ui.cacheHit, false);
-    assert.equal(ui.cacheKey.length, 64);
+    assert.equal(ui.cacheKey.length, 67);
+    assert.ok(ui.cacheKey.startsWith("io:"), "cache key is namespaced");
     assert.deepEqual(ui.inputRows, [0]);
     assert.deepEqual(ui.outputRows, [0, 1]);
     assert.deepEqual(ui.analysis.inputAffectedColumns, [0, 1]);
@@ -264,7 +265,7 @@ describe('IOAnalyzerUI', () => {
     ui.setOutputRows([0, 1]);
     ui.analyze(bellInstructions, undefined);
     assert.equal(ui.cacheHit, false);
-    assert.match(ui.cacheKey, /^[0-9a-f]{64}$/);
+    assert.match(ui.cacheKey, /^io:[0-9a-f]{64}$/);
   });
 
   it('non-array instructions throw TypeError', () => {

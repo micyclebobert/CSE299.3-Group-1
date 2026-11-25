@@ -122,7 +122,7 @@ export function initInspectorHistogramView(app, containerEl) {
       cap.style.color = theme.warning;
       cap.style.textAlign = 'center';
       cap.style.marginTop = '4px';
-      cap.textContent = `Showing top ${MAX_BARS} of ${size} outcomes by count; remaining outcomes have 0 or negligible counts.`;
+      cap.textContent = `Showing top ${MAX_BARS} of ${size} outcomes by count; ${size - MAX_BARS} additional outcomes not shown.`;
       histEl.appendChild(cap);
     }
   }

@@ -73,3 +73,5 @@ export function marginals(re, im, n) {
 
   return result;
 }
+
+export { marginals as SparseSummary };

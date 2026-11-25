@@ -2,7 +2,7 @@ import { Circuit } from '../circuit/Circuit.js';
 import { Gate, GateColumn } from '../circuit/GateColumn.js';
 import { gateControlCount, gateNeedsTarget2 } from '../editor/gatePalette.js';
 
-export const placementMethods = {
+export const appControllerPlacement = {
   placeGateAt(column, row, gateName) {
     const limitStatus = this.getQubitLimitStatus(this.numQubits);
     if (!limitStatus.allowed) {
@@ -159,33 +159,5 @@ export const placementMethods = {
     this.clearSelection();
     return { conflict: false };
   },
-  replaceGate(column, row, gateName) {
-    const circuit = this._currentCircuit;
-    const n = circuit.numQubits;
-    if (!Number.isInteger(column) || column < 0 || column >= circuit.columns.length || !Number.isInteger(row) || row < 0 || row >= n) {
-      this._status(`Invalid replace coordinates column=${column} row=${row}.`);
-      return { conflict: true, reason: 'coordinate out of range' };
-    }
-    const entry = this._catalog.find((e) => e.name === gateName);
-    if (!entry) {
-      this._status(`Unknown gate: ${gateName}.`);
-      return { conflict: true, reason: 'unknown gate' };
-    }
-    const result = this._interaction.replaceGate(circuit, column, row, entry);
-    if (result.conflict) {
-      this._status(result.reason);
-      return { conflict: true, reason: result.reason };
-    }
-    this._setCircuit(result.circuit);
-    this.draw();
-    this.notify();
-    this._selectedColumn = column;
-    this._selectedRow = row;
-    return { conflict: false };
-  },
-  clearSelection() {
-    this._selectedEntry = null;
-    this._selectedColumn = null;
-    this._selectedRow = null;
-  },
 };
+export { appControllerPlacement as placementMethods };

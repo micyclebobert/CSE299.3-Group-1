@@ -1,4 +1,4 @@
-export const inspectorMethods = {
+export const appControllerInspector = {
   probabilities() { return this._inspector ? this._inspector.probabilities() : new Float64Array(0); },
   amplitudes() { return this._inspector ? this._inspector.amplitudes() : []; },
   ketLabels() { return this._inspector ? this._inspector.ketLabels() : []; },
@@ -67,6 +67,11 @@ export const inspectorMethods = {
       purity: this.purityGammas(),
       entropy: this.purityGammas(),
       gamma: this.gammas(),
+      selectedCell: this.getSelectedCell(),
+      currentVirtualColumn: this.getCurrentVirtualColumn(),
+      breakpoints: this.getBreakpoints(),
+      pointer: this._pointer ? { ...this._pointer } : { x: 0, y: 0 },
     });
   },
 };
+export { appControllerInspector as inspectorMethods };

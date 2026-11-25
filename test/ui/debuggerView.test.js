@@ -105,7 +105,7 @@ test('btn-breakpoint toggles breakpoint', () => {
   elements.clear();
   const app = buildApp();
   const btnBreakpoint = globalThis.document.getElementById('btn-breakpoint');
-  const bpColumn = globalThis.document.getElementById('bp-column');
+  const bpColumn = globalThis.document.getElementById('bp-step');
   bpColumn.value = '1';
   initDebuggerView(app, makeElement(), makeElement());
   btnBreakpoint.listeners.get('click')[0]();

@@ -115,15 +115,15 @@ const inspUIMod = await loadLeaf('./inspector/InspectorUI.js');
 const { InspectorUI } = inspUIMod;
 
 const aiMod = await loadLeaf('./ai/registry.js');
-const { registry } = aiMod;
+const registry = aiMod?.registry;
 
-const AIExplainer = await registry.get('AIExplainer');
-const IOAnalyzer = await registry.get('IOAnalyzer');
-const AIBuilder = await registry.get('AIBuilder');
-const SparseSummary = await registry.get('SparseSummary');
-const AIBuilderUI = await registry.get('AIBuilderUI');
-const IOAnalyzerUI = await registry.get('IOAnalyzerUI');
-const Cache = await registry.get('Cache');
+const AIExplainer = registry ? await registry.get('AIExplainer') : undefined;
+const IOAnalyzer = registry ? await registry.get('IOAnalyzer') : undefined;
+const AIBuilder = registry ? await registry.get('AIBuilder') : undefined;
+const SparseSummary = registry ? await registry.get('SparseSummary') : undefined;
+const AIBuilderUI = registry ? await registry.get('AIBuilderUI') : undefined;
+const IOAnalyzerUI = registry ? await registry.get('IOAnalyzerUI') : undefined;
+const Cache = registry ? await registry.get('Cache') : undefined;
 
 const cache = Cache ? new Cache() : null;
 

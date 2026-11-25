@@ -181,4 +181,11 @@ Object.assign(Debugger.prototype, {
   clearAllBreakpoints() {
     this.breakpointManager.clearAll();
   },
+
+  /**
+   * Clear all step breakpoints (alias for clearColumnBreakpoints; virtual columns == state steps).
+   */
+  clearStepBreakpoints() {
+    this.breakpointManager.clearColumnBreakpoints();
+  },
 });

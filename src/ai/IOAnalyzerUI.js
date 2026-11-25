@@ -76,6 +76,7 @@ export class IOAnalyzerUI {
   #error;
   #cacheHit;
   #cacheKey;
+  #cachePrefix = 'io:';
   #cache;
   #callbacks;
 
@@ -232,9 +233,9 @@ export class IOAnalyzerUI {
       stateIdentity = `final@step=${traceStep}`;
       effectiveStepTrace = this.#makeFinalStepTrace(scheduleLength);
     } else {
-      step = this.#selectedStep !== null
-        ? this.#selectedStep
-        : traceStep;
+      step = options.selectedStep !== null && options.selectedStep !== undefined
+        ? options.selectedStep
+        : (this.#selectedStep !== null ? this.#selectedStep : traceStep);
       if (step > scheduleLength) {
         this.#setError(`step ${step} exceeds schedule length ${scheduleLength}`);
         this.#notifyChange();
@@ -244,9 +245,9 @@ export class IOAnalyzerUI {
       effectiveStepTrace = this.#makeStepBoundaryStepTrace(stepTrace, step, scheduleLength);
     }
 
-    this.#cacheKey = Cache.sha256Hex(
+    this.#cacheKey = `${this.#cachePrefix}${Cache.sha256Hex(
       `${JSON.stringify({ instructions, inputRows: this.#inputRows, outputRows: this.#outputRows, numQubits })}|${boundary}|${stateIdentity}|${ANALYSIS_CACHE_VERSION}`
-    );
+    )}`;
     this.#callbacks.onAnalyzeStart(this.getStateSnapshot());
 
     if (this.#cache.has(this.#cacheKey)) {
@@ -305,7 +306,7 @@ export class IOAnalyzerUI {
     this.#error = null;
   }
 
-  clearCache() { this.#cache.clear(); }
+  clearCache() { this.#cache.clearByPrefix(this.#cachePrefix); }
 
   reset() {
     this.#inputRows = [];

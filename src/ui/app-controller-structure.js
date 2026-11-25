@@ -3,7 +3,7 @@ import { flattenCircuit, scheduleColumns } from '../circuit/Flatten.js';
 import { StepTrace } from '../sim/StepTrace.js';
 import { Gate, GateColumn } from '../circuit/GateColumn.js';
 
-export const structureMethods = {
+export const appControllerStructure = {
   resetCircuit(numQubits = 2) {
     const limitStatus = this.getQubitLimitStatus(numQubits);
     if (!limitStatus.allowed) {
@@ -155,4 +155,4 @@ export const structureMethods = {
     return { conflict: false };
   },
 };
-
+export { appControllerStructure as structureMethods };

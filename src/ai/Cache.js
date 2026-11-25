@@ -201,6 +201,16 @@ export class Cache {
   }
 
   /**
+   * Remove all entries whose keys start with `prefix`, preserving cache identity.
+   *  {string} prefix
+   **/
+  clearByPrefix(prefix) {
+    for (const key of this.#store.keys()) {
+      if (key.startsWith(prefix)) this.#store.delete(key);
+    }
+  }
+
+  /**
    * Compute the content-addressed cache key for an explanation.
    * @param {string} canonicalJson
    * @param {string} [schemaVersion]
