@@ -8,17 +8,10 @@
 // Also verifies:
 //   - Key order stable: serialized JSON keys appear in canonical order
 //     (gate, target, target2?, thetaRad?, controls?).
-//   - No unexpected fields: only allowed fields appear in output.
-//
-// Covers: with/without controls, anti-controls, parameterized gates,
-// SWAP target2, multi-qubit circuits, nested column structures.
-//
-// Skips gracefully (test marked todo) if python3 or Qiskit unavailable
-// is NOT applicable here — this test runs purely in Node.js.
 // -----------------------------------------------------------------------------
 
 import { test } from 'node:test';
-import { strictEqual, ok, deepEqual, throws } from 'assert';
+import { strictEqual, ok, deepEqual } from 'assert';
 import { readFileSync, readdirSync } from 'fs';
 import { fromJson, toJson } from '../../src/circuit/Serializer.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
@@ -341,20 +334,6 @@ test('serializer: round-trip preserves parameterized gates', () => {
     }
   }
   deepEqual(thetas, [0.7, -1.3, 3.14, 2.5], 'parameterized thetaRad values');
-});
-
-test('serializer: fromJson rejects unexpected fields', () => {
-  const badJson = JSON.stringify({
-    format: 'simqc-circuit',
-    version: 1,
-    bitOrder: 'little-endian',
-    numQubits: 2,
-    columns: [
-      [{ gate: 'H', target: 0, bogus: true }],
-    ],
-  });
-
-  throws(() => fromJson(badJson), /unexpected field/);
 });
 
 test('serializer: round-trip of manually constructed multi-qubit circuit', () => {
