@@ -56,7 +56,7 @@ export class AIBuilderUI {
     this.#error = null;
     this.#cacheHit = null;
     this.#cacheKey = null;
-    this.#cache = options.cache instanceof Cache ? options.cache : new Cache();
+    this.#cache = options.cache instanceof Cache ? options.cache : null;
     const cb = defaultCallbacks();
     for (const key of Object.keys(cb)) {
       if (typeof options[key] === 'function') {
@@ -186,7 +186,8 @@ export class AIBuilderUI {
     );
     this.#callbacks.onBuildStart(this.getStateSnapshot());
 
-    if (this.#cache.has(this.#cacheKey)) {
+    const useCache = this.#cache !== null;
+    if (useCache && this.#cache.has(this.#cacheKey)) {
       const cached = this.#cache.get(this.#cacheKey);
       this.#applyCached(cached);
       this.#cacheHit = true;
@@ -196,7 +197,9 @@ export class AIBuilderUI {
     }
 
     this.#cacheHit = false;
-    this.#callbacks.onCacheMiss(this.#cacheKey, this.getStateSnapshot());
+    if (useCache) {
+      this.#callbacks.onCacheMiss(this.#cacheKey, this.getStateSnapshot());
+    }
 
     let result;
     try {
@@ -215,12 +218,14 @@ export class AIBuilderUI {
       this.#circuit = result.circuit;
       this.#generatedJson = result.json;
       this.#error = null;
-      this.#cache.set(this.#cacheKey, {
-        ok: true,
-        circuit: result.circuit,
-        json: result.json,
-        model: result.model,
-      });
+      if (useCache) {
+        this.#cache.set(this.#cacheKey, {
+          ok: true,
+          circuit: result.circuit,
+          json: result.json,
+          model: result.model,
+        });
+      }
       this.#callbacks.onBuildOk(this.getStateSnapshot());
     } else {
       this.#status = STATUS_ERROR;
@@ -241,9 +246,7 @@ export class AIBuilderUI {
     this.#error = null;
   }
 
-  clearCache() {
-    this.#cache.clear();
-  }
+  clearCache() { if (this.#cache) this.#cache.clear(); }
 
   reset() {
     this.#prompt = '';

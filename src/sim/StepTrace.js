@@ -15,9 +15,8 @@
 // (gates are resolved via the registry injected from circuit/).
 // =============================================================================
 
-import { StateVector } from '../core/StateVector.js';
-import { applyColumn } from './step-trace-apply.js';
-import { toleranceFor, compareStates } from './step-trace-compare.js';
+import { applyColumn } from './stepTraceApply.js';
+import { toleranceFor, compareStates } from './stepTraceCompare.js';
 import { evaluate as evaluateLimits } from './limits.js';
 
 export class StepTrace {

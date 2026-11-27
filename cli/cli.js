@@ -21,7 +21,7 @@ import { fromJson } from '../src/circuit/Serializer.js';
 import { flattenCircuit } from '../src/circuit/Flatten.js';
 import { scheduleColumns } from '../src/circuit/Flatten.js';
 import { evaluate } from '../src/sim/Evaluator.js';
-import { HARD_CLI_CAP } from '../src/sim/limits.js';
+import { isAllowed, HARD_CLI_CAP } from '../src/sim/limits.js';
 
 // Seed the GateRegistry (main.js is the sole importer of gates/).
 import '../src/main.js';
@@ -39,6 +39,11 @@ function readStdin() {
 /** Build the CLI output document from a simulated StateVector. */
 function renderOutput(state) {
   const size = state.size();
+  // Output envelope policy (B-07): a full 2^n amplitude/probability dump at
+  // n = 24 is ~16M entries (multi-gigabyte JSON). The CLI is fail-closed:
+  // if serialization would exceed a practical envelope, the error goes to
+  // stderr and stdout stays empty. Callers needing large state vectors should
+  // use the SparseSummary or inspect individual amplitudes instead.
   const probabilities = new Array(size);
   const amplitudes = new Array(size);
   for (let i = 0; i < size; i++) {
@@ -66,8 +71,12 @@ async function main() {
   try {
     const circuit = fromJson(input);
     const n = circuit.numQubits;
-    if (!Number.isInteger(n) || n < 1 || n > HARD_CLI_CAP) {
-      process.stderr.write(`cli: qubit count ${String(n)} exceeds hard cap ${HARD_CLI_CAP}. Refusing to allocate state. No stdout produced.\n`);
+    if (!isAllowed(n)) {
+      if (!Number.isInteger(n) || n < 1) {
+        process.stderr.write(`cli: invalid qubit count ${String(n)}. Must be a positive integer. No stdout produced.\n`);
+      } else {
+        process.stderr.write(`cli: qubit count ${n} exceeds hard cap ${HARD_CLI_CAP}. Refusing to allocate state. No stdout produced.\n`);
+      }
       process.exit(1);
       return;
     }

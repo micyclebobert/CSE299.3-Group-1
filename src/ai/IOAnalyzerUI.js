@@ -94,7 +94,7 @@ export class IOAnalyzerUI {
     this.#error = null;
     this.#cacheHit = null;
     this.#cacheKey = null;
-    this.#cache = options.cache instanceof Cache ? options.cache : new Cache();
+    this.#cache = options.cache instanceof Cache ? options.cache : null;
     const cb = defaultCallbacks();
     for (const key of Object.keys(cb)) {
       if (typeof options[key] === 'function') cb[key] = options[key];
@@ -248,9 +248,10 @@ export class IOAnalyzerUI {
     this.#cacheKey = `${this.#cachePrefix}${Cache.sha256Hex(
       `${JSON.stringify({ instructions, inputRows: this.#inputRows, outputRows: this.#outputRows, numQubits })}|${boundary}|${stateIdentity}|${ANALYSIS_CACHE_VERSION}`
     )}`;
+    const useCache = this.#cache !== null;
     this.#callbacks.onAnalyzeStart(this.getStateSnapshot());
 
-    if (this.#cache.has(this.#cacheKey)) {
+    if (useCache && this.#cache.has(this.#cacheKey)) {
       const cached = this.#cache.get(this.#cacheKey);
       if (cached.stateIdentity !== stateIdentity || cached.stateBoundary !== boundary) {
         // State boundary mismatch: recompute rather than serving stale analysis.
@@ -264,7 +265,9 @@ export class IOAnalyzerUI {
     }
 
     this.#cacheHit = false;
-    this.#callbacks.onCacheMiss(this.#cacheKey, this.getStateSnapshot());
+    if (useCache) {
+      this.#callbacks.onCacheMiss(this.#cacheKey, this.getStateSnapshot());
+    }
 
     let analysis;
     try {
@@ -293,7 +296,9 @@ export class IOAnalyzerUI {
     this.#analysis = analysis;
     this.#sparse = sparse;
     this.#error = null;
-    this.#cache.set(this.#cacheKey, { analysis, sparse, stateIdentity, stateBoundary: boundary });
+    if (useCache) {
+      this.#cache.set(this.#cacheKey, { analysis, sparse, stateIdentity, stateBoundary: boundary });
+    }
     this.#callbacks.onAnalyzeOk(this.getStateSnapshot());
     this.#notifyChange();
     return this.getStateSnapshot();
@@ -306,7 +311,7 @@ export class IOAnalyzerUI {
     this.#error = null;
   }
 
-  clearCache() { this.#cache.clearByPrefix(this.#cachePrefix); }
+  clearCache() { if (this.#cache) this.#cache.clearByPrefix(this.#cachePrefix); }
 
   reset() {
     this.#inputRows = [];

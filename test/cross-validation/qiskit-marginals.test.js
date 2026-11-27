@@ -18,7 +18,7 @@ import { spawnSync } from 'child_process';
 import { resolvePythonEnv } from './python_env.js';
 import { fromJson } from '../../src/circuit/Serializer.js';
 import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
-import { marginals } from '../../src/core/SparseSummary.js';
+import { marginals } from '../../src/ai/SparseSummary.js';
 import { evaluate } from '../../src/sim/Evaluator.js';
 // Seed the GateRegistry so evaluate() can resolve gate IDs.
 import '../../src/main.js';

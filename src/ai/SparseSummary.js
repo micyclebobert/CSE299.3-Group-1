@@ -8,6 +8,10 @@
 
 const PROB_THRESHOLD_DEFAULT = 1e-4;
 const TOP_K_DEFAULT = 16;
+const TOP_K_MAX = 16;
+const PROB_THRESHOLD_MIN = 1e-4;
+const SL_MIN = 0;
+const SL_MAX = 0.5;
 
 /**
  * Format a little-endian basis index as a big-endian ket label.
@@ -67,7 +71,8 @@ function computeMarginals(re, im, numQubits) {
     }
     const rho11 = 1.0 - rho00;
     const gamma = rho00 * rho00 + rho11 * rho11 + 2.0 * (rho01Re * rho01Re + rho01Im * rho01Im);
-    marginals[q] = { row: q, rho00, sl: 1.0 - gamma };
+    const sl = Math.min(SL_MAX, Math.max(SL_MIN, 1.0 - gamma));
+    marginals[q] = { row: q, rho00, rho11, rho01: { re: rho01Re, im: rho01Im }, gamma, sl: sl, S_L: sl };
   }
   return marginals;
 }
@@ -83,6 +88,8 @@ function computeMarginals(re, im, numQubits) {
 function sparseSummary(state, k = TOP_K_DEFAULT, probThreshold = PROB_THRESHOLD_DEFAULT) {
   const numQubits = state.numQubits();
   const size = state.size();
+  const clampedK = Math.min(Math.max(Number.isFinite(k) ? Math.floor(k) : TOP_K_DEFAULT, 1), TOP_K_MAX);
+  const clampedThreshold = Number.isFinite(probThreshold) && probThreshold > 0 ? Math.max(probThreshold, PROB_THRESHOLD_MIN) : PROB_THRESHOLD_MIN;
   const re = new Float64Array(size);
   const im = new Float64Array(size);
   for (let i = 0; i < size; i += 1) {
@@ -95,7 +102,7 @@ function sparseSummary(state, k = TOP_K_DEFAULT, probThreshold = PROB_THRESHOLD_
     const r = re[i];
     const ii = im[i];
     const p = r * r + ii * ii;
-    if (p > probThreshold) {
+    if (p > clampedThreshold) {
       entries.push({
         index: i,
         probability: p,
@@ -106,7 +113,7 @@ function sparseSummary(state, k = TOP_K_DEFAULT, probThreshold = PROB_THRESHOLD_
   }
 
   entries.sort((a, b) => b.probability - a.probability);
-  const topK = entries.slice(0, k).map((e) => ({
+  const topK = entries.slice(0, clampedK).map((e) => ({
     label: ketLabel(e.index, numQubits),
     index: e.index,
     probability: e.probability,
@@ -145,4 +152,8 @@ export class SparseSummary {
   static marginals(re, im, numQubits) {
     return computeMarginals(re, im, numQubits);
   }
+}
+
+export function marginals(re, im, numQubits) {
+  return computeMarginals(re, im, numQubits);
 }

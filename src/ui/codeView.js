@@ -26,3 +26,5 @@ export function initCodeView(app, codeEl) {
     prompt('Shareable URL (copy):', url);
   });
 }
+
+export { initCodeView as codeView };

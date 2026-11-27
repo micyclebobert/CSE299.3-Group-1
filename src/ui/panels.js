@@ -3,6 +3,8 @@ export const PANEL_MAIN = 'main';
 export const PANEL_RIGHT = 'right';
 export const PANEL_BOTTOM = 'bottom';
 
+export const panels = { PANEL_LEFT, PANEL_MAIN, PANEL_RIGHT, PANEL_BOTTOM };
+
 const copyRect = (rect) => ({
   x: rect.x,
   y: rect.y,

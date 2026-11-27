@@ -317,6 +317,8 @@ test('shots: setShots validation and sampleShots returns counts', () => {
   app.setShots(-5);
   strictEqual(app.shots, 1024);
   app.setShots(2.7);
+  strictEqual(app.shots, 1024, 'fractional shots rejected');
+  app.setShots(2);
   strictEqual(app.shots, 2);
   app.setShots(200);
   strictEqual(app.shots, 200);

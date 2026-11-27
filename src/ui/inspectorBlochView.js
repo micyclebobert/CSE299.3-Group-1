@@ -179,3 +179,5 @@ export function projectBloch(v, cx, cy, R) {
   const ty = cy - v.z * R;
   return { tx, ty };
 }
+
+export { initInspectorBlochView as inspectorBlochView };

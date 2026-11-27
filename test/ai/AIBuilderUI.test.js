@@ -47,6 +47,7 @@ describe('AIBuilderUI', () => {
     const events = [];
     const ui = new AIBuilderUI({
       numQubits: 2,
+      cache: new Cache(),
       onChange: (s) => events.push({ name: 'change', status: s.status }),
       onBuildOk: (s) => events.push({ name: 'ok', status: s.status }),
       onBuildStart: (s) => events.push({ name: 'start', status: s.status }),
@@ -76,6 +77,7 @@ describe('AIBuilderUI', () => {
     const hits = [];
     const ui = new AIBuilderUI({
       numQubits: 2,
+      cache: new Cache(),
       onCacheHit: (key) => hits.push(key),
       onCacheMiss: (key) => misses.push(key),
     });
@@ -98,7 +100,7 @@ describe('AIBuilderUI', () => {
   it('reports cache miss on first build', async () => {
     mockFetch(okResponse(JSON.stringify(bellJson)));
     const misses = [];
-    const ui = new AIBuilderUI({ numQubits: 2, onCacheMiss: (key) => misses.push(key) });
+    const ui = new AIBuilderUI({ numQubits: 2, cache: new Cache(), onCacheMiss: (key) => misses.push(key) });
     ui.setPrompt('Bell state on 2 qubits');
     await ui.build();
     assert.equal(misses.length, 1);

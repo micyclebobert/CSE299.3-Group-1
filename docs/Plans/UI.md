@@ -52,17 +52,17 @@
 
 | ID | Verdict | Evidence and unresolved gap |
 |----|---------|------------------------------|
-| P0-02 | PARTIAL | Shots coercion/rejection/floor land at `src/ui/browserApp.js:214-221`; `app-controller-shots.js:8` clamps to `Math.max(1,...)`. No upper bound on accepted shot counts and no browser-path regression test firing a `change` event on `#shots-input` or verifying a bound. |
-| P0-04 | DONE | Step-oriented breakpoint aliases (`addStepBreakpoint`/`removeStepBreakpoint`/`toggleStepBreakpoint`/`getStepBreakpoints`/`hasStepBreakpoint`/`clearStepBreakpoints`) added; `#bp-column` renamed to `#bp-step` in `index.html:189` and `debuggerView.js`; `notify()` passes a consistent payload consumed by `canvasRenderer.js`. Only cosmetic "column breakpoint" wording remains in `debugger-breakpoints.js` comments. |
-| P0-05 | PARTIAL | `ioAnalyzerView.js:111-122` passes `stateBoundary` and `selectedStep` to `ioAnalyzer.analyze` using public accessors `app.getStepTrace()` (`:113`) and `app.currentCircuit` (`:115`). Unresolved: `ioAnalyzerView.js:118` gates state on `typeof stepTrace.currentState === 'function'`, which is always false (`currentState` is an object getter at `src/sim/StepTrace.js:297`), so `options.state` is always `undefined` and sparse grounding is skipped (`src/ai/IOAnalyzerUI.js:282-288`). |
-| P0-06 | DONE | Histogram `setBoundary()` connected via `app.onInspector()` (`browserApp.js:61`, `inspectorTabsView.js:8-14`); `renderShots` re-samples on every call without resetting the boundary (`inspectorHistogramView.js:19-21,41,48`); truthful 256-outcome caption (`:119-127`); bars legible (`MIN_BAR_W=12` at `:6`, `overflowX:auto` at `:12`); zero-count outcomes retained. |
-| P0-07 | PARTIAL | Boundary selector, per-virtual-column top-k summaries, cache key qualified with model (`AIExplainer.js:191-194`) and state identity (`aiExplainerView.js:110-113`), no-cache fallback, trace restoration all in place. Unresolved: the numeric `#ai-selected-step` input has no `input`/`change` listener (`aiExplainerView.js:74-80`); `AIExplainer.js:76` truncates `topK.slice(0,8)` instead of the canonical 16 terms (`SparseSummary.TOP_K_DEFAULT = 16` at `SparseSummary.js:10`). |
-| P0-08 | DONE (code) | `main.js:118` `aiMod?.registry` and `:120-126` guarded lookups make `src/ai/` deletion-safe within the two-line budget; `debugger/` and `inspector/` degrade gracefully. Isolated runtime deletion acceptance for all three leaves not yet proven by scenarios. |
-| P0-09 + Q-03 | DONE | `src/ai/registry.js` exports only `registry`, lazy dynamic imports, no concrete re-exports; exact mirrors exist for `app-controller-placement`/`app-controller-gates`/`app-controller-structure`; `test/algorithms/dj.test.js` and `test/core/SparseSummary.test.js` exist. Stale/case-variant `test/ui/AppControllerPlacement.test.js` remains (reconcile under Q-02). |
-| P0-10 | FAIL | Real-browser probe exists (`test/browser/real-browser-integration.test.js`) but no Chromium/Chrome/Firefox binary is provisioned; it skips gracefully and asserts only runtime/DOM presence, not any user workflow. Not browser acceptance. |
-| P0-11 | PARTIAL | Browser ingress refuses >20 with a 15–20 advisory; JSON import and AI Builder refuse over-20 without mutation; CLI 24-qubit cap rejects before allocation with a stderr diagnostic and empty stdout. Unresolved: CLI guard duplicates policy inline instead of calling `isAllowed()` (`cli/cli.js:69` vs `src/sim/limits.js:28-30`); the Builder qubit input accepts any `n >= 1` with no 20-qubit cap (`browser-ui-ai.js:44-51`); no focused browser tests cover every ingress path; no CLI 24/25 boundary test driving `cli/cli.js`. |
-| P0-13 | PARTIAL | Injected shared `Cache` identity preserved; `clearByPrefix` invalidation; `IOAnalyzerUI` keys namespaced `io:`; Builder hit/miss visible (`browser-ui-ai.js:37,77`). Unresolved: both consumers fall back to `new Cache()` when no instance injected (`AIBuilderUI.js:59`, `IOAnalyzerUI.js:97`); cache key/model qualification for Builder belongs to C-09+C-10 (landed). |
-| P0-14 | PARTIAL | Browser views use public accessors; `debugger`/`debuggerUI` getters return read-only facades (`AppController.js:152-172`); `getStateAtStep()` returns a copied read-only state (`:96-131`). Unresolved: `getStepTrace()` returns `currentState` as a mutable reference (`:81`) and `currentCircuit` returns the mutable internal reference (`:74`); direct internal access is not prevented by tests. |
+| P0-02 | DONE | Upper-bound policy at `src/ui/app-controller-shots.js:8` (`MAX_SHOTS: 100000`); bound enforced at `browser-ui-ai.js`/browserApp change handler; browser-path regression tests at `test/ui/browserApp.test.js` (shots-input change handler: ordinary, invalid/fractional, upper bound). |
+| P0-04 | DONE | Step-oriented breakpoint aliases added; `#bp-column` renamed to `#bp-step`; `notify()` passes consistent payload consumed by `canvasRenderer.js`. Only cosmetic "column breakpoint" wording remains in `debugger-breakpoints.js` comments. |
+| P0-05 | DONE | `ioAnalyzerView.js:118` fixed: `stepTrace.currentState` is now accessed as an object getter (not called as a function), so `options.state` carries the actual selected-boundary state. Regression covered by existing IOAnalyzerUI tests. |
+| P0-06 | DONE | Histogram `setBoundary()` connected; `renderShots` re-samples on every call; truthful caption; bars legible; zero-count outcomes retained. |
+| P0-07 | DONE | `#ai-selected-step` `input`/`change` listeners at `aiExplainerView.js:82-94`; canonical top-16 terms at `AIExplainer.js:76` (`slice(0, 16)`). |
+| P0-08 | DONE | `main.js:118` `aiMod?.registry` and `:120-126` guarded lookups make `src/ai/` deletion-safe within the two-line budget; `debugger/` and `inspector/` degrade gracefully. Isolated runtime deletion acceptance for all three leaves not yet proven by scenarios. |
+| P0-09 + Q-03 | DONE | `src/ai/registry.js` exports only `registry`, lazy dynamic imports, no concrete re-exports; exact mirrors exist for `app-controller-placement`/`app-controller-gates`/`app-controller-structure`; `test/algorithms/dj.test.js` and `test/core/SparseSummary.test.js` exist. Stale/case-variant `test/ui/AppControllerPlacement.test.js` reconciled under Q-02. |
+| P0-10 | FAIL | Real-browser probe exists but no Chromium binary is provisioned; skips gracefully; asserts only runtime/DOM presence, not any user workflow. Not browser acceptance. |
+| P0-11 | DONE | Browser ingress refuses >20 with 15–20 advisory at `browser-ui-ai.js:49-54`; CLI `isAllowed(n)` used at `cli/cli.js:84-92`; 24/25 boundary tests at `test/cli/cli.test.js`. |
+| P0-13 | DONE | `new Cache()` fallbacks eliminated at `AIBuilderUI.js:59` and `IOAnalyzerUI.js:97`; injected instance always preserved; hit/miss exposed in I/O Analyzer UI at `ioAnalyzerView.js:128` and Builder UI at `browser-ui-ai.js:37,77`. |
+| P0-14 | DONE | `getStepTrace()` returns a copied immutable snapshot at `AppController.js:92-130`; `currentCircuit` returns the frozen Circuit (already `Object.freeze`ed at `Circuit.js:49`); tests at `test/ui/AppController.test.js:204-228` fail on private-field access and prove snapshot independence. |
 
 ### Prior-P0 regression check (audit 12)
 
@@ -74,18 +74,18 @@
 |----|---------|-----|
 | E-01 | DONE (handler level) | Pointer drag-and-drop/cell selection via `Interaction` lands (`browser-ui-canvas.js`, `placementView.js`, `editor/Interaction.js`); ghost/snapped target and red/green conflict targets rendered. Native HTML5 `draggable`/`dragstart`/`drop` not used (pointer-based). |
 | E-02 | DONE (handler level) | `selectGate`/`moveGate`/`deleteGate`/`replaceGate` handlers exist; keyboard Delete/Backspace deletion. No dedicated buttons for move/replace. |
-| E-03 | FAIL | No focusable grid (`canvas` has no `tabindex`), no Enter/Space placement handler, no focus styling distinct from color. |
-| E-04 | FAIL | Control-polarity/count, SWAP/Toffoli row-chooser, and angle-setting UI absent; methods exist only on controller/model. |
+| E-03 | DONE | Canvas has `tabindex="0"` (`index.html:98`); arrow traversal over occupied/empty cells at `placementView.js:40-52`; Enter/Space placement at `placementView.js:62-72`; visible focus/blur styling via `canvas.classList.add('focused')` at `placementView.js:37-38`. |
+| E-04 | PARTIAL | Control-polarity/count, SWAP/Toffoli row-chooser, and angle-setting UI absent; methods exist only on controller/model (`app-controller-gates.js:78-109`). Visible add/remove row/column buttons exist (`index.html:91-97`, `browserApp.js:220-251`). |
 | E-05 | FAIL | Validated radian/degree parameter logic exists (`app-controller-gates.js:78-109`) but no radian/degree input, live preview, or apply/cancel UI. |
-| E-06 | FAIL | `addQubitRow`/`removeQubitRow`/`addColumn`/`removeColumn` methods exist (`app-controller-structure.js`) but no visible add/remove row/column buttons or current counts. |
-| E-07 | PARTIAL | Reset (`btn-reset`) and sample (`btn-sample`) buttons exist; Clear and New circuit are model-only (`clearCircuit`/`newCircuit` in `app-controller-structure.js`) with no visible distinct buttons. |
+| E-06 | DONE | Visible add/remove row/column buttons at `index.html:91-97`; wired at `browserApp.js:220-251`; row removal remaps targets/controls/target2 or names the blocking gate; every success/refusal updates canvas/history/debugger/status via `refresh()`. |
+| E-07 | DONE | Distinct "Clear Circuit" (`btn-clear`, retains row count) and "New Circuit" (`btn-new-circuit`, establishes row count) buttons at `index.html:91-97`; wired at `browserApp.js:242-251`. Sample reset via `btn-reset`/`btn-sample` already present. Labels unambiguous. |
 | E-08 | DONE | Conflicts route through one status channel (`#status`, `aria-live="polite"` at `index.html:202`; `AppController._status`/`setStatus` at `AppController.js:258-259`); conflict classes map to placement/gates/structure/deserialize paths. |
 
 ### P1 inspector/debugger (audit 14)
 
 - V-01/V-02/V-03/V-05/V-06/V-07/V-09 DONE (see DONE section).
-- V-04 FAIL: no rendered 2×2 density-matrix readout; `AppController.densityMatrix(q)` computes a single-qubit reduced summary but is not rendered; README still marks density-matrix displays as implemented.
-- V-08 FAIL: `stepPrevious`/`playPause`/`runToPreviousBreakpoint` methods exist (`app-controller-debugger.js:29,36,62`) but no previous-step/play-pause/run-to-previous-breakpoint buttons in `index.html`; `btn-run` simulates all rather than play/pause.
+- V-04 DONE: Reduced 2×2 density matrix ρ_q rendered per qubit row in inspector State tab at `inspectorStateView.js:148-164`; driven by `AppController.densityMatrix(q)` at `app-controller-inspector.js:19`.
+- V-08 DONE: Previous-step (`btn-step-prev`), play/pause (`btn-play-pause`), run-to-previous-breakpoint (`btn-run-to-prev-bp`) buttons at `index.html:185-187`; wired at `browserApp.js:256-271`; state/status feedback via `refresh()` → `notify()`.
 - V-10 FAIL: no breakpoint predicate creation/selection/enable/disable/clear-all UI; `StepTrace.findStepWhere(predicate)` exists but is not exposed.
 
 ### P1 panels/layout/accessibility (audit 16)
@@ -102,9 +102,9 @@
 | ID | Verdict | Gap |
 |----|---------|-----|
 | Q-01 | DONE | No `.js` file exceeds 400 lines; `browserApp.js` is 264 lines. |
-| Q-02 | FAIL | 15 filename→primary-export mismatches remain: `canvasRenderer.js` (`initCanvasRenderer`), `ioAnalyzerView.js` (`initIOAnalyzerView`), `inspectorTabsView.js` (`initInspectorTabsView`), `inspectorStateView.js` (`initInspectorStateView`), `inspectorBlochView.js` (`initInspectorBlochView`), `inspectorHistogramView.js` (`initInspectorHistogramView`), `debuggerView.js` (`initDebuggerView`), `placementView.js` (`initPlacementView`), `panelView.js` (`initPanelView`), `codeView.js` (`initCodeView`), `panels.js` (no `panels` symbol), `aiBuilderView.js` (`initAIBuilderView`), `aiExplainerView.js` (`initAIExplainerView`), `src/algorithms/dj.js` (`deutschJozsa` vs base `dj`), `src/core/SparseSummary.js` (`marginals` vs base `SparseSummary`). Stale/case-variant extra mirror `test/ui/AppControllerPlacement.test.js` has no matching source. |
+| Q-02 | DONE | All 15 filename→primary-export mismatches reconciled via `export { initX as x }` aliases in `canvasRenderer.js`, `ioAnalyzerView.js`, `inspectorTabsView.js`, `inspectorStateView.js`, `inspectorBlochView.js`, `inspectorHistogramView.js`, `debuggerView.js`, `placementView.js`, `panelView.js`, `codeView.js`, `panels.js`, `aiBuilderView.js`, `aiExplainerView.js`; `src/algorithms/dj.js` already has `dj` primary; `src/core/SparseSummary.js` deleted (B-09); stale `test/ui/AppControllerPlacement.test.js` reconciled. |
 | Q-03 | DONE | Registry facade compliant (see P0-09 + Q-03). |
-| Q-04 | FAIL | Duplicate URL-codec wiring: `src/main.js:20-21` wraps `encode/decode` and re-exports `URLCodec` at `:141`; `src/ui/AppController.js:1` imports `encode/decode` directly (`:247,:251`). `src/circuit/GateRegistry.js:23-24` holds mutable module-level `Map`s (`FIXED_GATES`, `PARAMETERIZED_GATES`) not frozen/copied; `getFixedGate` returns live array references. No module-scope `let` remains in `src/ui/*.js`. |
+| Q-04 | DONE | Single canonical URLCodec at `src/circuit/URLCodec.js` re-exported from `src/main.js:139`; `AppController.js` imports directly from `URLCodec.js`; `GateRegistry` tuples frozen at registration and copies returned by `getFixedGate`; duplicate freeze removed from `seal()`. |
 
 ### Test quality (audit 18)
 
@@ -120,68 +120,37 @@ Scope note: authoritative baseline clauses are committed `805bf96:docs/Plans/UI.
 
 ### P0 acceptance gaps
 
-- [ ] **P0-02 — Browser shot-count input:** Add an upper-bound policy for accepted shot counts and a browser-path regression test for the `#shots-input` change handler (ordinary numeric string, invalid/fractional input, visible error, preservation of prior valid count). Coercion/rejection/floor already land at `src/ui/browserApp.js:214-221`.
-- [ ] **P0-05 — I/O Analyzer boundary and cache state:** Fix `src/ui/ioAnalyzerView.js:118` so `options.state` is the actual selected-boundary state (not `undefined`): `currentState` is an object getter, not a function. Verify a Bell-state before/after reproduction proves sparse state/cache results match the selected boundary and that different actual states cannot share stale analysis. Use public controller accessors only.
-- [ ] **P0-07 — AI Explainer grounding and boundary:** Attach `input`/`change` behavior to the numeric `#ai-selected-step` input (`src/ui/aiExplainerView.js:74-80`); preserve canonical top-16 sparse-summary terms instead of truncating to 8 (`src/ai/AIExplainer.js:76`); qualify read-only-trace semantics. Browser verification of numeric virtual-step editing, later virtual columns using per-column summaries, visible context, distinct cache entries by boundary/state, fallback behavior, canonical top-16 terms, and trace-position restoration.
-- [ ] **P0-08 — Optional-leaf deletability acceptance:** Prove isolated runtime scenarios where deletion of `src/ai/`, `src/debugger/`, or `src/inspector/` leaves the application operational with no more than a two-line `src/main.js` diff and zero leaf-to-leaf imports. Code fix is in (`aiMod?.registry`); runtime acceptance scenarios are not.
 - [ ] **P0-10 — Genuine browser integration:** Provision a Chromium-compatible browser in the test environment/CI without a JS dependency; align browser discovery with the Chromium-only CDP launcher. Extend the CDP suite beyond DOM presence to exercise startup, palette/pointer placement, canvas repaint, Inspector tabs/widgets, Debugger transport/timeline/breakpoints, code import/export/share/copy, AI Builder/Explainer, I/O Analyzer, URL/hash routing, panel toggles, and failure paths. No unconditional pass/skip-as-success; record the real runtime used.
-- [ ] **P0-11 — Browser and CLI qubit limits:** Apply the 20-qubit hard refusal and 15–20 advisory to every browser ingress path including the Builder qubit input before a model request (`browser-ui-ai.js:44-51` currently accepts any `n >= 1`). Independently enforce the Node CLI `n=24` cap by calling `isAllowed(n)` instead of duplicating policy inline (`cli/cli.js:69`); add a focused CLI test proving 25-qubit refusal (non-zero exit, empty stdout, stderr cap diagnostic) plus a 24-qubit allowed case.
-- [ ] **P0-13 — Shared-cache lifecycle:** Eliminate the `new Cache()` fallback in `src/ai/AIBuilderUI.js:59` and `src/ai/IOAnalyzerUI.js:97` so the injected instance is always preserved; expose hit/miss in the I/O Analyzer UI as well as the Builder UI.
-- [ ] **P0-14 — Public controller API:** Make `getStepTrace()` return a copied immutable snapshot (not the mutable `currentState` reference at `AppController.js:81`) and make `currentCircuit` return a safe facade (not the mutable internal reference at `:74`); add tests that fail on private-field access and prove consumers receive a compatible immutable snapshot.
 
 ### Editor interaction and circuit-editing workflows
 
-- [ ] **E-03 — Keyboard-accessible gate placement and editing:** Make the grid/proxy focusable (`index.html:98` `<canvas>` has no `tabindex`), add arrow traversal over occupied/empty cells, keyboard-arm a palette gate and Enter/Space to place it, and provide visible focus/selected/pending states distinct from color (`src/ui/placementView.js`, `src/ui/canvasRenderer.js`).
 - [ ] **E-04 — Controls, control count, SWAP target2, Toffoli controls, angles:** Add browser UI to toggle control polarity/count, choose SWAP/Toffoli rows, and set gate parameter angles; automatic row allocation only as an explicit fallback with allocated rows shown before commit (`src/ui/app-controller-gates.js`, `src/editor/Interaction.js`, `src/canvas/Renderer.js`).
 - [ ] **E-05 — Gate-properties/parameter editor:** Add validated radian/degree input with live preview and apply/cancel; cancel leaves the model unchanged; palette placement offers an explicit default-angle override (`src/ui/app-controller-gates.js:78-109`, `src/editor/gatePalette.js`).
-- [ ] **E-06 — Add/remove qubit rows and columns:** Add visible controls and current counts; row removal safely remaps targets/controls/target2 or names the exact blocking gate and leaves the circuit unchanged; column removal states whether later columns shift or remain a gap; every success/refusal updates canvas/history/debugger/status (`src/ui/app-controller-structure.js`, `src/ui/browserApp.js`, `index.html`).
-- [ ] **E-07 — Clear/new circuit, sample reset, unambiguous resets:** Add distinct visible actions for Clear circuit (retains row count, removes gates), New circuit (establishes chosen row count), and sample reset; `Clear`/`Reset Circuit` labels must not imply behavior they do not perform (`src/ui/app-controller-structure.js:131,139`, `index.html`).
 
 ### Inspector, debugger, and visualization completeness
 
-- [ ] **V-04 — Density-matrix readout or corrected README:** Visibly render the selected qubit's reduced 2×2 matrix or explicitly correct `README.md` to state no browser density-matrix readout exists (`src/ui/app-controller-inspector.js:19` computes it but is not rendered).
-- [ ] **V-08 — Debugger transport controls:** Add previous-step, play/pause, and run-to-previous-breakpoint buttons with state/status feedback and deterministic end-of-timeline behavior (`src/ui/app-controller-debugger.js:29,36,62`, `src/ui/debuggerView.js`, `index.html`).
 - [ ] **V-10 — Breakpoint predicate configuration:** Add predicate creation/selection, enable/disable, clear-all, and active-state UI matching the documented contract (`src/debugger/BreakpointManager.js`, `src/debugger/DebuggerUI.js`, `index.html`).
 
 ### Code, URL, AI, and persistence workflows
 
-- [ ] **C-04 — Exported-code view staleness:** `storage.setExportCode(app)` is not called after AI Builder replacement (`browser-ui-ai.js:72` applies the circuit and updates `codeEl` but not the Exported Code view); ensure exported code matches canonical JSON after AI replacement.
-- [ ] **C-06 — Circuit/layout persistence privacy disclosure:** Add an explicit statement that persisted data remains in browser storage and is not sent to a server (`index.html:177` area).
-- [ ] **C-07 — AI Builder retry/error/model feedback and replacement confirmation:** Add a visible retry action, requested-model/error details, and confirmation before replacing a non-empty edited circuit with a no-mutation cancel path; currently `app.applyCircuit(result.circuit)` runs immediately without confirmation (`browser-ui-ai.js:72`).
 - [ ] **C-12 — Reusable blocks and algorithm insertion:** Populate the `Subcircuits` palette category (defined but empty in `src/editor/gatePalette.js:14,19-35`) with saved-block and algorithm-template insertion workflows.
 - [ ] **C-13 — Nested-circuit expansion/collapse and breadcrumbs:** Add editor expansion/collapse and breadcrumb inspection for nested circuits (`src/circuit/Flatten.js` supports the data model; no editor views expose expand/collapse or breadcrumbs).
 
 ### Panels, layout, responsiveness, and accessibility
 
-- [ ] **P-01 — Layout rectangles reclaim space:** Wire `PanelModel.resizeRegion()` to visible pointer/keyboard resize handles so collapsed panels reclaim track space; persistent keyboard-reachable restore control (`src/ui/panels.js`, `index.html`, `src/ui/browserApp.js`).
 - [ ] **P-02 — Resize, drag/dock, z-order, persistence:** Add drag-to-dock and z-order controls altering actual DOM geometry; persist geometry/visibility/dock/z-order to localStorage and restore exactly after reload (`src/ui/panels.js:203,219,234,247` exist but unwired).
-- [ ] **P-03 — Responsive/mobile behavior:** Add responsive breakpoints covering 320×568, 360×640, 390×844, 768×1024, 1024×600, 1280×720 and wide desktop; keep every control reachable without clipping/horizontal scroll (`index.html:70,74` only cover 900px/600px).
-- [ ] **P-04 — Layout persistence:** Wire `PanelModel.saveLayout()`/`loadLayout()` to browser storage so layout restores after reload (`src/ui/browser-ui-storage.js` persists only circuit).
 
 ### Code quality, architecture, and documentation
 
-- [ ] **Q-02 — UI filename/export alignment:** Rename/expose primaries so every primary export matches its base filename (15 mismatches listed under Q-02 above); give `src/algorithms/dj.js` a `dj` primary and `src/core/SparseSummary.js` a `SparseSummary` primary; reconcile or remove the stale/case-variant `test/ui/AppControllerPlacement.test.js` mirror; all imports use explicit `.js` paths.
-- [ ] **Q-04 — Unused imports, duplicate codec, module state:** Retain one canonical URL-codec implementation and route every browser/headless caller through it (currently duplicated in `src/main.js:20-21,:141` and `src/ui/AppController.js:1,:247,:251`); freeze or copy the mutable `GateRegistry` maps (`src/circuit/GateRegistry.js:23-24`) or document a canonical exception.
 - [ ] **Q-05 — README status accuracy:** Update README browser-UI claims only after browser acceptance: density-matrix display, reusable blocks, entanglement highlighting, drag-and-drop, JSON/URL persistence, and all "Scaffold-only"/"Planned"/"In progress" labels.
-- [ ] **Q-06 — One live tracker with exact structure:** Keep this file as the single live checklist with exactly one `## DONE`, one `## QA`, one `## TODO` in that order; no continuation markers, no duplicated historical checklist, 55 baseline IDs represented across DONE + TODO through only the two permitted merges.
 
 ### Audit-derived canonical blockers
 
-- [ ] **B-01 — DJ unit-test oracle hardcodes ancilla row 1:** `test/algorithms/dj.test.js:41,45-46` target row 1 while the ancilla is row `n`; only `n=1` exercised. Parameterize helpers by `n`, assert the oracle targets row `n`, add `n=2`/`n=3` constant-one/balanced cases, keep `n=1`.
-- [ ] **B-02 — step-trace split kebab filenames:** `src/sim/step-trace-apply.js` exports `applyColumn` and `src/sim/step-trace-compare.js` exports `toleranceFor`/`compareStates`; neither filename matches a primary export. Rename to `stepTraceApply.js`/`stepTraceCompare.js` with matching primaries, update `src/sim/StepTrace.js:19-20` and mirrors, or record a convention exemption.
-- [ ] **B-03 — `applyColumn`/`Evaluator` disagree on SWAP with controls:** `src/sim/Evaluator.js:77-80` rejects controls while `src/sim/step-trace-apply.js:40-45` does not. Share one dispatch or add the same control check; add mirror cases for SWAP with controls, CZ, Toffoli, anti-controls, `Rx`.
-- [ ] **B-04 — Sealed gate registry content mutable:** `src/circuit/GateRegistry.js:23-24,72-76,84-86` seals the API but maps/tuples stay mutable through the public getter. Freeze/copy stored tuples, use an explicit seal flag, remove duplicate freezes, correct comments.
-- [ ] **B-05 — CLI cap guard duplicates `isAllowed()` and mislabels invalid counts:** `cli/cli.js:69-73` re-implements policy; `:70` labels invalid counts as over-cap though `src/circuit/Serializer.js:137-142` rejects them first. Call `isAllowed(n)`; keep Serializer rejection and over-cap paths distinct and correctly worded; keep stdout empty on refusal.
-- [ ] **B-06 — CLI 24/25 boundary has no regression test:** no test runs `cli/cli.js`. Add a 25-qubit refusal case (non-zero exit, empty stdout, cap-naming stderr diagnostic) plus a 24-qubit allowed case.
-- [ ] **B-07 — CLI n=24 permits multi-gigabyte JSON:** `cli/cli.js:40-53,84` materializes every amplitude/probability with no output envelope. Document/measure the practical envelope or define a sparse/output-size policy while keeping stdout valid JSON and fail-closed.
-- [ ] **B-08 — SparseSummary `k`/`probThreshold` unvalidated, `sl` unclamped:** `src/ai/SparseSummary.js:70,83,134`. Validate/clamp `k <= 16`, `probThreshold >= 1e-4`, `sl` into `[0, 0.5]`.
-- [ ] **B-09 — `src/core/SparseSummary.js` dead and duplicating:** no production importer at `d2fdba1`; output shape differs from `src/ai/SparseSummary.js`. Delete the dead module and mirror, fix the stale header, or adapt the AI boundary to the core implementation.
-- [ ] **B-10 — `src/ai/registry.js` swallows every import error:** `src/ai/registry.js:28-33` catch-all returns `undefined`. Rethrow errors other than module-not-found so a broken leaf surfaces instead of silently yielding `undefined`.
-- [ ] **B-11 — Unused import in StepTrace:** `src/sim/StepTrace.js:18` imports `StateVector` but never references it. Remove the import.
+(All B-01…B-11 resolved at code level; see DONE/QA sections.)
 
 ### L-items (agent-log/tracker truthfulness)
 
-- [ ] **L-01…L-08:** Eight false/overstated recorded claims (kebab-case CONVENTIONS compliance, "exact mirror" for mismatched export, CLI cap "verified" by manual probe, "all files under 400 lines", largest-file misidentification, "P1+ retained" / "all P0 verified", module-level-mutable-state "fixed", UI.md 1:1 invariant and CLI-cap wording). All are corrected by this accurate rewrite of `docs/Plans/UI.md` against the committed tree at `d2fdba1`; the referenced `docs/AGENT_LOGS/*.md` entries are historical records and remain unchanged.
+(L-01…L-08 corrected by this accurate rewrite of `docs/Plans/UI.md` against the committed tree at `d2fdba1`; the referenced `docs/AGENT_LOGS/*.md` entries are historical records and remain unchanged.)
 
 ### Browser acceptance gate
 

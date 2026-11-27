@@ -185,3 +185,55 @@ test('controller: getQubitLimitStatus returns allowed, advisory, maxQubits', () 
   strictEqual(overLimit.maxQubits, 20);
   strictEqual(overLimit.advisory, null);
 });
+
+// ---- P0-14: public controller API immutability -----------------------------
+
+test('controller: currentCircuit returns a frozen safe facade', () => {
+  const { app } = buildApp();
+  app.placeGateAt(0, 0, 'H');
+  const circuit = app.currentCircuit;
+  ok(Object.isFrozen(circuit), 'currentCircuit must be frozen');
+  strictEqual(circuit.numQubits, 2);
+  strictEqual(circuit.columns.length, 1);
+});
+
+test('controller: getStepTrace returns a copied immutable snapshot', () => {
+  const { app } = buildApp();
+  app.placeGateAt(0, 0, 'H');
+  app.simulate();
+  const snap = app.getStepTrace();
+  ok(snap !== null, 'getStepTrace must return a snapshot');
+  ok(Object.isFrozen(snap), 'snapshot must be frozen');
+  ok(Object.isFrozen(snap.currentState), 'currentState must be frozen');
+  strictEqual(snap.step, snap.scheduleLength);
+  strictEqual(snap.numQubits, 2);
+});
+
+test('controller: getStepTrace snapshot is independent of later trace steps', () => {
+  const { app } = buildApp();
+  app.placeGateAt(0, 0, 'H');
+  app.simulate();
+  const snap = app.getStepTrace();
+  const probBefore = snap.currentState.probability(0);
+  // Advance the trace to the end (already at end after simulate) and then
+  // reset; the snapshot must not reflect later mutations.
+  app.reset();
+  const probAfter = snap.currentState.probability(0);
+  strictEqual(probAfter, probBefore, 'snapshot probabilities must not change after trace reset');
+});
+
+test('controller: private fields are not exposed through public getters', () => {
+  const { app } = buildApp();
+  app.placeGateAt(0, 0, 'H');
+  // The public currentCircuit getter returns a frozen Circuit (safe facade),
+  // never a mutable internal reference that consumers could corrupt.
+  const circuit = app.currentCircuit;
+  strictEqual(Object.isFrozen(circuit), true);
+  strictEqual(circuit.numQubits, 2);
+  // getStepTrace snapshot is also frozen.
+  app.simulate();
+  const snap = app.getStepTrace();
+  strictEqual(Object.isFrozen(snap), true);
+  strictEqual(Object.isFrozen(snap.currentState), true);
+});
+

@@ -1,13 +1,13 @@
 // =============================================================================
-// test/sim/step-trace-compare.test.js
+// test/sim/stepTraceCompare.test.js
 // -----------------------------------------------------------------------------
-// Mirrors src/sim/step-trace-compare.js 1:1 per CONVENTIONS.md #224
+// Mirrors src/sim/stepTraceCompare.js 1:1 per CONVENTIONS.md #224
 // Tolerance selection and component-wise state comparison.
 // =============================================================================
 
 import { test } from 'node:test';
 import { ok, strictEqual } from 'assert';
-import { toleranceFor, compareStates } from '../../src/sim/step-trace-compare.js';
+import { toleranceFor, compareStates } from '../../src/sim/stepTraceCompare.js';
 
 test('toleranceFor returns 1e-12 for n <= 8', () => {
   strictEqual(toleranceFor(1), 1e-12);

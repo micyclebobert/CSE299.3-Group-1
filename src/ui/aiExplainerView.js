@@ -91,6 +91,18 @@ export function initAIExplainerView(app, aiOutput, AIExplainer, sparseSummary, c
     setStateBoundary(boundarySelect.value || 'final', step);
   });
 
+  stepInput.addEventListener('input', () => {
+    if (boundarySelect.value === 'step') {
+      const step = stepInput.value === '' ? 0 : parseInt(stepInput.value, 10) || 0;
+      setStateBoundary('step', step);
+    }
+  });
+
+  stepInput.addEventListener('change', () => {
+    const step = stepInput.value === '' ? 0 : parseInt(stepInput.value, 10) || 0;
+    setStateBoundary(boundarySelect.value || 'final', step);
+  });
+
   let explainer = null;
 
   document.getElementById('btn-explain').addEventListener('click', async () => {
@@ -136,3 +148,5 @@ export function initAIExplainerView(app, aiOutput, AIExplainer, sparseSummary, c
 
   return { setStateBoundary };
 }
+
+export { initAIExplainerView as aiExplainerView };

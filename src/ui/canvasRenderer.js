@@ -84,3 +84,5 @@ export function initCanvasRenderer(app, canvas, ctx) {
     }
   });
 }
+
+export { initCanvasRenderer as canvasRenderer };

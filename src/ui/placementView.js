@@ -3,6 +3,9 @@ import { snapCell } from '../../src/editor/Interaction.js';
 const GEOMETRY = { colPitch: 80, rowPitch: 48, colOffset: 80, rowOffset: 20 };
 
 export function initPlacementView(app, canvas, interaction, { onPlace = () => {} } = {}) {
+  canvas.addEventListener('focus', () => { canvas.classList.add('focused'); });
+  canvas.addEventListener('blur', () => { canvas.classList.remove('focused'); });
+
   canvas.addEventListener('pointerdown', (ev) => {
     const entry = app.getSelectedEntry();
     if (entry) {
@@ -61,7 +64,19 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
             app.clearSelection();
           }
         }
+      } else if (key === 'Enter' || key === ' ') {
+        ev.preventDefault();
+        const entry = app.getSelectedEntry();
+        if (entry) {
+          const cell = app.getSelectedCell() ?? { column: 0, row: 0 };
+          const result = app.placeGateFromCell(cell, entry, { onPlace });
+          if (result.conflict) {
+            app.setStatus(result.reason);
+          }
+        }
       }
     });
   }
 }
+
+export { initPlacementView as placementView };

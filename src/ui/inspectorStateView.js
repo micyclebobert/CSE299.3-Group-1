@@ -143,10 +143,25 @@ export function initInspectorStateView(app, container) {
     }
   }
 
+  function renderDensityMatrix() {
+    const n = app.numQubits;
+    if (n === 0) return '';
+    let html = '<div style="font-size:11px;color:' + theme.textMuted + ';margin:10px 0 4px 0;">Reduced 2×2 density matrix ρ_q (per qubit row)</div>';
+    html += '<table style="font-size:11px;width:100%;border-collapse:collapse;"><thead><tr><th style="text-align:left;padding:2px;">Row</th><th style="text-align:right;padding:2px;">ρ00</th><th style="text-align:right;padding:2px;">ρ11</th><th style="text-align:right;padding:2px;">Re ρ01</th><th style="text-align:right;padding:2px;">Im ρ01</th></th></thead><tbody>';
+    for (let q = 0; q < n; q += 1) {
+      const dm = app.densityMatrix(q);
+      html += `<tr><td style="padding:2px;color:${theme.accent}">q${q}</td><td style="padding:2px;text-align:right">${dm.rho00.toFixed(4)}</td><td style="padding:2px;text-align:right">${dm.rho11.toFixed(4)}</td><td style="padding:2px;text-align:right">${dm.re01.toFixed(4)}</td><td style="padding:2px;text-align:right">${dm.im01.toFixed(4)}</td></tr>`;
+    }
+    html += '</tbody></table>';
+    return html;
+  }
+
   function renderState() {
-    container.innerHTML = renderAmplitudes() + renderProbabilities() + renderStateVectorText() + renderStateVectorChart();
+    container.innerHTML = renderAmplitudes() + renderProbabilities() + renderDensityMatrix() + renderStateVectorText() + renderStateVectorChart();
     drawStateVectorChart();
   }
 
   return { renderState, renderAmplitudes, renderProbabilities };
 }
+
+export { initInspectorStateView as inspectorStateView };

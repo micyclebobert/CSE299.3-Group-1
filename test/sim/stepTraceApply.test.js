@@ -1,13 +1,13 @@
 // =============================================================================
-// test/sim/step-trace-apply.test.js
+// test/sim/stepTraceApply.test.js
 // -----------------------------------------------------------------------------
-// Mirrors src/sim/step-trace-apply.js 1:1 per CONVENTIONS.md #224
+// Mirrors src/sim/stepTraceApply.js 1:1 per CONVENTIONS.md #224
 // Column application: H then CNOT on 2 qubits.
 // =============================================================================
 
 import { test } from 'node:test';
 import { ok, strictEqual, throws } from 'assert';
-import { applyColumn } from '../../src/sim/step-trace-apply.js';
+import { applyColumn } from '../../src/sim/stepTraceApply.js';
 import { flattenCircuit } from '../../src/circuit/Flatten.js';
 import { scheduleColumns } from '../../src/circuit/Flatten.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
@@ -78,6 +78,16 @@ test('applyColumn CNOT with wrong control count throws', () => {
   re[0] = 1.0;
   const badColumn = {
     instructions: [{ gateId: 'CNOT', target: 1, controls: [] }],
+  };
+  throws(() => applyColumn(re, im, 2, badColumn), Error);
+});
+
+test('applyColumn SWAP with controls throws (matches Evaluator dispatch)', () => {
+  const re = new Float64Array(4);
+  const im = new Float64Array(4);
+  re[0] = 1.0;
+  const badColumn = {
+    instructions: [{ gateId: 'SWAP', target: 0, target2: 1, controls: [{ row: 1, on: true }] }],
   };
   throws(() => applyColumn(re, im, 2, badColumn), Error);
 });

@@ -77,6 +77,15 @@
       .panel-title { font-size: 11px; margin-bottom: 4px; }
       button { padding: 4px 8px; font-size: 12px; }
     }
+    @media (max-width: 360px) {
+      #app { grid-template-rows: 1fr 140px 140px 100px; }
+    }
+    @media (max-width: 320px) {
+      #app { grid-template-rows: 1fr 120px 120px 90px; }
+    }
+    @media (min-width: 1025px) and (max-width: 1280px) {
+      #app { grid-template-columns: 220px 1fr 220px; }
+    }
   </style>
 </head>
 <body>
@@ -85,17 +94,24 @@
       <div class="panel-title" role="tab" id="tab-left" aria-controls="panel-left" aria-selected="true" tabindex="0">Gate Palette <button class="panel-toggle" data-toggle="left" aria-label="Collapse Gate Palette panel">▾</button></div>
       <div id="gate-palette" class="muted" role="region" aria-label="Gate Palette">Loading gates…</div>
     </aside>
+    <div class="resize-handle" id="resize-left-main" style="width:4px;cursor:ew-resize;position:absolute;left:260px;top:0;bottom:0;z-index:10;"></div>
     <section class="panel main" id="panel-main" aria-label="Circuit Editor panel">
       <div class="panel-title" style="display:flex;justify-content:space-between;align-items:center;" role="tab" id="tab-main" aria-controls="panel-main" aria-selected="true" tabindex="0">
         Circuit Editor <button class="panel-toggle" data-toggle="main" aria-label="Collapse Circuit Editor panel">▾</button>
-        <div class="toolbar" style="margin-left:auto;">
-          <button id="btn-simulate">Simulate</button>
-          <button id="btn-reset">Reset</button>
-          <button id="btn-undo" title="Undo">↶</button>
-          <button id="btn-redo" title="Redo">↷</button>
-        </div>
+    <div class="toolbar" style="margin-left:auto;">
+      <button id="btn-simulate">Simulate</button>
+      <button id="btn-reset">Reset</button>
+      <button id="btn-add-row">+ Row</button>
+      <button id="btn-remove-row">− Row</button>
+      <button id="btn-add-col">+ Col</button>
+      <button id="btn-remove-col">− Col</button>
+      <button id="btn-clear">Clear Circuit</button>
+      <button id="btn-new-circuit">New Circuit</button>
+      <button id="btn-undo" title="Undo">↶</button>
+      <button id="btn-redo" title="Redo">↷</button>
+    </div>
       </div>
-      <canvas id="circuit" role="img" aria-label="Quantum circuit editor canvas" title="Quantum circuit grid: drag gates from the palette onto qubit rows. Use keyboard to navigate cells.">Your browser does not support the HTML canvas element, which is required for the circuit editor.</canvas>
+      <canvas id="circuit" role="img" aria-label="Quantum circuit editor canvas" tabindex="0" title="Quantum circuit grid: drag gates from the palette onto qubit rows. Use keyboard to navigate cells.">Your browser does not support the HTML canvas element, which is required for the circuit editor.</canvas>
     </section>
     <aside class="panel right" id="panel-right" aria-label="Code & AI panel">
       <div class="panel-title" style="display:flex;justify-content:space-between;align-items:center;" role="tab" id="tab-right" aria-controls="panel-right" aria-selected="true" tabindex="0">
@@ -156,6 +172,7 @@
           <div class="field"><label for="builder-qubits" class="toolbar-label">Qubits:</label><input id="builder-qubits" type="number" value="2" min="1" aria-label="Number of qubits for AI-built circuit"></div>
           <div class="field"><label for="builder-model" class="toolbar-label">Model:</label><input id="builder-model" type="text" value="qwen2.5:3b" aria-label="AI model name"></div>
           <button id="btn-build">Build circuit</button>
+          <button id="btn-builder-retry" style="display:none">Retry</button>
           <div id="builder-output" class="ai-output" aria-live="polite"></div>
           <div id="builder-confirm" class="copy-feedback"></div>
         </div>
@@ -171,10 +188,12 @@
 
       <div class="localstorage-section">
         <div class="panel-title">Local Storage</div>
-        <button id="btn-localstorage-save">Save to LocalStorage</button>
-        <button id="btn-localstorage-load">Load from LocalStorage</button>
+        <button id="btn-localstorage-save">Save Circuit</button>
+        <button id="btn-localstorage-load">Load Circuit</button>
+        <button id="btn-layout-save">Save Layout</button>
+        <button id="btn-layout-load">Load Layout</button>
         <button id="btn-localstorage-reset">Reset Circuit</button>
-        <div class="small">Circuit and layout are persisted to browser localStorage. Reset clears the current circuit only.</div>
+        <div class="small">Persisted data (circuit and layout) remains in browser localStorage only and is not sent to any server.</div>
       </div>
     </aside>
     <aside class="panel bottom" id="panel-bottom" aria-label="Inspector panel">
@@ -183,7 +202,10 @@
         <div class="toolbar" style="margin-left:auto;">
           <span id="debug-step" class="small">Step <span id="step-current">0</span>/<span id="step-total">0</span></span>
           <button id="btn-step">Step</button>
+          <button id="btn-step-prev">Prev</button>
+          <button id="btn-play-pause">Play/Pause</button>
           <button id="btn-run">Run</button>
+          <button id="btn-run-to-prev-bp">Run to Prev BP</button>
           <button id="btn-breakpoint">Toggle BP</button>
           <button id="btn-run-to-bp">Run to BP</button>
           <label for="bp-step" class="toolbar-label">Breakpoint step:</label><input id="bp-step" type="number" value="0" min="0" style="width:50px" aria-label="Breakpoint step index">

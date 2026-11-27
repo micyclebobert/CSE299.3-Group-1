@@ -29,21 +29,21 @@ function run(circuit) {
   return evaluate(schedule, circuit.numQubits);
 }
 
-// ---- Oracle builders -------------------------------------------------------
+// ---- Oracle builders parameterized by n (ancilla is row n) ------------------
 
 // Constant oracle f(x) = 0: identity (no oracle gates).
 function constantZeroGates() {
   return [];
 }
 
-// Constant oracle f(x) = 1: X on ancilla (global phase kickback only).
-function constantOneGates() {
-  return [new Gate({ name: 'X', target: 1 })];
+// Constant oracle f(x) = 1: X on ancilla row n.
+function constantOneGates(n) {
+  return [new Gate({ name: 'X', target: n })];
 }
 
-// Balanced oracle f(x) = x: CNOT(control=input row 0, target=ancilla row 1).
-function balancedGates() {
-  return [new Gate({ name: 'CNOT', target: 1, controls: [{ row: 0, on: true }] })];
+// Balanced oracle f(x) = x_0: CNOT(control=input row 0, target=ancilla row n).
+function balancedGates(n) {
+  return [new Gate({ name: 'CNOT', target: n, controls: [{ row: 0, on: true }] })];
 }
 
 // ---- Validation ------------------------------------------------------------
@@ -63,13 +63,25 @@ test('deutschJozsa throws on invalid oracleGates', () => {
 // ---- Circuit shape ---------------------------------------------------------
 
 test('deutschJozsa returns a Circuit with numQubits = n + 1', () => {
-  const circuit = deutschJozsa(1, constantZeroGates());
-  ok(circuit instanceof Circuit);
-  strictEqual(circuit.numQubits, 2);
+  for (const n of [1, 2, 3]) {
+    const circuit = deutschJozsa(n, constantZeroGates());
+    ok(circuit instanceof Circuit);
+    strictEqual(circuit.numQubits, n + 1);
+  }
+});
+
+test('deutschJozsa ancilla is row n', () => {
+  for (const n of [1, 2, 3]) {
+    const circuit = deutschJozsa(n, constantOneGates(n));
+    const ancillaCol = circuit.columns[1];
+    strictEqual(ancillaCol.gates.length, 1);
+    strictEqual(ancillaCol.gates[0].name, 'X');
+    strictEqual(ancillaCol.gates[0].target, n);
+  }
 });
 
 test('deutschJozsa column structure for n=1', () => {
-  const circuit = deutschJozsa(1, balancedGates());
+  const circuit = deutschJozsa(1, balancedGates(1));
   // columns: [H(0)], [X(1)], [H(1)], [CNOT], [H(0)]
   strictEqual(circuit.columns.length, 5);
 
@@ -102,50 +114,48 @@ test('deutschJozsa column structure for n=1', () => {
 });
 
 test('deutschJozsa constant oracle column 3 is empty', () => {
-  const circuit = deutschJozsa(1, constantZeroGates());
-  strictEqual(circuit.columns.length, 5);
-  strictEqual(circuit.columns[3].gates.length, 0);
+  for (const n of [1, 2, 3]) {
+    const circuit = deutschJozsa(n, constantZeroGates());
+    strictEqual(circuit.columns.length, 5);
+    strictEqual(circuit.columns[3].gates.length, 0);
+  }
 });
 
 // ---- Algorithm behavior ----------------------------------------------------
 
-// q0=0 input indices: 0 (|00>_LE), 2 (|01>_LE)
-// q0=1 input indices: 1 (|10>_LE), 3 (|11>_LE)
+function inputAllZerosProbability(state, n) {
+  // Little-endian: all input qubits |0> means bits 0..n-1 are 0.
+  // Ancilla (row n) may be 0 or 1, so sum indices 0 and 2^n.
+  return state.probability(0) + state.probability(1 << n);
+}
 
-test('DJ n=1 constant oracle f=0: input qubit measures |0>', () => {
-  const circuit = deutschJozsa(1, constantZeroGates());
-  const state = run(circuit);
-  const pInput0 = state.probability(0) + state.probability(2);
-  const pInput1 = state.probability(1) + state.probability(3);
-  approx(pInput0, 1.0);
-  approx(pInput1, 0.0);
-  ok(Math.abs(state.normSquared() - 1.0) <= 1e-9);
-});
+for (const n of [1, 2, 3]) {
+  test(`DJ n=${n} constant oracle f=0: input qubits measure |0...0>`, () => {
+    const circuit = deutschJozsa(n, constantZeroGates());
+    const state = run(circuit);
+    approx(inputAllZerosProbability(state, n), 1.0);
+    ok(Math.abs(state.normSquared() - 1.0) <= 1e-9);
+  });
 
-test('DJ n=1 constant oracle f=1: input qubit measures |0>', () => {
-  const circuit = deutschJozsa(1, constantOneGates());
-  const state = run(circuit);
-  const pInput0 = state.probability(0) + state.probability(2);
-  const pInput1 = state.probability(1) + state.probability(3);
-  approx(pInput0, 1.0);
-  approx(pInput1, 0.0);
-  ok(Math.abs(state.normSquared() - 1.0) <= 1e-9);
-});
+  test(`DJ n=${n} constant oracle f=1: input qubits measure |0...0>`, () => {
+    const circuit = deutschJozsa(n, constantOneGates(n));
+    const state = run(circuit);
+    approx(inputAllZerosProbability(state, n), 1.0);
+    ok(Math.abs(state.normSquared() - 1.0) <= 1e-9);
+  });
 
-test('DJ n=1 balanced oracle f=x: input qubit measures |1>', () => {
-  const circuit = deutschJozsa(1, balancedGates());
-  const state = run(circuit);
-  const pInput0 = state.probability(0) + state.probability(2);
-  const pInput1 = state.probability(1) + state.probability(3);
-  approx(pInput0, 0.0);
-  approx(pInput1, 1.0);
-  ok(Math.abs(state.normSquared() - 1.0) <= 1e-9);
-});
+  test(`DJ n=${n} balanced oracle f=x_0: input qubits do NOT measure |0...0>`, () => {
+    const circuit = deutschJozsa(n, balancedGates(n));
+    const state = run(circuit);
+    approx(inputAllZerosProbability(state, n), 0.0);
+    ok(Math.abs(state.normSquared() - 1.0) <= 1e-9);
+  });
+}
 
 // ---- Determinism -----------------------------------------------------------
 
 test('evaluate is bit-deterministic across repeated DJ runs', () => {
-  const circuit = deutschJozsa(1, balancedGates());
+  const circuit = deutschJozsa(1, balancedGates(1));
   const instructions = flattenCircuit(circuit);
   const schedule = scheduleColumns(instructions);
   const a = evaluate(schedule, circuit.numQubits);

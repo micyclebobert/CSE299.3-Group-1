@@ -32,3 +32,5 @@ export function initAIBuilderView(app, aiPrompt, builderOutput, codeEl, renderIn
     builderOutput.textContent = 'AI Builder unavailable.';
   }
 }
+
+export { initAIBuilderView as aiBuilderView };

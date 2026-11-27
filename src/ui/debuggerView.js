@@ -86,3 +86,5 @@ export function initDebuggerView(app, stepCurrent, stepTotal, breakpointListEl) 
 
   return { updateDebugStep: refreshTimeline };
 }
+
+export { initDebuggerView as debuggerView };

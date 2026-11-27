@@ -44,7 +44,7 @@ export function registerFixedGate(name, flatTuple) {
   if (!Array.isArray(flatTuple) || flatTuple.length !== 8) {
     throw new TypeError('flatTuple must be a number[8]');
   }
-  FIXED_GATES.set(name, flatTuple);
+  FIXED_GATES.set(name, Object.freeze([...flatTuple]));
 }
 
 /**
@@ -71,7 +71,6 @@ export function registerParameterizedGate(name, fn) {
  */
 export function seal() {
   Object.freeze(FIXED_GATES);
-  Object.freeze(FIXED_GATES);
   Object.freeze(PARAMETERIZED_GATES);
 }
 
@@ -82,7 +81,8 @@ export function seal() {
  * @returns {number[]} flat 8-tuple, or undefined if unknown
  */
 export function getFixedGate(name) {
-  return FIXED_GATES.get(name);
+  const tuple = FIXED_GATES.get(name);
+  return tuple === undefined ? undefined : [...tuple];
 }
 
 /**

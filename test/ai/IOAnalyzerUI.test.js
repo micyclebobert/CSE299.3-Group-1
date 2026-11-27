@@ -93,6 +93,7 @@ describe('IOAnalyzerUI', () => {
     const hits = [];
     const ui = new IOAnalyzerUI({
       numQubits: 2,
+      cache: new Cache(),
       onCacheHit: (key) => hits.push(key),
     });
     ui.setInputRows([0]);
@@ -225,7 +226,7 @@ describe('IOAnalyzerUI', () => {
 
   it('same step produces same cache key (cache hit)', () => {
     const hits = [];
-    const ui = new IOAnalyzerUI({ numQubits: 2, onCacheHit: (key) => hits.push(key) });
+    const ui = new IOAnalyzerUI({ numQubits: 2, cache: new Cache(), onCacheHit: (key) => hits.push(key) });
     ui.setInputRows([0]);
     ui.setOutputRows([0, 1]);
     const stepTrace = { step: 2, getChangedSteps() { return [1, 2]; } };
@@ -241,7 +242,7 @@ describe('IOAnalyzerUI', () => {
 
   it('pre-simulation vs post-simulation produce different cache entries', () => {
     const hits = [];
-    const ui = new IOAnalyzerUI({ numQubits: 2, onCacheHit: (key) => hits.push(key) });
+    const ui = new IOAnalyzerUI({ numQubits: 2, cache: new Cache(), onCacheHit: (key) => hits.push(key) });
     ui.setInputRows([0]);
     ui.setOutputRows([0, 1]);
     const preSim = { step: 0, getChangedSteps() { return []; } };
@@ -376,7 +377,7 @@ describe('IOAnalyzerUI', () => {
   });
 
   it('final boundary cache key changes before vs after simulation', () => {
-    const ui = new IOAnalyzerUI({ numQubits: 2 });
+    const ui = new IOAnalyzerUI({ numQubits: 2, cache: new Cache() });
     ui.setInputRows([0]); ui.setOutputRows([0, 1]);
     const pre = { step: 0, getChangedSteps() { return []; }, scheduleLength: 2 };
     const post = { step: 2, getChangedSteps() { return [1, 2]; }, scheduleLength: 2 };

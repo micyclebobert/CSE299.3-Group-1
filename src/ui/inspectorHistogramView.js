@@ -129,3 +129,5 @@ export function initInspectorHistogramView(app, containerEl) {
 
   return { renderShots, setBoundary };
 }
+
+export { initInspectorHistogramView as inspectorHistogramView };

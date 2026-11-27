@@ -14,6 +14,7 @@ import { initCanvasInteraction } from './browser-ui-canvas.js';
 import { initIOAnalyzer } from './browser-ui-io.js';
 import { initAIViews } from './browser-ui-ai.js';
 import { initStorageAndHash } from './browser-ui-storage.js';
+import { appControllerShots } from './app-controller-shots.js';
 
 // ---------------------------------------------------------------------------
 // browserApp — slim DOM orchestrator for the SimQC browser shell.
@@ -114,7 +115,7 @@ export function browserApp() {
   const aiPromptEl = document.getElementById('ai-prompt');
   const builderOutputEl = document.getElementById('builder-output');
   const builderConfirmEl = document.getElementById('builder-confirm');
-  initAIViews(app, aiOutputEl, aiPromptEl, builderOutputEl, builderConfirmEl, codeEl, viewRefs.renderInspector, AIExplainer, SparseSummary, cache);
+  initAIViews(app, aiOutputEl, aiPromptEl, builderOutputEl, builderConfirmEl, codeEl, viewRefs.renderInspector, AIExplainer, SparseSummary, cache, storage.setExportCode);
 
   const ioInputRowEl = document.getElementById('io-input-row');
   const ioOutputRowEl = document.getElementById('io-output-row');
@@ -209,6 +210,60 @@ export function browserApp() {
     btnRedo.addEventListener('click', () => { app.redo(); refresh(); });
   }
 
+  const btnStepPrev = document.getElementById('btn-step-prev');
+  const btnPlayPause = document.getElementById('btn-play-pause');
+  const btnRunToPrevBp = document.getElementById('btn-run-to-prev-bp');
+
+  if (btnStepPrev) {
+    btnStepPrev.addEventListener('click', () => { app.stepPrevious(); refresh(); });
+  }
+  if (btnPlayPause) {
+    btnPlayPause.addEventListener('click', () => { app.playPause(); refresh(); });
+  }
+  if (btnRunToPrevBp) {
+    btnRunToPrevBp.addEventListener('click', () => { app.runToPreviousBreakpoint(); refresh(); });
+  }
+
+  const btnAddRow = document.getElementById('btn-add-row');
+  const btnRemoveRow = document.getElementById('btn-remove-row');
+  const btnAddCol = document.getElementById('btn-add-col');
+  const btnRemoveCol = document.getElementById('btn-remove-col');
+  const btnClear = document.getElementById('btn-clear');
+  const btnNewCircuit = document.getElementById('btn-new-circuit');
+
+  if (btnAddRow) {
+    btnAddRow.addEventListener('click', () => { const r = app.addQubitRow(); if (!r.conflict) refresh(); });
+  }
+  if (btnRemoveRow) {
+    btnRemoveRow.addEventListener('click', () => {
+      const n = app.numQubits;
+      if (n <= 1) { app.setStatus('Cannot remove the last qubit row.'); return; }
+      const r = app.removeQubitRow(n - 1);
+      if (!r.conflict) refresh();
+    });
+  }
+  if (btnAddCol) {
+    btnAddCol.addEventListener('click', () => { app.addColumn(); refresh(); });
+  }
+  if (btnRemoveCol) {
+    btnRemoveCol.addEventListener('click', () => {
+      const cols = app.currentCircuit ? app.currentCircuit.columns.length : 0;
+      if (cols <= 0) { app.setStatus('No columns to remove.'); return; }
+      const r = app.removeColumn(cols - 1);
+      if (!r.conflict) refresh();
+    });
+  }
+  if (btnClear) {
+    btnClear.addEventListener('click', () => { app.clearCircuit(); refresh(); });
+  }
+  if (btnNewCircuit) {
+    btnNewCircuit.addEventListener('click', () => {
+      const n = app.numQubits || 2;
+      app.newCircuit(n);
+      refresh();
+    });
+  }
+
   const shotsInput = document.getElementById('shots-input');
   if (shotsInput) {
     shotsInput.addEventListener('change', (ev) => {
@@ -217,7 +272,16 @@ export function browserApp() {
         app.setStatus(`Invalid shots value "${ev.target.value}". Keeping ${app.shots}.`);
         return;
       }
-      app.setShots(Math.floor(shots));
+      const floored = Math.floor(shots);
+      if (!Number.isInteger(floored) || floored < 1) {
+        app.setStatus(`Invalid shots value "${ev.target.value}". Keeping ${app.shots}.`);
+        return;
+      }
+      if (floored > appControllerShots.MAX_SHOTS) {
+        app.setStatus(`Shots value ${floored} exceeds upper bound ${appControllerShots.MAX_SHOTS}. Keeping ${app.shots}.`);
+        return;
+      }
+      app.setShots(floored);
     });
   }
 
@@ -249,6 +313,56 @@ export function browserApp() {
         }
       });
     }
+  }
+
+  const btnLayoutSave = document.getElementById('btn-layout-save');
+  const btnLayoutLoad = document.getElementById('btn-layout-load');
+  if (btnLayoutSave) {
+    btnLayoutSave.addEventListener('click', () => {
+      try {
+        const layout = panelModel.saveLayout();
+        localStorage.setItem('simqc-layout-v1', JSON.stringify(layout));
+        app.setStatus('Layout saved to localStorage.');
+      } catch (err) {
+        app.setStatus('Layout save failed: ' + err.message);
+      }
+    });
+  }
+  if (btnLayoutLoad) {
+    btnLayoutLoad.addEventListener('click', () => {
+      try {
+        const raw = localStorage.getItem('simqc-layout-v1');
+        if (!raw) { app.setStatus('No saved layout in localStorage.'); return; }
+        const layout = JSON.parse(raw);
+        panelModel.loadLayout(layout);
+        app.setStatus('Layout loaded from localStorage.');
+      } catch (err) {
+        app.setStatus('Layout load failed: ' + err.message);
+      }
+    });
+  }
+
+  const resizeHandle = document.getElementById('resize-left-main');
+  let resizeStartX = 0, resizeStartWidth = 0;
+  if (resizeHandle) {
+    resizeHandle.addEventListener('pointerdown', (ev) => {
+      resizeStartX = ev.clientX;
+      const leftRegion = panelModel.getRegion('left');
+      resizeStartWidth = leftRegion ? leftRegion.width : 260;
+      resizeHandle.setPointerCapture(ev.pointerId);
+    });
+    window.addEventListener('pointermove', (ev) => {
+      if (resizeHandle.pointerCapture && resizeHandle.pointerCapture === ev.pointerId) return;
+      if (!resizeStartX) return;
+      const dx = ev.clientX - resizeStartX;
+      const newWidth = Math.max(120, Math.min(500, resizeStartWidth + dx));
+      panelModel.resizeRegion('left', { width: newWidth });
+      app.draw();
+      viewRefs.renderInspector();
+    });
+    window.addEventListener('pointerup', () => {
+      resizeStartX = 0;
+    });
   }
 
   window.addEventListener('resize', () => { applyLayout(); });

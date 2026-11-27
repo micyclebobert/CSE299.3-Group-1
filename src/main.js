@@ -17,8 +17,7 @@ import {
   seal,
 } from './circuit/GateRegistry.js';
 
-import { encode as _urlEncode, decode as _urlDecode } from './circuit/URLCodec.js';
-const URLCodec = { encode: _urlEncode, decode: _urlDecode };
+import { URLCodec } from './circuit/URLCodec.js';
 
 import { I, X, Y, Z, H, S, T } from './gates/basis.js';
 import { Cu1, Rx, Ry, Rz } from './gates/param.js';
@@ -138,7 +137,8 @@ export { listGates, getGate, getFixedGate, getParameterizedGate } from './circui
 // UI shell exports (browser entry point consumes these).
 // ---------------------------------------------------------------------------
 
-export { panelModel, history, interaction, catalog, cache, URLCodec };
+export { panelModel, history, interaction, catalog, cache };
+export { URLCodec };
 export { theme, themeCssVariables, CATEGORY_CORE, CATEGORY_EXTENSIONS, CATEGORY_SUBCIRCUITS };
 export { gateArity, gateControlCount, gateNeedsTarget2 };
 export { PHASE_IDLE, PHASE_PICKED, PHASE_DRAGGING } from './editor/Interaction.js';

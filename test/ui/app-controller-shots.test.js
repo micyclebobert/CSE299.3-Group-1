@@ -52,31 +52,31 @@ test('shots: setShots rejects invalid values and keeps current', () => {
   strictEqual(app.shots, 1024);
 });
 
-test('shots: setShots floors fractional and clamps to minimum 1', () => {
+test('shots: setShots rejects fractional and out-of-range values', () => {
   const { app } = buildApp();
   app.setShots(2.7);
-  strictEqual(app.shots, 2);
+  strictEqual(app.shots, 1024, 'fractional shots rejected');
   app.setShots(200);
   strictEqual(app.shots, 200);
   app.setShots(1);
   strictEqual(app.shots, 1);
 });
 
-test('shots: setShots coerces numeric strings and rejects non-numeric strings', () => {
+test('shots: setShots coerces integer strings and rejects non-integer strings', () => {
   const { app, statusEl } = buildApp();
   app.setShots("1024");
-  strictEqual(app.shots, 1024);
+  strictEqual(app.shots, 1024, 'integer string accepted');
   app.setShots(500);
   strictEqual(app.shots, 500);
   app.setShots("abc");
-  strictEqual(app.shots, 500);
+  strictEqual(app.shots, 500, 'non-numeric string rejected');
   ok(statusEl.textContent.includes('Invalid'));
   app.setShots("");
-  strictEqual(app.shots, 500);
+  strictEqual(app.shots, 500, 'empty string rejected');
   app.setShots("1024.7");
-  strictEqual(app.shots, 1024);
+  strictEqual(app.shots, 500, 'fractional string rejected');
   app.setShots("-5");
-  strictEqual(app.shots, 1024);
+  strictEqual(app.shots, 500, 'negative string rejected');
 });
 
 test('shots: sampleShots on empty circuit reports all shots in state 0', () => {

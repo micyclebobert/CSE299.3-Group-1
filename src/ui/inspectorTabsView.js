@@ -25,3 +25,5 @@ export function initInspectorTabsView(app, tabStripEl, inspectorContentEl, { ren
   app.onInspector(() => { renderInspector(); });
   return { renderInspector, getActiveTab: () => activeTab, setActiveTab: (v) => { activeTab = v; } };
 }
+
+export { initInspectorTabsView as inspectorTabsView };

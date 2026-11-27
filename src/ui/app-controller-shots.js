@@ -2,10 +2,15 @@ import { StateVector } from '../core/StateVector.js';
 import { sampleHistogram } from '../measurement/measurement.js';
 
 export const appControllerShots = {
+  MAX_SHOTS: 100000,
   setShots(shots) {
     const value = Number(shots);
-    if (!Number.isFinite(value) || value < 1) { this._status(`Invalid shots value ${shots}. Keeping ${this._shots}.`); return; }
-    this._shots = Math.max(1, Math.floor(value));
+    if (!Number.isFinite(value) || value < 1 || !Number.isInteger(value)) { this._status(`Invalid shots value ${shots}. Keeping ${this._shots}.`); return; }
+    if (value > this.MAX_SHOTS) {
+      this._status(`Shots value ${value} exceeds upper bound ${this.MAX_SHOTS}. Keeping ${this._shots}.`);
+      return;
+    }
+    this._shots = value;
   },
   sampleShots() {
     if (!this._stepTrace) return null;

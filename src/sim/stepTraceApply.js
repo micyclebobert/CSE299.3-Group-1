@@ -38,6 +38,9 @@ export function applyColumn(re, im, n, column) {
       }
       Kernel.applyCz(re, im, n, controls[0].row, target);
     } else if (gateId === 'SWAP') {
+      if (controls.length !== 0) {
+        throw new Error(`SWAP requires no controls, got ${controls.length}`);
+      }
       const target2 = instr.target2;
       if (!Number.isInteger(target2) || target2 < 0) {
         throw new Error('SWAP requires a second target qubit row (target2)');

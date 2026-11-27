@@ -28,8 +28,11 @@ export const registry = {
     try {
       const mod = await import(`./${name}.js`);
       return mod[name];
-    } catch {
-      return undefined;
+    } catch (err) {
+      if (err && err.code === 'ERR_MODULE_NOT_FOUND') {
+        return undefined;
+      }
+      throw err;
     }
   },
 

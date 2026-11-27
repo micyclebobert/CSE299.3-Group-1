@@ -242,3 +242,5 @@ export function decode(urlSafeBase64) {
   }
   return new TextDecoder().decode(inflateRaw(base64urlDecode(urlSafeBase64)));
 }
+
+export const URLCodec = { encode, decode };

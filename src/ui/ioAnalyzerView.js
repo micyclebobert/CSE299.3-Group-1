@@ -49,6 +49,7 @@ export function initIOAnalyzerView(app, ioInputRowsEl, ioOutputRowsEl, ioOutputE
       html += `<div>Causal chain: ${causalChain.join(' \u2192 ')}</div>`;
       html += `<div>Summary: ${a.summary ?? ''}</div>`;
       if (s.sparse) html += `<div>Sparse top-k: ${s.sparse.topK.map((t) => t.label).join(', ')}</div>`;
+      if (s.cacheHit !== undefined) html += `<div>Cache: ${s.cacheHit ? 'hit' : 'miss'} (${s.cacheKey ? s.cacheKey.slice(0, 12) : '-'})</div>`;
       ioOutputEl.innerHTML = html;
     } else {
       ioOutputEl.textContent = '';
@@ -115,7 +116,7 @@ export function initIOAnalyzerView(app, ioInputRowsEl, ioOutputRowsEl, ioOutputE
       flattenCircuit(app.currentCircuit),
       stepTrace,
       {
-        state: stepTrace && typeof stepTrace.currentState === 'function' ? stepTrace.currentState() : undefined,
+        state: stepTrace ? stepTrace.currentState : undefined,
         numQubits: app.numQubits,
         stateBoundary,
         selectedStep,
@@ -132,3 +133,5 @@ export function initIOAnalyzerView(app, ioInputRowsEl, ioOutputRowsEl, ioOutputE
     btnAnalyze.addEventListener('click', runAnalysis);
   }
 }
+
+export { initIOAnalyzerView as ioAnalyzerView };

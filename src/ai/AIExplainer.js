@@ -73,7 +73,7 @@ function buildPrompt(instructions, summaries, numQubits) {
     const summary = summaries[vc];
     if (!summary) continue;
     lines.push(`  After virtual column ${vc}:`);
-    for (const term of summary.topK.slice(0, 8)) {
+    for (const term of summary.topK.slice(0, 16)) {
       lines.push(
         `    ${term.label}: p=${term.probability.toFixed(4)} phase=${term.phase.toFixed(3)}rad`
       );
