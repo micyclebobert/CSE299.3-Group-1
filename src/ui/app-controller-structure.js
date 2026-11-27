@@ -136,6 +136,15 @@ export const appControllerStructure = {
     return { conflict: false };
   },
 
+  placeSubcircuitCircuit(nextCircuit) {
+    if (!(nextCircuit instanceof Circuit)) {
+      throw new TypeError('placeSubcircuitCircuit expects a Circuit instance');
+    }
+    this._setCircuit(nextCircuit);
+    this._status('Subcircuit placed.');
+    return { conflict: false };
+  },
+
   newCircuit(numQubits) {
     const limitStatus = this.getQubitLimitStatus(numQubits);
     if (!limitStatus.allowed) {

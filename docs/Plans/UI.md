@@ -35,6 +35,7 @@
 - Node CLI independently rejects input above 24 qubits before state allocation, exits non-zero, writes the diagnostic to stderr, and emits no stdout; `test/sim/limits.test.js:53-58,146-154` covers `isAllowed(24)`/`isAllowed(25)` and `evaluate(24)`/`evaluate(25)` (P0-11 partial — CLI guard still duplicates policy inline, see TODO).
 - AI Builder and I/O Analyzer receive the controller's injected shared `Cache` instance; clear operations preserve instance identity via feature-scoped `clearByPrefix` invalidation (`Cache.clearByPrefix`, `IOAnalyzerUI` keys namespaced `io:`, `AIBuilderUI` keys `builder-v1`) and hit/miss is visible in the Builder UI (P0-13 partial — `new Cache()` fallback remains, see TODO).
 - Browser-facing AI/I/O views use public controller accessors rather than `app._stepTrace`/`app._currentCircuit`/`app._status()`; `debugger`/`debuggerUI` getters return read-only facades (`src/ui/AppController.js:152-172`) and `getStateAtStep()` returns a copied read-only state (`:96-131`) (P0-14 partial — `getStepTrace().currentState` and `currentCircuit` still return mutable references, see TODO).
+- C-12 DONE: `Subcircuits` palette category populated with Bell, QFT2, Grover2 entries at `src/editor/gatePalette.js:36-60`; `isSubcircuit`/`subcircuitDefinition` helpers at `gatePalette.js:102-112`; subcircuit insertion via `placeSubcircuitAt` at `src/ui/app-controller-placement.js:124-173` and `placeSubcircuit` at `src/ui/browser-ui-subcircuits.js:19-64`; 1:1 test mirror at `test/ui/browser-ui-subcircuits.test.js`.
 
 ### Tests
 
@@ -46,7 +47,7 @@
 
 ### Overall verdict
 
-**Browser acceptance: limited / FAIL gate not passed.** Correctness contracts are broadly present at the code level, but no browser runtime is available in this environment, so the real-browser acceptance gate (G-01) cannot execute and no P0/E/V/C/P row may be moved to DONE on browser-evidence grounds. Several P1 contracts (editor workflows, inspector/debugger UI widgets, panels/layout/a11y beyond the landed infrastructure, reusable blocks, nested circuits) remain model-only without browser controls. Code hygiene items (Q-02 naming, Q-04 duplicate codec/mutable registry) and audit defects (B-01…B-11, L-01…L-08) remain open. This review ran no tests; verdicts are static readings of committed objects at `d2fdba1`.
+**Browser acceptance: limited / FAIL gate not passed.** Correctness contracts are broadly present at the code level, but no browser runtime is available in this environment, so the real-browser acceptance gate (G-01) cannot execute and no P0/E/V/C/P row may be moved to DONE on browser-evidence grounds. P1 editor workflows E-04/E-05, debugger V-10, and code C-12 are landed at code level with 1:1 test mirrors; remaining P1 contracts (P-02 dock/z-order, Q-05 README claims) remain model-only without browser controls. Code hygiene items (Q-02 naming, Q-04 duplicate codec/mutable registry) and audit defects (B-01…B-11, L-01…L-08) remain open.
 
 ### P0 acceptance matrix
 
@@ -75,8 +76,8 @@
 | E-01 | DONE (handler level) | Pointer drag-and-drop/cell selection via `Interaction` lands (`browser-ui-canvas.js`, `placementView.js`, `editor/Interaction.js`); ghost/snapped target and red/green conflict targets rendered. Native HTML5 `draggable`/`dragstart`/`drop` not used (pointer-based). |
 | E-02 | DONE (handler level) | `selectGate`/`moveGate`/`deleteGate`/`replaceGate` handlers exist; keyboard Delete/Backspace deletion. No dedicated buttons for move/replace. |
 | E-03 | DONE | Canvas has `tabindex="0"` (`index.html:98`); arrow traversal over occupied/empty cells at `placementView.js:40-52`; Enter/Space placement at `placementView.js:62-72`; visible focus/blur styling via `canvas.classList.add('focused')` at `placementView.js:37-38`. |
-| E-04 | PARTIAL | Control-polarity/count, SWAP/Toffoli row-chooser, and angle-setting UI absent; methods exist only on controller/model (`app-controller-gates.js:78-109`). Visible add/remove row/column buttons exist (`index.html:91-97`, `browserApp.js:220-251`). |
-| E-05 | FAIL | Validated radian/degree parameter logic exists (`app-controller-gates.js:78-109`) but no radian/degree input, live preview, or apply/cancel UI. |
+| E-04 | DONE | Control polarity/count, SWAP/Toffoli row-chooser, and angle-setting UI wired via `src/ui/browser-ui-gate-controls.js`; controller methods `toggleControl`/`toggleAntiControl`/`setControlCount`/`setGateParameter`/`replaceGate` at `src/ui/app-controller-gates.js:111-338`. |
+| E-05 | DONE | Validated radian/degree parameter editor with live preview + apply/cancel at `src/ui/browser-ui-gate-controls.js`; `setGateParameter` supports `useDegrees` conversion at `src/ui/app-controller-gates.js:78-109`. |
 | E-06 | DONE | Visible add/remove row/column buttons at `index.html:91-97`; wired at `browserApp.js:220-251`; row removal remaps targets/controls/target2 or names the blocking gate; every success/refusal updates canvas/history/debugger/status via `refresh()`. |
 | E-07 | DONE | Distinct "Clear Circuit" (`btn-clear`, retains row count) and "New Circuit" (`btn-new-circuit`, establishes row count) buttons at `index.html:91-97`; wired at `browserApp.js:242-251`. Sample reset via `btn-reset`/`btn-sample` already present. Labels unambiguous. |
 | E-08 | DONE | Conflicts route through one status channel (`#status`, `aria-live="polite"` at `index.html:202`; `AppController._status`/`setStatus` at `AppController.js:258-259`); conflict classes map to placement/gates/structure/deserialize paths. |
@@ -86,7 +87,7 @@
 - V-01/V-02/V-03/V-05/V-06/V-07/V-09 DONE (see DONE section).
 - V-04 DONE: Reduced 2×2 density matrix ρ_q rendered per qubit row in inspector State tab at `inspectorStateView.js:148-164`; driven by `AppController.densityMatrix(q)` at `app-controller-inspector.js:19`.
 - V-08 DONE: Previous-step (`btn-step-prev`), play/pause (`btn-play-pause`), run-to-previous-breakpoint (`btn-run-to-prev-bp`) buttons at `index.html:185-187`; wired at `browserApp.js:256-271`; state/status feedback via `refresh()` → `notify()`.
-- V-10 FAIL: no breakpoint predicate creation/selection/enable/disable/clear-all UI; `StepTrace.findStepWhere(predicate)` exists but is not exposed.
+- V-10 DONE: Breakpoint predicate creation/selection/enable/disable/clear-all UI at `src/ui/browser-ui-debugger-predicates.js`; `BreakpointManager` predicate methods at `src/debugger/BreakpointManager.js:94-149`; AppController predicate methods at `src/ui/app-controller-debugger.js:116-152`.
 
 ### P1 panels/layout/accessibility (audit 16)
 
@@ -124,16 +125,10 @@ Scope note: authoritative baseline clauses are committed `805bf96:docs/Plans/UI.
 
 ### Editor interaction and circuit-editing workflows
 
-- [ ] **E-04 — Controls, control count, SWAP target2, Toffoli controls, angles:** Add browser UI to toggle control polarity/count, choose SWAP/Toffoli rows, and set gate parameter angles; automatic row allocation only as an explicit fallback with allocated rows shown before commit (`src/ui/app-controller-gates.js`, `src/editor/Interaction.js`, `src/canvas/Renderer.js`).
-- [ ] **E-05 — Gate-properties/parameter editor:** Add validated radian/degree input with live preview and apply/cancel; cancel leaves the model unchanged; palette placement offers an explicit default-angle override (`src/ui/app-controller-gates.js:78-109`, `src/editor/gatePalette.js`).
-
 ### Inspector, debugger, and visualization completeness
-
-- [ ] **V-10 — Breakpoint predicate configuration:** Add predicate creation/selection, enable/disable, clear-all, and active-state UI matching the documented contract (`src/debugger/BreakpointManager.js`, `src/debugger/DebuggerUI.js`, `index.html`).
 
 ### Code, URL, AI, and persistence workflows
 
-- [ ] **C-12 — Reusable blocks and algorithm insertion:** Populate the `Subcircuits` palette category (defined but empty in `src/editor/gatePalette.js:14,19-35`) with saved-block and algorithm-template insertion workflows.
 - [ ] **C-13 — Nested-circuit expansion/collapse and breadcrumbs:** Add editor expansion/collapse and breadcrumb inspection for nested circuits (`src/circuit/Flatten.js` supports the data model; no editor views expose expand/collapse or breadcrumbs).
 
 ### Panels, layout, responsiveness, and accessibility

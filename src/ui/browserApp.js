@@ -14,6 +14,9 @@ import { initCanvasInteraction } from './browser-ui-canvas.js';
 import { initIOAnalyzer } from './browser-ui-io.js';
 import { initAIViews } from './browser-ui-ai.js';
 import { initStorageAndHash } from './browser-ui-storage.js';
+import { initGateControls } from './browser-ui-gate-controls.js';
+import { initDebuggerPredicates } from './browser-ui-debugger-predicates.js';
+import { initSubcircuits } from './browser-ui-subcircuits.js';
 import { appControllerShots } from './app-controller-shots.js';
 
 // ---------------------------------------------------------------------------
@@ -72,6 +75,15 @@ export function browserApp() {
     const { updateDebugStep: u } = initDebuggerView(app, stepCurrentEl, stepTotalEl, breakpointListEl);
     viewRefs.updateDebugStep = u;
   }
+
+  const gatePropsEl = document.getElementById('gate-properties');
+  const gateControls = initGateControls(app, gatePropsEl);
+
+  const predicateContainerEl = document.getElementById('bp-predicates');
+  const debuggerPredicates = initDebuggerPredicates(app, predicateContainerEl);
+
+  const paletteEl2 = document.getElementById('gate-palette');
+  initSubcircuits(app, paletteEl2);
 
   app.onInspector(() => { if (viewRefs.histogramView) { viewRefs.histogramView.setBoundary({ step: app.getCurrentStep() }); } viewRefs.renderInspector(); viewRefs.updateDebugStep(); });
 
@@ -171,6 +183,7 @@ export function browserApp() {
     storage.setShareUrl(app);
     storage.setExportCode(app);
     updatePaletteSelection();
+    if (gateControls) gateControls.refresh();
   }
 
   initPlacementView(app, canvas, interaction, { onPlace });
@@ -292,7 +305,7 @@ export function browserApp() {
 
   const paletteEl = document.getElementById('gate-palette');
   if (paletteEl) {
-    paletteEl.addEventListener('click', () => { updatePaletteSelection(); });
+    paletteEl.addEventListener('click', () => { updatePaletteSelection(); if (gateControls) gateControls.refresh(); });
   }
 
   for (const btn of document.querySelectorAll('.panel-toggle')) {

@@ -32,6 +32,22 @@ export const GATE_CATALOG = Object.freeze([
   { name: 'CZ', label: 'CZ', category: CATEGORY_CORE, parameterized: false, arity: 2, controls: 1, antiControls: 0 },
   { name: 'SWAP', label: 'SWAP', category: CATEGORY_CORE, parameterized: false, arity: 2, controls: 0, antiControls: 0, target2: true },
   { name: 'Toffoli', label: 'Toffoli', category: CATEGORY_CORE, parameterized: false, arity: 3, controls: 2, antiControls: 0 },
+  { name: 'Bell', label: 'Bell State', category: CATEGORY_SUBCIRCUITS, parameterized: false, arity: 2, controls: 0, antiControls: 0, subcircuit: true, definition: [
+    { name: 'H', target: 0, controls: [], column: 0 },
+    { name: 'CNOT', target: 1, controls: [{ row: 0, on: true }], column: 1 },
+  ] },
+  { name: 'QFT2', label: 'QFT 2-q', category: CATEGORY_SUBCIRCUITS, parameterized: false, arity: 2, controls: 0, antiControls: 0, subcircuit: true, definition: [
+    { name: 'H', target: 0, controls: [], column: 0 },
+    { name: 'H', target: 1, controls: [], column: 0 },
+    { name: 'CNOT', target: 1, controls: [{ row: 0, on: true }], column: 1 },
+  ] },
+  { name: 'Grover2', label: 'Grover 2-q', category: CATEGORY_SUBCIRCUITS, parameterized: false, arity: 2, controls: 0, antiControls: 0, subcircuit: true, definition: [
+    { name: 'H', target: 0, controls: [], column: 0 },
+    { name: 'H', target: 1, controls: [], column: 0 },
+    { name: 'CZ', target: 1, controls: [{ row: 0, on: true }], column: 1 },
+    { name: 'H', target: 0, controls: [], column: 2 },
+    { name: 'H', target: 1, controls: [], column: 2 },
+  ] },
 ]);
 
 export function gateCatalog() {
@@ -92,4 +108,14 @@ export function gateParameterBounds(name) {
     max: entry.parameterMax !== undefined ? entry.parameterMax : TWO_PI,
     step: entry.parameterStep !== undefined ? entry.parameterStep : 0.01,
   };
+}
+
+export function isSubcircuit(name) {
+  const entry = findGate(name);
+  return Boolean(entry && entry.subcircuit === true);
+}
+
+export function subcircuitDefinition(name) {
+  const entry = findGate(name);
+  return entry && entry.subcircuit ? entry.definition : null;
 }

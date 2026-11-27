@@ -12,6 +12,8 @@ import {
   categoryNames,
   findGate,
   isParameterized,
+  isSubcircuit,
+  subcircuitDefinition,
 } from '../../src/editor/gatePalette.js';
 
 test('category constants are the expected strings', () => {
@@ -64,13 +66,18 @@ test('Extensions category contains Rx, Ry, Rz, Cu1 (all parameterized)', () => {
   }
 });
 
-test('Subcircuits category is empty (planned, not yet implemented)', () => {
+test('Subcircuits category contains Bell, QFT2, Grover2', () => {
   const sub = GATE_CATALOG.filter((e) => e.category === CATEGORY_SUBCIRCUITS);
-  deepStrictEqual(sub, []);
+  const names = sub.map((e) => e.name).sort();
+  deepStrictEqual(names, ['Bell', 'Grover2', 'QFT2']);
+  for (const entry of sub) {
+    strictEqual(entry.subcircuit, true);
+    ok(Array.isArray(entry.definition) && entry.definition.length > 0);
+  }
 });
 
 test('categoryNames returns all categories present in the catalog', () => {
-  deepStrictEqual(categoryNames(), [CATEGORY_CORE, CATEGORY_EXTENSIONS]);
+  deepStrictEqual(categoryNames(), [CATEGORY_CORE, CATEGORY_EXTENSIONS, CATEGORY_SUBCIRCUITS]);
 });
 
 test('gatesByCategory groups entries by category', () => {
@@ -78,7 +85,7 @@ test('gatesByCategory groups entries by category', () => {
   ok(byCat instanceof Map);
   strictEqual(byCat.get(CATEGORY_CORE).length, 11);
   strictEqual(byCat.get(CATEGORY_EXTENSIONS).length, 4);
-  strictEqual(byCat.get(CATEGORY_SUBCIRCUITS), undefined);
+  strictEqual(byCat.get(CATEGORY_SUBCIRCUITS).length, 3);
 });
 
 test('findGate returns the entry for a registered name', () => {
@@ -110,4 +117,31 @@ test('isParameterized returns true for rotation gates, false for fixed gates', (
   strictEqual(isParameterized('H'), false);
   strictEqual(isParameterized('X'), false);
   strictEqual(isParameterized('Nope'), false);
+});
+
+test('isSubcircuit returns true for subcircuit entries, false otherwise', () => {
+  strictEqual(isSubcircuit('Bell'), true);
+  strictEqual(isSubcircuit('QFT2'), true);
+  strictEqual(isSubcircuit('Grover2'), true);
+  strictEqual(isSubcircuit('H'), false);
+  strictEqual(isSubcircuit('CNOT'), false);
+  strictEqual(isSubcircuit('Nope'), false);
+});
+
+test('subcircuitDefinition returns the definition for subcircuit entries', () => {
+  const bell = subcircuitDefinition('Bell');
+  ok(Array.isArray(bell));
+  strictEqual(bell.length, 2);
+  strictEqual(bell[0].name, 'H');
+  strictEqual(bell[0].target, 0);
+  strictEqual(bell[1].name, 'CNOT');
+  strictEqual(bell[1].target, 1);
+  deepStrictEqual(bell[1].controls, [{ row: 0, on: true }]);
+
+  const qft2 = subcircuitDefinition('QFT2');
+  ok(Array.isArray(qft2));
+  strictEqual(qft2.length, 3);
+
+  strictEqual(subcircuitDefinition('H'), null);
+  strictEqual(subcircuitDefinition('Nope'), null);
 });

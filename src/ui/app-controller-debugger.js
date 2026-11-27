@@ -105,6 +105,36 @@ export const appControllerDebugger = {
   },
   getStepBreakpoints() { return this._debugger?.getStepBreakpoints() ?? []; },
   hasStepBreakpoint(step) { return this._debugger?.hasStepBreakpoint(step) ?? false; },
+
+  // ------------------------------------------------------------------
+  // Predicate breakpoints (V-10)
+  // ------------------------------------------------------------------
+  addPredicateBreakpoint(id, predicate) {
+    if (!this._debugger) { this._status('Debugger not available.'); return false; }
+    try { return this._debugger.addPredicateBreakpoint(id, predicate); } catch (err) { this._status(`Predicate breakpoint error: ${err.message}`); return false; }
+  },
+  removePredicateBreakpoint(id) {
+    if (!this._debugger) { this._status('Debugger not available.'); return false; }
+    return this._debugger.removePredicateBreakpoint(id);
+  },
+  togglePredicateBreakpoint(id) {
+    if (!this._debugger) { this._status('Debugger not available.'); return false; }
+    const enabled = this._debugger.isPredicateBreakpointEnabled(id);
+    return this._debugger.setPredicateBreakpointEnabled(id, !enabled);
+  },
+  setPredicateBreakpointEnabled(id, enabled) {
+    if (!this._debugger) { this._status('Debugger not available.'); return false; }
+    return this._debugger.setPredicateBreakpointEnabled(id, Boolean(enabled));
+  },
+  isPredicateBreakpointEnabled(id) {
+    return this._debugger?.isPredicateBreakpointEnabled(id) ?? false;
+  },
+  getPredicateBreakpointIds() {
+    return this._debugger?.getPredicateBreakpointIds() ?? [];
+  },
+  clearPredicateBreakpoints() {
+    if (this._debugger) this._debugger.clearPredicateBreakpoints();
+  },
   getDebuggerStep() { return this._debuggerUI?.getCurrentStep() ?? 0; },
   getDebuggerTotal() { return this._debuggerUI?.getTotalSteps() ?? 0; },
   isDebuggerAtStart() { return this._debuggerUI?.isAtStart() ?? true; },
