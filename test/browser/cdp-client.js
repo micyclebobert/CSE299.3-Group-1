@@ -25,7 +25,7 @@ export class CdpClient {
     if (typeof msg.id === 'number') {
       const resolver = this._pending.get(msg.id);
       if (resolver) {
-        resolver(msg);
+        resolver.resolve(msg);
         this._pending.delete(msg.id);
       }
     } else if (msg.method) {

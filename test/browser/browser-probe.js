@@ -2,6 +2,7 @@ import { execSync } from 'child_process';
 import { spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
+import http from 'node:http';
 
 export const candidateCommands = [
   'chromium',
@@ -91,9 +92,44 @@ export function probeBrowser() {
   };
 }
 
-export function launchBrowser(binary, htmlFile, port) {
+/**
+ * Start a lightweight static HTTP server serving `rootDir` on an ephemeral
+ * port. Used because chromium blocks `file://` navigation in headless mode.
+ * @param {string} rootDir - directory to serve
+ * @returns {{ server: http.Server, port: number, close: () => void }}
+ */
+export function startStaticServer(rootDir) {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      const safe = path.normalize(path.join(rootDir, req.url === '/' ? '/index.html' : req.url));
+      if (!safe.startsWith(path.resolve(rootDir) + path.sep) && safe !== path.resolve(rootDir)) {
+        res.writeHead(403);
+        res.end('forbidden');
+        return;
+      }
+      fs.stat(safe, (err, st) => {
+        if (err || !st.isFile()) {
+          res.writeHead(404);
+          res.end('not found');
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        fs.createReadStream(safe).pipe(res);
+      });
+    });
+    server.listen(0, '127.0.0.1', () => {
+      const port = server.address().port;
+      resolve({ server, port, close: () => new Promise((r) => server.close(r)) });
+    });
+    server.on('error', reject);
+  });
+}
+
+export async function launchBrowser(binary, htmlFile, port) {
   const abs = path.resolve(process.cwd(), htmlFile);
-  const fileUrl = abs.startsWith('/') ? `file://${abs}` : `file:///${abs}`;
+  const rootDir = path.dirname(abs);
+  const { server, port: httpPort, close } = await startStaticServer(rootDir);
+  const fileUrl = `http://127.0.0.1:${httpPort}/index.html`;
   const args = [
     '--headless=new',
     `--remote-debugging-port=${port}`,
@@ -101,6 +137,7 @@ export function launchBrowser(binary, htmlFile, port) {
     '--no-sandbox',
     '--disable-gpu',
     '--disable-dev-shm-usage',
+    '--allow-file-access-from-files',
     fileUrl,
   ];
   let stderrBuffer = '';
@@ -116,7 +153,36 @@ export function launchBrowser(binary, htmlFile, port) {
     url: `http://127.0.0.1:${port}`,
     abs,
     fileUrl,
+    server,
+    httpPort,
+    close,
     stderr: () => stderrBuffer,
-    kill: () => proc.kill('SIGTERM'),
+    kill: async () => {
+      // Terminate chromium immediately (SIGTERM can be intercepted) and drop
+      // its stderr pipe so the child-process handle can be reaped.
+      try {
+        proc.kill('SIGKILL');
+      } catch {
+        /* ignore */
+      }
+      try {
+        proc.stderr?.destroy();
+      } catch {
+        /* ignore */
+      }
+      // Drop every connection chromium may hold to the static server, then stop
+      // listening. Fire-and-forget close() so teardown can never block the
+      // event loop; the server will drain on its own.
+      try {
+        server.closeAllConnections?.();
+      } catch {
+        /* ignore */
+      }
+      try {
+        server.close();
+      } catch {
+        /* ignore */
+      }
+    },
   };
 }

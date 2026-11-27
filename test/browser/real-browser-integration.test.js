@@ -12,7 +12,7 @@ const SELECTORS = [
   '#btn-redo', '#btn-copy', '#btn-import', '#btn-export', '#btn-share',
   '#code-view', '#ai-output', '#ai-prompt', '#builder-output', '#io-input-row',
   '#io-output-row', '#io-output', '#shots-input', '#btn-sample', '#btn-step',
-  '#btn-run', '#btn-breakpoint', '#btn-run-to-bp', '#bp-column', '#timeline-scrub',
+  '#btn-run', '#btn-breakpoint', '#btn-run-to-bp', '#bp-step', '#timeline-scrub',
   '#step-current', '#step-total', '#breakpoint-list', '#inspector-content', '#status',
 ];
 
@@ -64,7 +64,7 @@ test('real-browser integration: load index.html and assert UI surface', async (t
     return;
   }
 
-  const harness = launchBrowser(probe.binary, HTML_FILE, DEBUG_PORT);
+  const harness = await launchBrowser(probe.binary, HTML_FILE, DEBUG_PORT);
   let versionInfo = null;
   let pageTarget = null;
   let cdp = null;
@@ -115,8 +115,27 @@ test('real-browser integration: load index.html and assert UI surface', async (t
       }
     });
 
-    const ready = await cdp.evaluate('document.readyState');
-    ok(ready.value === 'complete' || ready.value === 'interactive', 'document reached ready state');
+    // Wait for the page to actually navigate to index.html (about:blank reports
+    // readyState === 'complete' immediately, so poll location.href instead).
+    const loadDeadline = Date.now() + 15000;
+    let locationValue = null;
+    while (Date.now() < loadDeadline) {
+      const locRes = await cdp.evaluate('location.href');
+      locationValue = locRes.result.value;
+      if (typeof locationValue === 'string' && locationValue.startsWith('http://127.0.0.1')) break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    ok(
+      typeof locationValue === 'string' && locationValue.startsWith('http://127.0.0.1'),
+      `page navigated to index.html (got: ${JSON.stringify(locationValue)})`
+    );
+
+    const readyRes = await cdp.evaluate('document.readyState');
+    const readyValue = readyRes.result.value;
+    ok(
+      readyValue === 'complete' || readyValue === 'interactive',
+      `document reached ready state (got: ${JSON.stringify(readyValue)})`
+    );
 
     for (const selector of SELECTORS) {
       const res = await cdp.evaluate(
@@ -131,15 +150,18 @@ test('real-browser integration: load index.html and assert UI surface', async (t
       'no console errors during page load (no failure path triggered)'
     );
 
-    // Failure path: navigating to a nonexistent URL must surface an error.
+    // Failure path: navigating to an unreachable URL must surface an error.
     let failureDetected = false;
     const errorsBefore = consoleErrors.length;
     try {
       await cdp.send('Page.navigate', {
-        url: 'file:///__nonexistent_simqc_page__.html',
+        url: 'http://127.0.0.1:1/__nonexistent_simqc_page__.html',
       });
       await new Promise((resolve) => setTimeout(resolve, 1500));
-      failureDetected = consoleErrors.length > errorsBefore;
+      const locAfter = await cdp.evaluate('location.href');
+      failureDetected =
+        consoleErrors.length > errorsBefore ||
+        /chrome-error/.test(String(locAfter.result.value));
     } catch {
       failureDetected = true;
     }
