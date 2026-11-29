@@ -1,0 +1,3 @@
+The QFT follows from the Classical Fourier Transform. Like how CFT is a change of representation of information from time domain to frequency domain, QFT is also a change of representation of information encoded in a quantum system. 
+
+The circuit of QFT is just a regular Hadamard proceded by conditional rotation gates that change the phase of the system based on the input computational basis state. The QFT is used to convert information normally encoded in the amplitude of a quantum state to information encoded in the relative phases of the basis states. That phase is later exploited in other quantum algorithms such as Shors Factoring algorithm and period finding and phase estimation algorithm. 
