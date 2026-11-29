@@ -5,6 +5,23 @@ import path from 'path';
 import http from 'node:http';
 import net from 'node:net';
 
+const MIME_BY_EXT = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+};
+
 export const candidateCommands = [
   'chromium',
   'chromium-browser',
@@ -114,7 +131,7 @@ export function startStaticServer(rootDir) {
           res.end('not found');
           return;
         }
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.writeHead(200, { 'Content-Type': MIME_BY_EXT[path.extname(safe).toLowerCase()] || 'application/octet-stream' });
         fs.createReadStream(safe).pipe(res);
       });
     });

@@ -143,7 +143,7 @@ export function initTabStrips(stripIds, onTabShow) {
         dd.style.top = (rect.bottom + 2) + 'px';
       };
     } else {
-      removeMoreTab(strip);
+      strip.querySelector('.tab-more')?.remove();
       removeDropdown(strip);
       for (const t of tabs) { t.style.display = ''; }
     }
