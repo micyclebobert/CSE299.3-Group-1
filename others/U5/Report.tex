@@ -1,0 +1,102 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{url}
+
+\begin{document}
+
+\title{SimQC -- Weekly Progress Report\\}
+\author{
+    \IEEEauthorblockN{Aoutul Nabi Purna\IEEEauthorrefmark{1}, Shishir Dhar\IEEEauthorrefmark{2}, Shihab Sharar\IEEEauthorrefmark{3}, and Md. Iftikhar Alam Hridik\IEEEauthorrefmark{4}}
+    \IEEEauthorblockA{Department of Electrical and Computer Engineering, North South University, Dhaka, Bangladesh}
+    \IEEEauthorblockA{Emails: \{\IEEEauthorrefmark{1}aoutul.purna.241, \IEEEauthorrefmark{2}shishir.dhar.241, \IEEEauthorrefmark{3}shihab.sharar.241, \IEEEauthorrefmark{4}iftikhar.hridik.241\}@northsouth.edu}
+}
+
+\maketitle
+
+\begin{abstract}
+This report outlines Sprint 5 of the SimQC quantum simulator, covering the browser-resident VS Code-style dark-mode UI shell: the dockable panel layout (Left Gate Palette, Main Qubit-Row Circuit Editor, Right Code/AI container, Bottom Inspector container), the pure canvas painting + drag-and-drop interaction layer, undo/redo history, and the theme system. Every new UI source module carries a 1:1 mirrored test under \texttt{test/canvas/}, \texttt{test/editor/}, \texttt{test/ui/}, and \texttt{test/state/}; \texttt{node --test} passes 100\% (Shor's tests skip by default when Qiskit/NumPy are unavailable), and the headless CLI emits correct Bell-state JSON on \texttt{stdout} unchanged from Sprint 4. The engine (\texttt{core/}, \texttt{circuit/}, \texttt{sim/}) remains untouched, with zero \texttt{window}/\texttt{document} leakage.
+\end{abstract}
+
+\section{Progress Summary}
+During this sprint we implemented build-order steps M1.1--M1.5 and M2.1--M2.4 per the frozen Sprint 5 plan[cite: 1]. Completed deliverables include:
+
+\begin{enumerate}
+    \item \texttt{src/canvas/geom.js} --- pure, DOM-free coordinate helpers \texttt{hitTest(point, rect)} (inclusive bounds), \texttt{clamp(value, min, max)}, and \texttt{snapToGrid(value, grid)} (passthrough for grid $\le 0$); 1:1 mirrored \texttt{test/canvas/geom.test.js} (8 tests).
+    \item \texttt{src/editor/Layout.js} --- pure panel/grid sizing helpers \texttt{columnPitch}, \texttt{rowPitch}, \texttt{dockLeftRect}, \texttt{dockRightRect}, \texttt{dockBottomRect}, \texttt{dockMainRect}, and \texttt{panelBounds} (dispatches on region 'left'|'main'|'right'|'bottom', throws on unknown); \texttt{test/editor/Layout.test.js} (15 cases).
+    \item \texttt{src/canvas/Renderer.js} --- pure draw-command emitter returning \texttt{renderCircuit(circuit, theme, \{colWidth, colGap, rowHeight, rowGap\})} producing fixed-shape DrawCommand descriptors (gate, line, label, glow) positioned via \texttt{Layout.columnX/rowY}, filled/stroked from theme, with control lines, entanglement glows, row labels, and column separators; \texttt{test/canvas/Renderer.test.js}.
+    \item \texttt{src/ui/theme.js} --- dark-mode theme constants (panel, border, glow, row colors, gates, text) exported as synchronized CSS custom properties; \texttt{test/ui/theme.test.js}.
+    \item \texttt{src/ui/panels.js} --- dockable panel model (\texttt{PanelRegion} + \texttt{PanelModel}, PANEL\_LEFT/MAIN/RIGHT/BOTTOM constants) managing four regions, visibility toggles, z-order, and layout rects; \texttt{test/ui/panels.test.js} (10 tests).
+    \item \texttt{src/editor/Interaction.js} --- pure drag-and-drop state machine (pick/drag/snap/drop/cancel) enforcing intra-column row disjointness via \texttt{GateColumn}, returning an immutable \texttt{Circuit} on drop; supports controls, target2 (SWAP), and \texttt{thetaRad} for parameterized gates; \texttt{test/editor/Interaction.test.js} (25 tests).
+    \item \texttt{src/editor/gatePalette.js} --- categorized draggable gate catalog (Core: I/X/Y/Z/H/S/T; Extensions: Rx/Ry/Rz/Cu1/CNOT/CZ/SWAP/Toffoli; Subcircuits: Bell/QFT2/Grover2) with arity/control/target2/parameterized metadata; \texttt{test/editor/gatePalette.test.js}.
+    \item \texttt{src/state/History.js} --- extended undo/redo with \texttt{canUndo()}/\texttt{canRedo()}/\texttt{size()}/\texttt{clear()}; 100-op undo/redo round-trip over random \texttt{Circuit} operations via \texttt{Circuit.isEqualTo()}; \texttt{test/state/History.test.js}.
+    \item \texttt{src/main.js} --- wires all UI leaves (panel model, theme, interaction, gate catalog, history, inspector, debugger, ai) each on its own import line so deleting any UI folder is a $\le$2-line diff; plus URLCodec, AI registry facade, and Cache.
+    \item UI audit remediation across Waves 1--6: \texttt{src/ui/AppController.js} split into method-group modules (circuit, gates, placement, structure, debugger, inspector, shots); ten \texttt{src/ui/*View.js} browser views; Inspector/Bloch/Debugger tab routing; shot histogram under the State tab; URL codec share/import; AI Builder/IO Analyzer workflows; localStorage persistence; ARIA labels and responsive breakpoints; pointer capture, drag ghost, and drop-target overlays; keyboard navigation and zoom/pan.
+    \item Optional-leaf deletability: \texttt{ai/}, \texttt{debugger/}, and \texttt{inspector/} are imported exclusively via \texttt{main.js} (dynamic \texttt{import()} with try/catch plus null guards), so deleting any leaf folder degrades to \texttt{undefined} instead of a link-time crash.
+    \item Real-browser integration harness: \texttt{test/browser/} with a CDP client over WebSocket, browser probe, and a skip-when-no-browser integration test that asserts all UI surface selectors and zero console errors.
+\end{enumerate}
+
+The engine modules (\texttt{core/}, \texttt{circuit/}, \texttt{sim/}, \texttt{gates/}, \texttt{measurement/}, \texttt{algorithms/}) remain frozen from Sprint 4; no new layering violations were introduced. The frozen conventions \texttt{CONVENTIONS.md}, \texttt{FOLDER\_STRUCTURE.md}, and \texttt{SOURCE\_OF\_TRUTH.md} remain the source of truth[cite: 1].
+
+\section{Learning: Pure UI Model and Leaf Deletability}
+Sprint 5's guiding constraint was that the UI shell must be testable in bare Node.js without a DOM[cite: 1]. The canvas renderer, interaction state machine, panel model, theme, and history are all pure functions and classes that return data descriptors rather than touching \texttt{window} or \texttt{document}. DOM work is confined to \texttt{src/ui/*View.js} and \texttt{index.html}, which assemble the pure model into the browser.
+
+Because the UI leaves (\texttt{debugger/}, \texttt{inspector/}, \texttt{ai/}) are imported exclusively by \texttt{main.js} and injected via \texttt{GateRegistry} (for gates) or direct export (for UI leaves), deleting any leaf folder requires at most a 2-line diff in \texttt{main.js}[cite: 1]. Dynamic \texttt{import()} with try/catch plus null guards ensure a missing leaf degrades gracefully: \texttt{cache} becomes \texttt{null}, inspector/debugger construction is skipped, and the browser still starts. This satisfies the strict layering rule that leaf folders are imported only by \texttt{main.js} with zero imports between any two leaf folders[cite: 1].
+
+\section{Architecture Decisions}
+\begin{itemize}
+    \item \textbf{Layering:} \texttt{core/} imports only internal \texttt{core/}; \texttt{circuit/} imports \texttt{core/} + internal \texttt{circuit/}; \texttt{sim/} imports \texttt{core/} + \texttt{circuit/}. UI modules under \texttt{src/canvas/}, \texttt{src/editor/}, \texttt{src/ui/} import \texttt{src/} only through public APIs; \texttt{gates/} and the discardable leaves (\texttt{debugger/}, \texttt{inspector/}, \texttt{ai/}) are imported exclusively by \texttt{main.js}[cite: 1].
+    \item \textbf{State format:} split \texttt{Float64Array} buffers (\texttt{re[]}, \texttt{im[]}); gates flattened at definition time into contiguous 8-double tuples[cite: 1].
+    \item \textbf{Zero module-level mutable state:} \texttt{const} by default; \texttt{let} only for loop counters/accumulators; \texttt{var} forbidden; named exports only; no default exports; no barrel/\texttt{index.js} files[cite: 1].
+    \item \textbf{File size cap:} every source/test module $\le$ 400 lines; oversized modules (e.g. \texttt{StepTrace.js}, \texttt{Debugger.js}, \texttt{AppController.js}, the inline browser script) were split into focused 1:1 mirrored modules[cite: 1].
+    \item \textbf{Testing:} every source module has a 1:1 mirrored \texttt{*.test.js} under \texttt{test/}; DOM-free suites run in \texttt{node --test}; browser acceptance uses DOM shims plus an optional real-browser CDP harness that skips when no browser runtime is available[cite: 1].
+    \item \textbf{CLI pipe contract:} headless runner reads canonical v1 circuit JSON from \texttt{stdin} and writes deterministic state-vector JSON to \texttt{stdout}; diagnostics go to \texttt{stderr} only[cite: 1].
+\end{itemize}
+
+\section{Validation}
+All verification was performed on bare Node.js via \texttt{node --test} (and \texttt{npm test}) from the repo root: the suite passes 100\% with 0 failures (Shor's algorithm tests skip by default when Qiskit/NumPy are unavailable; the real-browser probe skips when no Chromium/Firefox is installed). \texttt{cat test/fixtures/bell\_state.json | node cli/cli.js} produces correct Bell-state JSON on \texttt{stdout}[cite: 1]. A layering audit confirmed \texttt{core/}, \texttt{circuit/}, \texttt{sim/} never reference \texttt{window}/\texttt{document}; \texttt{gates/} is imported only by \texttt{main.js}; there are zero inter-leaf imports between \texttt{debugger/}, \texttt{inspector/}, \texttt{ai/}[cite: 1]. Test counts grew from $\sim$563 (end of M1) to $\sim$1140 (end of Sprint 5) with 23 Shor's tests skipped.
+
+\section{Next Steps}
+\begin{enumerate}
+    \item Harden real-browser acceptance in environments with a browser runtime (CDP harness is ready; skips gracefully here).
+    \item Sprint 6: implement \texttt{src/ai/} local inference under the frozen \texttt{AI\_INTERFACE.md} contract (strictly last) and any remaining canvas work[cite: 1].
+    \item Extend the differential harness to parameterized gates ($R_x, R_y, R_z$) and multi-qubit controlled operations[cite: 1].
+    \item Explore Worker-thread parallelization of the kernel's block iteration over independent amplitude pairs[cite: 1].
+\end{enumerate}
+
+\textbf{Exit criterion:} \texttt{node --test} passes 100\%; every source module has a 1:1 test; CLI emits correct Bell-state output; no layering violations[cite: 1].
+
+\section{Risks and Mitigations}
+\begin{enumerate}
+    \item \textbf{No browser runtime:} real-browser acceptance cannot be exercised in this environment; mitigated by the skip-when-no-browser CDP harness and DOM-shim integration tests[cite: 1].
+    \item \textbf{File size drift:} new UI modules may exceed the 400-line cap; mitigated by splitting oversized modules into 1:1 mirrored modules[cite: 1].
+    \item \textbf{Layering drift:} new features may create forbidden inter-leaf imports or DOM leakage into \texttt{core/}/\texttt{circuit/}/\texttt{sim/}; mitigated by a layering audit in the verification checklist[cite: 1].
+    \item \textbf{Test file size hygiene:} mirrored test files can grow past 400 lines; mitigated by splitting into focused tests[cite: 1].
+\end{enumerate}
+
+\begin{thebibliography}{00}
+
+\bibitem{quirk}
+C.~Gidney, ``Quirk: A drag-and-drop quantum circuit simulator that runs in your browser,'' GitHub repository, Apache-2.0 license. [Online]. Available: \url{https://github.com/strilanc/quirk}
+
+\bibitem{qiskit}
+A.~Javadi-Abhari \emph{et~al.}, ``Qiskit: An open-source framework for quantum computing,'' IBM, 2017. [Online]. Available: \url{https://qiskit.org}
+
+\bibitem{deraedt}
+H.~De~Raedt and K.~Michielsen, ``Computational methods for simulating quantum computers,'' in \emph{Quantum Computing and Quantum Bits in Mesoscopic Systems}. Hoboken, NJ, USA: Wiley, 2004.
+
+\bibitem{qhipster}
+M.~Smelyanskiy, N.~P.~D.~Sawaya, and A.~Aspuru-Guzik, ``qHiPSTER: The Quantum High Performance Software Toolkit,'' 2016, \emph{arXiv:1601.07195}.
+
+\bibitem{openqasm}
+A.~W.~Cross \emph{et~al.}, ``OpenQASM 3 specification,'' 2021. [Online]. Available: \url{https://openqasm.com}
+
+\end{thebibliography}
+
+\end{document}
