@@ -155,6 +155,7 @@ export function browserApp() {
   const narrowMQ = typeof window.matchMedia === 'function' ? window.matchMedia(`(max-width: ${BREAKPOINT_MAX}px)`) : { matches: false, addEventListener() {}, removeEventListener() {} };
 
   const COLLAPSED_SIZE = 28;
+  const COLLAPSIBLE = new Set([PANEL_LEFT, PANEL_RIGHT, PANEL_BOTTOM]);
 
   function applyLayout() {
     const appEl = document.getElementById('app');
@@ -182,7 +183,7 @@ export function browserApp() {
       const region = panelModel.getRegion(id);
       if (panel && region) {
         panel.style.display = 'flex';
-        if (region.visible) {
+        if (region.visible || !COLLAPSIBLE.has(id)) {
           panel.classList.remove('collapsed');
         } else {
           panel.classList.add('collapsed');
@@ -381,16 +382,61 @@ export function browserApp() {
     });
     window.addEventListener('pointermove', (ev) => {
       if (!resizeStartX) return;
-      if (resizeHandle.hasPointerCapture && resizeHandle.hasPointerCapture(ev.pointerId)) return;
       const dx = ev.clientX - resizeStartX;
       const newWidth = Math.max(120, Math.min(500, resizeStartWidth + dx));
       panelModel.resizeRegion('left', { width: newWidth });
-      app.draw();
+      applyLayout();
       viewRefs.renderInspector();
     });
     window.addEventListener('pointerup', () => {
       resizeStartX = 0;
       resizeHandle.releasePointerCapture();
+    });
+  }
+
+  const resizeHandleRight = document.getElementById('resize-main-right');
+  let resizeStartRX = 0, resizeStartRWidth = 0;
+  if (resizeHandleRight) {
+    resizeHandleRight.addEventListener('pointerdown', (ev) => {
+      resizeStartRX = ev.clientX;
+      const rightRegion = panelModel.getRegion('right');
+      resizeStartRWidth = rightRegion ? rightRegion.rect.w : 260;
+      resizeHandleRight.setPointerCapture(ev.pointerId);
+    });
+    window.addEventListener('pointermove', (ev) => {
+      if (!resizeStartRX) return;
+      const dx = ev.clientX - resizeStartRX;
+      const newWidth = Math.max(120, Math.min(500, resizeStartRWidth + dx));
+      panelModel.resizeRegion('right', { width: newWidth });
+      applyLayout();
+      viewRefs.renderInspector();
+    });
+    window.addEventListener('pointerup', () => {
+      resizeStartRX = 0;
+      resizeHandleRight.releasePointerCapture();
+    });
+  }
+
+  const resizeHandleBottom = document.getElementById('resize-main-bottom');
+  let resizeStartBY = 0, resizeStartBHeight = 0;
+  if (resizeHandleBottom) {
+    resizeHandleBottom.addEventListener('pointerdown', (ev) => {
+      resizeStartBY = ev.clientY;
+      const bottomRegion = panelModel.getRegion('bottom');
+      resizeStartBHeight = bottomRegion ? bottomRegion.rect.h : 140;
+      resizeHandleBottom.setPointerCapture(ev.pointerId);
+    });
+    window.addEventListener('pointermove', (ev) => {
+      if (!resizeStartBY) return;
+      const dy = ev.clientY - resizeStartBY;
+      const newHeight = Math.max(80, Math.min(300, resizeStartBHeight + dy));
+      panelModel.resizeRegion('bottom', { height: newHeight });
+      applyLayout();
+      viewRefs.renderInspector();
+    });
+    window.addEventListener('pointerup', () => {
+      resizeStartBY = 0;
+      resizeHandleBottom.releasePointerCapture();
     });
   }
 

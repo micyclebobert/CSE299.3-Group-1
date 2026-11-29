@@ -47,9 +47,28 @@ export function initTabStrips(stripIds, onTabShow) {
     return more;
   }
 
-  function removeMoreTab(strip) {
-    const more = strip.querySelector('.tab-more');
-    if (more) more.remove();
+  function buildDropdown(strip) {
+    let dd = strip.querySelector('.tab-dropdown');
+    if (!dd) {
+      dd = document.createElement('div');
+      dd.className = 'tab-dropdown';
+      dd.style.position = 'absolute';
+      dd.style.zIndex = '1000';
+      dd.style.display = 'none';
+      dd.style.background = 'var(--simqc-panel)';
+      dd.style.border = '1px solid var(--simqc-border)';
+      dd.style.borderRadius = '3px';
+      dd.style.boxShadow = '0 4px 8px rgba(0,0,0,0.4)';
+      dd.style.marginTop = '2px';
+      dd.style.minWidth = '120px';
+      strip.appendChild(dd);
+    }
+    return dd;
+  }
+
+  function removeDropdown(strip) {
+    const dd = strip.querySelector('.tab-dropdown');
+    if (dd) dd.remove();
   }
 
   function getTabs(strip) {
@@ -59,13 +78,6 @@ export function initTabStrips(stripIds, onTabShow) {
   function checkOverflow(strip) {
     if (!strip.querySelector || !strip.getBoundingClientRect) return;
     const more = strip.querySelector('.tab-more');
-    const expanded = more && more.dataset.expanded === 'true';
-    if (expanded) {
-      for (const t of getTabs(strip)) { t.style.display = ''; }
-      more.style.display = '';
-      more.dataset.expanded = 'false';
-      return;
-    }
     const stripWidth = strip.clientWidth || strip.getBoundingClientRect().width;
     if (stripWidth <= 0) return;
     let used = 0;
@@ -80,24 +92,66 @@ export function initTabStrips(stripIds, onTabShow) {
       }
       used += w;
     }
-    if (overflowStart !== null) {
+    const hiddenTabs = overflowStart !== null ? tabs.slice(overflowStart) : [];
+    if (hiddenTabs.length > 0) {
       const moreEl = buildMoreTab(strip);
       for (let i = overflowStart; i < tabs.length; i += 1) { tabs[i].style.display = 'none'; }
       moreEl.style.display = '';
-      moreEl.dataset.expanded = 'false';
-      moreEl.addEventListener('click', () => { checkOverflow(strip); });
+      moreEl.onclick = (ev) => {
+        ev.stopPropagation();
+        const dd = buildDropdown(strip);
+        if (dd.style.display === 'block') {
+          dd.style.display = 'none';
+          return;
+        }
+        dd.textContent = '';
+        for (const t of hiddenTabs) {
+          const item = document.createElement('button');
+          item.className = 'tab-dropdown-item';
+          item.textContent = t.textContent || t.dataset.tab;
+          item.dataset.tab = t.dataset.tab;
+          item.style.width = '100%';
+          item.style.padding = '6px 10px';
+          item.style.background = 'none';
+          item.style.border = 'none';
+          item.style.color = 'var(--simqc-foreground)';
+          item.style.font = 'inherit';
+          item.style.fontSize = '12px';
+          item.style.textAlign = 'left';
+          item.style.cursor = 'pointer';
+          item.style.borderBottom = '1px solid var(--simqc-border)';
+          item.onclick = (e) => {
+            e.stopPropagation();
+            dd.style.display = 'none';
+            activateTab(strip.id, item.dataset.tab);
+          };
+          item.onmouseenter = () => { item.style.background = 'var(--simqc-selection)'; };
+          item.onmouseleave = () => { item.style.background = 'none'; };
+          dd.appendChild(item);
+        }
+        const rect = moreEl.getBoundingClientRect();
+        dd.style.left = rect.left + 'px';
+        dd.style.top = (rect.bottom + 2) + 'px';
+        dd.style.display = 'block';
+      };
     } else {
       removeMoreTab(strip);
+      removeDropdown(strip);
       for (const t of tabs) { t.style.display = ''; }
     }
+  }
+
+  function hideDropdown() {
+    document.querySelectorAll('.tab-dropdown').forEach((dd) => { dd.style.display = 'none'; });
   }
 
   for (const strip of strips) {
     strip.addEventListener('click', (ev) => {
       const tab = ev.target.closest('.tab');
       if (!tab) return;
+      hideDropdown();
       if (tab.classList.contains('tab-more')) {
-        checkOverflow(strip);
+        tab.onclick && tab.onclick(ev);
         return;
       }
       activateTab(strip.id, tab.dataset.tab);
@@ -128,8 +182,12 @@ export function initTabStrips(stripIds, onTabShow) {
 
   if (typeof window !== 'undefined' && window.addEventListener) {
     window.addEventListener('resize', () => {
+      hideDropdown();
       for (const strip of strips) { checkOverflow(strip); }
     });
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('click', hideDropdown);
   }
 
   return { activateTab };

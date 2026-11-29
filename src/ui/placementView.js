@@ -8,20 +8,21 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
   canvas.addEventListener('blur', () => { canvas.classList.remove('focused'); });
 
   canvas.addEventListener('pointerdown', (ev) => {
-    const entry = app.getSelectedEntry();
-    if (entry) {
-      interaction.pick(entry, ev.offsetX, ev.offsetY);
-      pickOrigin = null;
-      return;
-    }
+    const paletteEntry = app.getSelectedEntry();
     const cell = snapCell(ev.offsetX, ev.offsetY, GEOMETRY);
-    const result = app.selectGate(cell.column, cell.row);
-    if (result.conflict) {
-      app.clearSelection();
-      pickOrigin = null;
-    } else {
+    let result = { conflict: true };
+    if (typeof app.selectGate === 'function') {
+      result = app.selectGate(cell.column, cell.row);
+    }
+    if (!result.conflict) {
       interaction.pick(app.getSelectedEntry(), ev.offsetX, ev.offsetY);
       pickOrigin = { column: cell.column, row: cell.row };
+    } else if (paletteEntry) {
+      interaction.pick(paletteEntry, ev.offsetX, ev.offsetY);
+      pickOrigin = null;
+    } else {
+      app.clearSelection();
+      pickOrigin = null;
     }
   });
 

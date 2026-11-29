@@ -69,10 +69,9 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
       return;
     }
     const p = interaction.pointer;
-    const go = interaction.ghostOffset;
     ghostEl.style.display = 'block';
-    ghostEl.style.left = (p.x - go.x) + 'px';
-    ghostEl.style.top = (p.y - go.y) + 'px';
+    ghostEl.style.left = (p.x - GHOST_SIZE.w / 2) + 'px';
+    ghostEl.style.top = (p.y - GHOST_SIZE.h / 2) + 'px';
     const dt = interaction.dropTarget;
     const circuit = app.currentCircuit;
     const validCell = dt
