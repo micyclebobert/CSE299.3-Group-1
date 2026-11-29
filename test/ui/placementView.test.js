@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
 import { initPlacementView } from '../../src/ui/placementView.js';
 import { Interaction } from '../../src/editor/Interaction.js';
+import { Circuit } from '../../src/circuit/Circuit.js';
+import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
 
 function makeElement() {
   const listeners = new Map();
@@ -206,4 +208,35 @@ test('pointerup conflict shows status and does not draw', () => {
 
   strictEqual(app.lastStatus, 'row occupied in column', 'conflict reason surfaced via setStatus');
   strictEqual(drawCount, 0, 'draw should not be called on conflict');
+});
+
+test('dragging an existing gate moves it even with no palette selection', () => {
+  const canvas = makeElement();
+  const interaction = new Interaction();
+  const circuit = new Circuit({
+    numQubits: 2,
+    columns: [new GateColumn({ gates: [new Gate({ name: 'H', target: 0 })] })],
+  });
+  let moved = null;
+  const app = {
+    currentCircuit: circuit,
+    getSelectedEntry() { return null; },
+    moveGate(column, row, newColumn, newRow) {
+      moved = { column, row, newColumn, newRow };
+      return { conflict: false };
+    },
+    setStatus() {},
+    draw() {},
+    clearSelection() {},
+  };
+  initPlacementView(app, canvas, interaction);
+
+  fire(canvas, 'pointerdown', 80, 20);
+  fire(canvas, 'pointerup', 80, 68);
+
+  ok(moved, 'moveGate should be invoked on pointerup');
+  strictEqual(moved.column, 0);
+  strictEqual(moved.row, 0);
+  strictEqual(moved.newColumn, 0);
+  strictEqual(moved.newRow, 1, 'row center y=68 snaps to row 1');
 });

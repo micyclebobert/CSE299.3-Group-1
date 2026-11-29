@@ -38,16 +38,16 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
       return;
     }
     const cell = interaction.snap(ev.offsetX, ev.offsetY, GEOMETRY);
-    const entry = app.getSelectedEntry();
-    if (entry) {
-      if (pickOrigin) {
-        const result = app.moveGate(pickOrigin.column, pickOrigin.row, cell.column, cell.row);
-        if (result.conflict) {
-          app.setStatus(result.reason);
-        } else {
-          onPlace();
-        }
+    if (pickOrigin) {
+      const result = app.moveGate(pickOrigin.column, pickOrigin.row, cell.column, cell.row);
+      if (result.conflict) {
+        app.setStatus(result.reason);
       } else {
+        onPlace();
+      }
+    } else {
+      const entry = app.getSelectedEntry();
+      if (entry) {
         const result = app.placeGateFromCell(cell, entry, { onPlace });
         if (result.conflict) {
           app.setStatus(result.reason);
