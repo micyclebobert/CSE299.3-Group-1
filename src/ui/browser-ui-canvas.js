@@ -71,10 +71,15 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
     const p = interaction.pointer;
     const go = interaction.ghostOffset;
     ghostEl.style.display = 'block';
-    ghostEl.style.left = (p.x + go.x) + 'px';
-    ghostEl.style.top = (p.y + go.y) + 'px';
+    ghostEl.style.left = (p.x - go.x) + 'px';
+    ghostEl.style.top = (p.y - go.y) + 'px';
     const dt = interaction.dropTarget;
-    if (dt && Number.isInteger(dt.column) && Number.isInteger(dt.row)) {
+    const circuit = app.currentCircuit;
+    const validCell = dt
+      && Number.isInteger(dt.column) && dt.column >= 0
+      && Number.isInteger(dt.row) && dt.row >= 0
+      && circuit && dt.row < circuit.numQubits;
+    if (validCell) {
       const rect = canvas.getBoundingClientRect();
       const appRect = appEl.getBoundingClientRect();
       const lx = 80 + dt.column * 80 - appRect.left;

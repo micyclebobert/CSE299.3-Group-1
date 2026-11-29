@@ -3,6 +3,7 @@ import { snapCell } from '../../src/editor/Interaction.js';
 const GEOMETRY = { colPitch: 80, rowPitch: 48, colOffset: 80, rowOffset: 20 };
 
 export function initPlacementView(app, canvas, interaction, { onPlace = () => {} } = {}) {
+  let pickOrigin = null;
   canvas.addEventListener('focus', () => { canvas.classList.add('focused'); });
   canvas.addEventListener('blur', () => { canvas.classList.remove('focused'); });
 
@@ -10,12 +11,17 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
     const entry = app.getSelectedEntry();
     if (entry) {
       interaction.pick(entry, ev.offsetX, ev.offsetY);
+      pickOrigin = null;
       return;
     }
     const cell = snapCell(ev.offsetX, ev.offsetY, GEOMETRY);
     const result = app.selectGate(cell.column, cell.row);
     if (result.conflict) {
       app.clearSelection();
+      pickOrigin = null;
+    } else {
+      interaction.pick(app.getSelectedEntry(), ev.offsetX, ev.offsetY);
+      pickOrigin = { column: cell.column, row: cell.row };
     }
   });
 
@@ -25,15 +31,28 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
   });
 
   canvas.addEventListener('pointerup', (ev) => {
-    if (interaction.phase === 'idle') return;
+    if (interaction.phase === 'idle') {
+      pickOrigin = null;
+      return;
+    }
     const cell = interaction.snap(ev.offsetX, ev.offsetY, GEOMETRY);
     const entry = app.getSelectedEntry();
     if (entry) {
-      const result = app.placeGateFromCell(cell, entry, { onPlace });
-      if (result.conflict) {
-        app.setStatus(result.reason);
+      if (pickOrigin) {
+        const result = app.moveGate(pickOrigin.column, pickOrigin.row, cell.column, cell.row);
+        if (result.conflict) {
+          app.setStatus(result.reason);
+        } else {
+          onPlace();
+        }
+      } else {
+        const result = app.placeGateFromCell(cell, entry, { onPlace });
+        if (result.conflict) {
+          app.setStatus(result.reason);
+        }
       }
     }
+    pickOrigin = null;
     interaction.cancel();
   });
 
