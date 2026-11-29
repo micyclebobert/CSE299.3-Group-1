@@ -16,6 +16,11 @@
     .panel.right { grid-area: right; }
     .panel.bottom { grid-area: bottom; overflow-y: auto; }
     .panel-title { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--simqc-text-muted); border-bottom: 1px solid var(--simqc-border); padding-bottom: 4px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+    .panel-head { display: flex; align-items: center; gap: 10px; }
+    .panel-head .panel-title { border-bottom: none; padding-bottom: 0; margin-bottom: 0; justify-content: flex-start; gap: 6px; flex: 0 0 auto; }
+    .panel-head .tab-strip { border-bottom: none; padding-bottom: 0; margin-bottom: 0; flex: 1 1 auto; min-width: 0; }
+    .panel-head .tab { border-radius: 3px; }
+    .panel-head .tab.active { margin-bottom: 0; }
     #panel-main .panel-title { position: sticky; top: 0; z-index: 20; background: var(--simqc-background); }
     canvas#circuit { display: block; width: 100%; height: 100%; background: var(--simqc-background); }
     .muted { color: var(--simqc-text-muted); font-size: 13px; line-height: 1.4; }
@@ -226,13 +231,15 @@
     </aside>
     <div class="resize-handle ns" id="resize-main-bottom"></div>
     <aside class="panel bottom" id="panel-bottom" aria-label="Inspector panel">
-      <div class="panel-title" style="display:flex;justify-content:space-between;align-items:center;" role="tab" id="tab-bottom" aria-controls="panel-bottom" aria-selected="true" tabindex="0">
-        Inspector <button class="panel-toggle" data-toggle="bottom" aria-label="Collapse Inspector panel">▾</button>
-      </div>
-      <div class="tab-strip" id="tab-strip" role="tablist" aria-label="Inspector tabs">
-        <button class="tab active" data-tab="state" role="tab" aria-selected="true" aria-controls="tab-state" tabindex="0">State</button>
-        <button class="tab" data-tab="bloch" role="tab" aria-selected="false" aria-controls="tab-bloch" tabindex="-1">Bloch Spheres</button>
-        <button class="tab" data-tab="debugger" role="tab" aria-selected="false" aria-controls="tab-debugger" tabindex="-1">Debugger</button>
+      <div class="panel-head">
+        <div class="panel-title" role="tab" id="tab-bottom" aria-controls="panel-bottom" aria-selected="true" tabindex="0">
+          Inspector <button class="panel-toggle" data-toggle="bottom" aria-label="Collapse Inspector panel">▾</button>
+        </div>
+        <div class="tab-strip" id="tab-strip" role="tablist" aria-label="Inspector tabs">
+          <button class="tab active" data-tab="state" role="tab" aria-selected="true" aria-controls="tab-state" tabindex="0">State</button>
+          <button class="tab" data-tab="bloch" role="tab" aria-selected="false" aria-controls="tab-bloch" tabindex="-1">Bloch Spheres</button>
+          <button class="tab" data-tab="debugger" role="tab" aria-selected="false" aria-controls="tab-debugger" tabindex="-1">Debugger</button>
+        </div>
       </div>
       <div id="tab-state" class="tab-content active" role="tabpanel" aria-labelledby="tab-state" tabindex="0"><div id="inspector-content" class="muted" aria-live="polite">No state yet.</div></div>
       <div id="tab-bloch" class="tab-content" role="tabpanel" aria-labelledby="tab-bloch" tabindex="0"></div>
