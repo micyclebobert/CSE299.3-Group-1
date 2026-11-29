@@ -4,6 +4,9 @@ const GEOMETRY = { colPitch: 80, rowPitch: 48, colOffset: 80, rowOffset: 20 };
 
 export function initPlacementView(app, canvas, interaction, { onPlace = () => {} } = {}) {
   let pickOrigin = null;
+  const clearSelection = () => {
+    if (typeof app.clearSelection === 'function') app.clearSelection();
+  };
   canvas.addEventListener('focus', () => { canvas.classList.add('focused'); });
   canvas.addEventListener('blur', () => { canvas.classList.remove('focused'); });
 
@@ -22,7 +25,7 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
       interaction.pick(paletteEntry, ev.offsetX, ev.offsetY);
       pickOrigin = null;
     } else {
-      app.clearSelection();
+      clearSelection();
       pickOrigin = null;
     }
   });
@@ -48,9 +51,12 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
     } else {
       const entry = app.getSelectedEntry();
       if (entry) {
-        const result = app.placeGateFromCell(cell, entry, { onPlace });
+        const result = app.placeGateFromCell(cell, entry);
         if (result.conflict) {
           app.setStatus(result.reason);
+        } else {
+          clearSelection();
+          onPlace();
         }
       }
     }
@@ -82,7 +88,7 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
           if (result.conflict) {
             app.setStatus(result.reason);
           } else {
-            app.clearSelection();
+            clearSelection();
           }
         }
       } else if (key === 'Enter' || key === ' ') {
@@ -90,9 +96,12 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
         const entry = app.getSelectedEntry();
         if (entry) {
           const cell = app.getSelectedCell() ?? { column: 0, row: 0 };
-          const result = app.placeGateFromCell(cell, entry, { onPlace });
+          const result = app.placeGateFromCell(cell, entry);
           if (result.conflict) {
             app.setStatus(result.reason);
+          } else {
+            clearSelection();
+            onPlace();
           }
         }
       }

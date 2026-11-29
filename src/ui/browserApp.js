@@ -194,18 +194,22 @@ export function browserApp() {
     const lh = document.getElementById('resize-left-main');
     if (lh) {
       lh.style.left = (leftW > 0) ? leftW + 'px' : '-4px';
+      lh.style.top = '0';
+      lh.style.bottom = bottomH + 'px';
       lh.style.display = (leftW > 0) ? '' : 'none';
     }
     const rh = document.getElementById('resize-main-right');
     if (rh) {
       rh.style.right = (rightW > 0) ? rightW + 'px' : '-4px';
+      rh.style.top = '0';
+      rh.style.bottom = bottomH + 'px';
       rh.style.display = (rightW > 0) ? '' : 'none';
     }
     const bh = document.getElementById('resize-main-bottom');
     if (bh) {
       bh.style.bottom = (bottomH > 0) ? bottomH + 'px' : '-4px';
-      bh.style.left = (leftW > 0) ? leftW + 'px' : '0';
-      bh.style.right = (rightW > 0) ? rightW + 'px' : '0';
+      bh.style.left = '0';
+      bh.style.right = '0';
       bh.style.display = (bottomH > 0) ? '' : 'none';
     }
   }
@@ -329,6 +333,25 @@ export function browserApp() {
     });
   }
 
+  function clearPaletteSelection() {
+    if (!app.getSelectedEntry()) return;
+    app.clearSelection();
+    if (canvasUi.armGhost) canvasUi.armGhost(null);
+    updatePaletteSelection();
+    if (gateControls) gateControls.refresh();
+  }
+
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('pointerdown', (ev) => {
+      const target = ev.target;
+      if (canvas && typeof canvas.contains === 'function' && canvas.contains(target)) return;
+      clearPaletteSelection();
+    });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') clearPaletteSelection();
+    });
+  }
+
   for (const btn of document.querySelectorAll('.panel-toggle')) {
     btn.addEventListener('click', () => {
       setTimeout(() => { applyLayout(); updatePaletteSelection(); }, 0);
@@ -411,7 +434,7 @@ export function browserApp() {
     window.addEventListener('pointermove', (ev) => {
       if (!resizeStartRX) return;
       const dx = ev.clientX - resizeStartRX;
-      const newWidth = Math.max(120, Math.min(500, resizeStartRWidth + dx));
+      const newWidth = Math.max(120, Math.min(500, resizeStartRWidth - dx));
       panelModel.resizeRegion('right', { width: newWidth });
       applyLayout();
       viewRefs.renderInspector();
@@ -434,7 +457,7 @@ export function browserApp() {
     window.addEventListener('pointermove', (ev) => {
       if (!resizeStartBY) return;
       const dy = ev.clientY - resizeStartBY;
-      const newHeight = Math.max(80, Math.min(300, resizeStartBHeight + dy));
+      const newHeight = Math.max(80, Math.min(300, resizeStartBHeight - dy));
       panelModel.resizeRegion('bottom', { height: newHeight });
       applyLayout();
       viewRefs.renderInspector();
