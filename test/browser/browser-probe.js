@@ -125,11 +125,24 @@ export function startStaticServer(rootDir) {
   });
 }
 
+function freePort(port) {
+  try {
+    execSync(`pkill -f "remote-debugging-port=${port}" 2>/dev/null || true`, {
+      stdio: 'ignore',
+    });
+  } catch {
+    /* ignore */
+  }
+  // Small grace period for the port to be released
+  return new Promise((resolve) => setTimeout(resolve, 500));
+}
+
 export async function launchBrowser(binary, htmlFile, port) {
   const abs = path.resolve(process.cwd(), htmlFile);
   const rootDir = path.dirname(abs);
   const { server, port: httpPort, close } = await startStaticServer(rootDir);
   const fileUrl = `http://127.0.0.1:${httpPort}/index.html`;
+  await freePort(port);
   const args = [
     '--headless=new',
     `--remote-debugging-port=${port}`,
