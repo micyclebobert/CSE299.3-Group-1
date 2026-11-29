@@ -18,7 +18,7 @@ export const appControllerStructure = {
     if (limitStatus.advisory) {
       this._status(limitStatus.advisory);
     } else {
-      this._status('Ready. Click a palette gate to place it on the canvas.');
+      this._status('');
     }
   },
   _setCircuit(circuit, { record = true } = {}) {
@@ -159,7 +159,7 @@ export const appControllerStructure = {
     if (limitStatus.advisory) {
       this._status(limitStatus.advisory);
     } else {
-      this._status('Ready. Click a palette gate to place it on the canvas.');
+      this._status('');
     }
     return { conflict: false };
   },

@@ -8,16 +8,21 @@ export function initInspectorBlochView(app, defaultEl) {
     const n = app.numQubits;
     inspectorEl.innerHTML = '';
 
+    const head = document.createElement('div');
+    head.style.display = 'flex';
+    head.style.alignItems = 'center';
+    head.style.gap = '10px';
+    head.style.marginBottom = '4px';
+
     const title = document.createElement('div');
     title.style.fontSize = '12px';
     title.style.lineHeight = '1.5';
     title.style.fontWeight = 'bold';
-    title.style.marginBottom = '4px';
     title.textContent = 'Bloch Sphere';
-    inspectorEl.appendChild(title);
+    head.appendChild(title);
 
     const strip = document.createElement('div');
-    strip.style.margin = '6px 0';
+    strip.style.margin = '0';
     strip.style.display = 'flex';
     strip.style.gap = '6px';
     strip.style.flexWrap = 'wrap';
@@ -34,7 +39,8 @@ export function initInspectorBlochView(app, defaultEl) {
     for (let q = 0; q < n; q += 1) {
       strip.appendChild(makeSub(`Qubit ${q}`, String(q), blochSubtab === String(q)));
     }
-    inspectorEl.appendChild(strip);
+    head.appendChild(strip);
+    inspectorEl.appendChild(head);
 
     const container = document.createElement('div');
     container.style.textAlign = 'center';

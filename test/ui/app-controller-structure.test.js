@@ -45,7 +45,7 @@ test('structure: resetCircuit creates a 2-qubit empty circuit', () => {
   const { app, statusEl } = buildApp();
   strictEqual(app.numQubits, 2);
   strictEqual(app.currentCircuit.columns.length, 0);
-  ok(statusEl.textContent.includes('Ready'));
+  strictEqual(statusEl.textContent, '', 'reset clears the status line');
 });
 
 test('structure: newCircuit creates a circuit with specified qubits', () => {
