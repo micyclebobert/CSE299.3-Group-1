@@ -130,9 +130,17 @@ export function initTabStrips(stripIds, onTabShow) {
           dd.appendChild(item);
         }
         const rect = moreEl.getBoundingClientRect();
-        dd.style.left = rect.left + 'px';
-        dd.style.top = (rect.bottom + 2) + 'px';
         dd.style.display = 'block';
+        // Measure the dropdown now that it's visible, then clamp horizontally
+        const ddWidth = dd.offsetWidth || dd.getBoundingClientRect().width || 120;
+        const stripRect = strip.getBoundingClientRect();
+        let left = rect.left;
+        if (left + ddWidth > stripRect.right) {
+          left = stripRect.right - ddWidth;
+        }
+        if (left < stripRect.left) left = stripRect.left;
+        dd.style.left = left + 'px';
+        dd.style.top = (rect.bottom + 2) + 'px';
       };
     } else {
       removeMoreTab(strip);

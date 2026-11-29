@@ -191,6 +191,35 @@ export function browserApp() {
       }
     }
     app.draw();
+    positionResizeHandles();
+  }
+
+  function positionResizeHandles() {
+    const vp = viewportForApp();
+    const leftRegion = panelModel.getRegion(PANEL_LEFT);
+    const rightRegion = panelModel.getRegion(PANEL_RIGHT);
+    const bottomRegion = panelModel.getRegion(PANEL_BOTTOM);
+    const leftW = (leftRegion && leftRegion.visible) ? leftRegion.rect.w : COLLAPSED_SIZE;
+    const rightW = (rightRegion && rightRegion.visible) ? rightRegion.rect.w : COLLAPSED_SIZE;
+    const bottomH = (bottomRegion && bottomRegion.visible) ? bottomRegion.rect.h : COLLAPSED_SIZE;
+
+    const lh = document.getElementById('resize-left-main');
+    if (lh) {
+      lh.style.left = (leftW > 0) ? leftW + 'px' : '-4px';
+      lh.style.display = (leftW > 0) ? '' : 'none';
+    }
+    const rh = document.getElementById('resize-main-right');
+    if (rh) {
+      rh.style.right = (rightW > 0) ? rightW + 'px' : '-4px';
+      rh.style.display = (rightW > 0) ? '' : 'none';
+    }
+    const bh = document.getElementById('resize-main-bottom');
+    if (bh) {
+      bh.style.bottom = (bottomH > 0) ? bottomH + 'px' : '-4px';
+      bh.style.left = (leftW > 0) ? leftW + 'px' : '0';
+      bh.style.right = (rightW > 0) ? rightW + 'px' : '0';
+      bh.style.display = (bottomH > 0) ? '' : 'none';
+    }
   }
 
   function onPlace() {

@@ -10,11 +10,12 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
   canvas.addEventListener('pointerdown', (ev) => {
     const paletteEntry = app.getSelectedEntry();
     const cell = snapCell(ev.offsetX, ev.offsetY, GEOMETRY);
-    let result = { conflict: true };
-    if (typeof app.selectGate === 'function') {
-      result = app.selectGate(cell.column, cell.row);
+    let hasGate = false;
+    if (typeof interaction.getSelectedGate === 'function' && app.currentCircuit) {
+      const sel = interaction.getSelectedGate(app.currentCircuit, cell.column, cell.row);
+      hasGate = !sel.conflict;
     }
-    if (!result.conflict) {
+    if (hasGate) {
       interaction.pick(app.getSelectedEntry(), ev.offsetX, ev.offsetY);
       pickOrigin = { column: cell.column, row: cell.row };
     } else if (paletteEntry) {

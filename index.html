@@ -73,10 +73,10 @@
     .panel.collapsed .panel-toggle { visibility: visible; opacity: 1; }
     .panel.collapsed .panel-toggle::before { content: '▸'; }
     .panel.collapsed .panel-toggle::after { content: ''; }
-    .resize-handle { position: absolute; z-index: 10; background: var(--simqc-border); }
+    .resize-handle { position: absolute; z-index: 50; background: var(--simqc-border); }
     .resize-handle:hover { background: var(--simqc-accent); }
     .resize-handle.ew { cursor: ew-resize; width: 4px; top: 0; bottom: 0; }
-    .resize-handle.ns { cursor: ns-resize; height: 4px; left: 0; right: 0; }
+    .resize-handle.ns { cursor: ns-resize; height: 4px; }
 
     @media (max-width: 900px) {
       #app { grid-template-areas: "main" "left" "right" "bottom"; grid-template-rows: 1fr 200px 200px 150px; grid-template-columns: 1fr; }
@@ -120,8 +120,8 @@
         </div>
       </div>
     </aside>
-    <div class="resize-handle ew" id="resize-left-main" style="left:260px;top:0;bottom:0;"></div>
-    <div class="resize-handle ew" id="resize-main-right" style="right:260px;top:0;bottom:0;"></div>
+    <div class="resize-handle ew" id="resize-left-main"></div>
+    <div class="resize-handle ew" id="resize-main-right"></div>
     <section class="panel main" id="panel-main" aria-label="Circuit Editor panel">
       <div class="panel-title" style="display:flex;justify-content:space-between;align-items:center;" role="tab" id="tab-main" aria-controls="panel-main" aria-selected="true" tabindex="0">
         Circuit Editor
@@ -223,7 +223,7 @@
         <div class="small">Persisted data (circuit and layout) remains in browser localStorage only and is not sent to any server.</div>
       </div>
     </aside>
-    <div class="resize-handle ns" id="resize-main-bottom" style="bottom:140px;left:0;right:0;"></div>
+    <div class="resize-handle ns" id="resize-main-bottom"></div>
     <aside class="panel bottom" id="panel-bottom" aria-label="Inspector panel">
       <div class="panel-title" style="display:flex;justify-content:space-between;align-items:center;" role="tab" id="tab-bottom" aria-controls="panel-bottom" aria-selected="true" tabindex="0">
         Inspector <button class="panel-toggle" data-toggle="bottom" aria-label="Collapse Inspector panel">▾</button>
