@@ -28,6 +28,7 @@
     "test:ai": "node scripts/run-tests.js \"test/ai/*.test.js\"",
     "test:cross-validation": "node scripts/run-tests.js \"test/cross-validation/*.test.js\"",
     "test:differential": "node scripts/run-tests.js test/differential.test.js",
-    "retrive": "node scripts/retrive.js"
+    "retrive": "node scripts/retrive.js",
+    "lint": "node scripts/lint.js"
   }
 }
