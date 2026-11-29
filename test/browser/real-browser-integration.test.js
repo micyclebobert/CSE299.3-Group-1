@@ -69,7 +69,7 @@ test('real-browser integration: load index.html and assert UI surface', async (t
   let pageTarget = null;
   let cdp = null;
   try {
-    versionInfo = await waitForDebuggingPort(DEBUG_PORT);
+    versionInfo = await waitForDebuggingPort(harness.port);
     console.log(
       JSON.stringify({
         kind: 'browser-runtime',
@@ -77,12 +77,12 @@ test('real-browser integration: load index.html and assert UI surface', async (t
         protocolVersion: versionInfo.ProtocolVersion,
         userAgent: versionInfo.UserAgent,
         webkitVersion: versionInfo.WebKitVersion,
-        debuggingPort: DEBUG_PORT,
+        debuggingPort: harness.port,
         file: harness.fileUrl,
       })
     );
 
-    const listRes = await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`);
+    const listRes = await fetch(`http://127.0.0.1:${harness.port}/json/list`);
     const targets = await listRes.json();
     pageTarget = targets.find((t) => t.type === 'page') || targets[0];
     ok(pageTarget, 'at least one debuggable page target');

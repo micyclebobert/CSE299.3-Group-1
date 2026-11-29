@@ -3,6 +3,7 @@ import { spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import http from 'node:http';
+import net from 'node:net';
 
 export const candidateCommands = [
   'chromium',
@@ -125,24 +126,49 @@ export function startStaticServer(rootDir) {
   });
 }
 
-function freePort(port) {
-  try {
-    execSync(`pkill -f "remote-debugging-port=${port}" 2>/dev/null || true`, {
-      stdio: 'ignore',
+/**
+ * Check whether a TCP port is available on 127.0.0.1.
+ * Works cross-platform (Linux, macOS, Windows).
+ * @param {number} port
+ * @returns {Promise<boolean>}
+ */
+function isPortAvailable(port) {
+  return new Promise((resolve) => {
+    const server = net.createServer();
+    server.unref();
+    server.on('error', () => resolve(false));
+    server.listen(port, '127.0.0.1', () => {
+      server.close(() => resolve(true));
     });
-  } catch {
-    /* ignore */
-  }
-  // Small grace period for the port to be released
-  return new Promise((resolve) => setTimeout(resolve, 500));
+  });
 }
 
-export async function launchBrowser(binary, htmlFile, port) {
+/**
+ * Return the preferred port if available, otherwise an OS-assigned free port.
+ * @param {number} preferredPort
+ * @returns {Promise<number>}
+ */
+async function findAvailablePort(preferredPort) {
+  if (await isPortAvailable(preferredPort)) {
+    return preferredPort;
+  }
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.unref();
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const port = server.address().port;
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+export async function launchBrowser(binary, htmlFile, preferredPort) {
   const abs = path.resolve(process.cwd(), htmlFile);
   const rootDir = path.dirname(abs);
   const { server, port: httpPort, close } = await startStaticServer(rootDir);
   const fileUrl = `http://127.0.0.1:${httpPort}/index.html`;
-  await freePort(port);
+  const port = await findAvailablePort(preferredPort);
   const args = [
     '--headless=new',
     `--remote-debugging-port=${port}`,
