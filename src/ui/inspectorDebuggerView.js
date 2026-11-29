@@ -8,7 +8,7 @@
 
 import { initDebuggerPredicates } from './browser-ui-debugger-predicates.js';
 
-export function initInspectorDebuggerView(app, inspectorEl) {
+export function initInspectorDebuggerView(app, defaultEl) {
   let timelineEl;
   let stepCurrentEl;
   let stepTotalEl;
@@ -52,7 +52,8 @@ export function initInspectorDebuggerView(app, inspectorEl) {
     return el('button', { text: label, onclick });
   }
 
-  function renderDebugger() {
+  function renderDebugger(targetEl = defaultEl) {
+    const inspectorEl = targetEl;
     inspectorEl.innerHTML = '';
 
     inspectorEl.appendChild(el('div', { className: 'panel-title', text: 'Debugger' }));

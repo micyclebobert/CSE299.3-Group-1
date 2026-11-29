@@ -1,5 +1,12 @@
 export function initInspectorTabsView(app, tabStripEl, inspectorContentEl, { renderState, renderBloch, renderHistogram, renderDebugger, setBoundary }) {
   let activeTab = 'state';
+  function activeContentEl() {
+    if (activeTab === 'state') return inspectorContentEl;
+    if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+      return document.getElementById('tab-' + activeTab) || inspectorContentEl;
+    }
+    return inspectorContentEl;
+  }
   function renderInspector() {
     if (!app.currentCircuit) {
       inspectorContentEl.textContent = 'No state yet.';
@@ -10,9 +17,9 @@ export function initInspectorTabsView(app, tabStripEl, inspectorContentEl, { ren
       renderState();
       if (renderHistogram) { renderHistogram(); }
     } else if (activeTab === 'bloch') {
-      renderBloch();
+      renderBloch(activeContentEl());
     } else if (activeTab === 'debugger') {
-      renderDebugger();
+      renderDebugger(activeContentEl());
     }
     app.draw();
   }

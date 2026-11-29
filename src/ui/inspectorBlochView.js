@@ -1,9 +1,10 @@
 import { theme } from './theme.js';
 import { entropyColor, fmt } from './inspectorStateView.js';
 
-export function initInspectorBlochView(app, inspectorEl) {
+export function initInspectorBlochView(app, defaultEl) {
   let blochSubtab = 'register';
-  function renderBloch() {
+  function renderBloch(targetEl = defaultEl) {
+    const inspectorEl = targetEl;
     const n = app.numQubits;
     inspectorEl.innerHTML = '';
 
