@@ -42,10 +42,23 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
   let panX = 0;
   let panY = 0;
   let pointerClient = { x: 0, y: 0 };
+  let armedEntry = null;
 
   function canvasToClient(localX, localY) {
     const rect = canvas.getBoundingClientRect();
     return { x: rect.left + localX * scale, y: rect.top + localY * scale };
+  }
+
+  function armGhost(entry, clientX, clientY) {
+    if (interaction.phase !== 'idle' && typeof interaction.cancel === 'function') {
+      interaction.cancel();
+    }
+    armedEntry = entry || null;
+    if (Number.isFinite(clientX) && Number.isFinite(clientY)) {
+      pointerClient = { x: clientX, y: clientY };
+    }
+    updateDragFeedback();
+    return armedEntry;
   }
 
   function applyZoomPan() {
@@ -69,11 +82,15 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
   function updateDragFeedback() {
     const PHASE_IDLE = 'idle';
     const phase = interaction.phase;
-    if (phase === PHASE_IDLE) {
+    const armed = armedEntry !== null;
+    if (phase === PHASE_IDLE && !armed) {
       ghostEl.style.display = 'none';
       dropEl.style.display = 'none';
       interaction.releasePointerCapture();
       return;
+    }
+    if (phase === PHASE_IDLE) {
+      dropEl.style.display = 'none';
     }
     const gw = GHOST_SIZE.w * scale;
     const gh = GHOST_SIZE.h * scale;
@@ -84,7 +101,8 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
     ghostEl.style.top = (pointerClient.y - gh / 2) + 'px';
     const dt = interaction.dropTarget;
     const circuit = app.currentCircuit;
-    const validCell = dt
+    const validCell = phase !== PHASE_IDLE
+      && dt
       && Number.isInteger(dt.column) && dt.column >= 0
       && Number.isInteger(dt.row) && dt.row >= 0
       && circuit && dt.row < circuit.numQubits;
@@ -125,6 +143,7 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
 
   canvas.addEventListener('pointerup', () => {
     interaction.releasePointerCapture();
+    armedEntry = null;
     updateDragFeedback();
   });
 
@@ -141,12 +160,25 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
   }, { passive: false });
 
   window.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && armedEntry !== null) {
+      armedEntry = null;
+      updateDragFeedback();
+      return;
+    }
     if (ev.key === '=' || ev.key === '+') { ev.preventDefault(); zoomAt(ZOOM_STEP, 0, 0); }
     else if (ev.key === '-') { ev.preventDefault(); zoomAt(-ZOOM_STEP, 0, 0); }
     else if (ev.key === '0') { ev.preventDefault(); scale = 1; panX = 0; panY = 0; applyZoomPan(); app.draw(); }
   });
 
-  return { updateDragFeedback, applyZoomPan, zoomAt, getScale: () => scale, getPan: () => ({ x: panX, y: panY }) };
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('pointermove', (ev) => {
+      if (armedEntry === null) return;
+      pointerClient = { x: ev.clientX, y: ev.clientY };
+      updateDragFeedback();
+    });
+  }
+
+  return { updateDragFeedback, armGhost, applyZoomPan, zoomAt, getScale: () => scale, getPan: () => ({ x: panX, y: panY }) };
 }
 
 export { initCanvasInteraction as browserUiCanvas };

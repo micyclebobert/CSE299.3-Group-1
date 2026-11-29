@@ -227,7 +227,7 @@ export function browserApp() {
     if (target === 'exported-code') storage.setExportCode(app);
   });
 
-  initCanvasInteraction(app, canvas, interaction);
+  const canvasUi = initCanvasInteraction(app, canvas, interaction);
 
   const btnSimulate = document.getElementById('btn-simulate');
   const btnReset = document.getElementById('btn-reset');
@@ -322,7 +322,11 @@ export function browserApp() {
 
   const paletteEl = document.getElementById('gate-palette');
   if (paletteEl) {
-    paletteEl.addEventListener('click', () => { updatePaletteSelection(); if (gateControls) gateControls.refresh(); });
+    paletteEl.addEventListener('click', (ev) => {
+      updatePaletteSelection();
+      if (gateControls) gateControls.refresh();
+      if (canvasUi.armGhost) canvasUi.armGhost(app.getSelectedEntry(), ev.clientX, ev.clientY);
+    });
   }
 
   for (const btn of document.querySelectorAll('.panel-toggle')) {
