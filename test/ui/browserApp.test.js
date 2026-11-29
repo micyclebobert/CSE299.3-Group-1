@@ -134,12 +134,10 @@ test('browser-app imports and wires DOM without throwing', async () => {
   browserApp();
   const expected = [
     'circuit', 'gate-palette', 'inspector-content', 'code-view', 'status',
-    'tab-strip', 'step-current', 'step-total', 'breakpoint-list',
+    'tab-strip',
     'ai-output', 'ai-prompt', 'builder-output', 'io-input-row', 'io-output-row',
     'io-output', 'shots-input', 'btn-simulate', 'btn-reset', 'btn-undo',
     'btn-redo', 'btn-copy', 'btn-import', 'btn-export', 'btn-share',
-    'btn-breakpoint', 'btn-run-to-bp', 'btn-step', 'btn-run',
-    'timeline-scrub',
   ];
   for (const id of expected) {
     ok(requestedIds.has(id), `browser-app requested #${id}`);

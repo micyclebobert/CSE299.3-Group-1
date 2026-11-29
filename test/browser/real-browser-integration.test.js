@@ -11,9 +11,8 @@ const SELECTORS = [
   '#panel-right', '#panel-bottom', '#btn-simulate', '#btn-reset', '#btn-undo',
   '#btn-redo', '#btn-copy', '#btn-import', '#btn-export', '#btn-share',
   '#code-view', '#ai-output', '#ai-prompt', '#builder-output', '#io-input-row',
-  '#io-output-row', '#io-output', '#shots-input', '#btn-sample', '#btn-step',
-  '#btn-run', '#btn-breakpoint', '#btn-run-to-bp', '#bp-step', '#timeline-scrub',
-  '#step-current', '#step-total', '#breakpoint-list', '#inspector-content', '#status',
+  '#io-output-row', '#io-output', '#shots-input', '#btn-sample',
+  '[data-tab="debugger"]', '#tab-debugger', '#inspector-content', '#status',
 ];
 
 function waitForDebuggingPort(port, timeoutMs = 30000) {

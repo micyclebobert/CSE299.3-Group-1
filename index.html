@@ -228,50 +228,15 @@
     <aside class="panel bottom" id="panel-bottom" aria-label="Inspector panel">
       <div class="panel-title" style="display:flex;justify-content:space-between;align-items:center;" role="tab" id="tab-bottom" aria-controls="panel-bottom" aria-selected="true" tabindex="0">
         Inspector <button class="panel-toggle" data-toggle="bottom" aria-label="Collapse Inspector panel">▾</button>
-        <div class="toolbar" style="margin-left:auto;">
-          <span id="debug-step" class="small">Step <span id="step-current">0</span>/<span id="step-total">0</span></span>
-          <button id="btn-step">Step</button>
-          <button id="btn-step-prev">Prev</button>
-          <button id="btn-play-pause">Play/Pause</button>
-          <button id="btn-run">Run</button>
-          <button id="btn-run-to-prev-bp">Run to Prev BP</button>
-          <button id="btn-breakpoint">Toggle BP</button>
-          <button id="btn-run-to-bp">Run to BP</button>
-          <label for="bp-step" class="toolbar-label">Breakpoint step:</label><input id="bp-step" type="number" value="0" min="0" style="width:50px" aria-label="Breakpoint step index">
-          <label for="timeline-scrub" class="toolbar-label">Timeline:</label><input id="timeline-scrub" type="range" min="0" max="0" style="width:150px" aria-label="Timeline scrubber">
-          <div id="breakpoint-list" class="breakpoint-list" aria-label="Breakpoints"></div>
-          <div class="small">Step k = state after column k-1; breakpoint at step k halts before column k.</div>
-          <div id="bp-predicates" class="ai-section" style="margin-top:6px;">
-            <div class="panel-title">Breakpoint Predicates</div>
-            <div class="row">
-              <label for="bp-predicate-id" class="toolbar-label">ID:</label>
-              <input id="bp-predicate-id" type="text" value="" style="width:80px" aria-label="Predicate breakpoint id">
-              <label for="bp-predicate-type" class="toolbar-label">Type:</label>
-              <select id="bp-predicate-type" style="width:120px">
-                <option value="prob-gt">Probability &gt; threshold</option>
-                <option value="prob-lt">Probability &lt; threshold</option>
-                <option value="step-eq">Step equals</option>
-              </select>
-              <label for="bp-predicate-threshold" class="toolbar-label">Threshold:</label>
-              <input id="bp-predicate-threshold" type="number" value="0.5" step="0.01" style="width:60px" aria-label="Predicate threshold">
-            </div>
-            <div class="row">
-              <button id="bp-add-predicate">Add Predicate</button>
-              <button id="bp-enable-predicate">Enable</button>
-              <button id="bp-disable-predicate">Disable</button>
-              <button id="bp-remove-predicate">Remove</button>
-              <button id="bp-clear-all-predicates">Clear All Predicates</button>
-            </div>
-            <div id="bp-predicate-list" class="breakpoint-list" style="margin-top:4px;" aria-label="Predicate breakpoints"></div>
-          </div>
-        </div>
       </div>
       <div class="tab-strip" id="tab-strip" role="tablist" aria-label="Inspector tabs">
         <button class="tab active" data-tab="state" role="tab" aria-selected="true" aria-controls="tab-state" tabindex="0">State</button>
         <button class="tab" data-tab="bloch" role="tab" aria-selected="false" aria-controls="tab-bloch" tabindex="-1">Bloch Spheres</button>
+        <button class="tab" data-tab="debugger" role="tab" aria-selected="false" aria-controls="tab-debugger" tabindex="-1">Debugger</button>
       </div>
       <div id="tab-state" class="tab-content active" role="tabpanel" aria-labelledby="tab-state" tabindex="0"><div id="inspector-content" class="muted" aria-live="polite">No state yet.</div></div>
       <div id="tab-bloch" class="tab-content" role="tabpanel" aria-labelledby="tab-bloch" tabindex="0"></div>
+      <div id="tab-debugger" class="tab-content" role="tabpanel" aria-labelledby="tab-debugger" tabindex="0"></div>
       <div class="field"><label for="shots-input" class="toolbar-label">Shots:</label><input id="shots-input" type="number" value="1024" min="1" aria-label="Number of shots for sampling"><button id="btn-sample">Sample</button></div>
       <div id="status" class="status" role="status" aria-live="polite"></div>
     </aside>

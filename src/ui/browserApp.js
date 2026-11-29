@@ -6,7 +6,7 @@ import { initInspectorTabsView } from './inspectorTabsView.js';
 import { initInspectorStateView } from './inspectorStateView.js';
 import { initInspectorBlochView } from './inspectorBlochView.js';
 import { initInspectorHistogramView } from './inspectorHistogramView.js';
-import { initDebuggerView } from './debuggerView.js';
+import { initInspectorDebuggerView } from './inspectorDebuggerView.js';
 import { initPlacementView } from './placementView.js';
 import { initPanelView } from './panelView.js';
 import { initTabStrips } from './browser-ui-tabs.js';
@@ -15,7 +15,6 @@ import { initIOAnalyzer } from './browser-ui-io.js';
 import { initAIViews } from './browser-ui-ai.js';
 import { initStorageAndHash } from './browser-ui-storage.js';
 import { initGateControls } from './browser-ui-gate-controls.js';
-import { initDebuggerPredicates } from './browser-ui-debugger-predicates.js';
 import { initSubcircuits } from './browser-ui-subcircuits.js';
 import { appControllerShots } from './app-controller-shots.js';
 
@@ -50,42 +49,31 @@ export function browserApp() {
 
   const viewRefs = {
     renderInspector: () => {},
-    updateDebugStep: () => {},
   };
 
   if (inspectorEl && tabStripEl) {
     const stateView = initInspectorStateView(app, inspectorEl);
     const blochView = initInspectorBlochView(app, inspectorEl);
     const histogramView = initInspectorHistogramView(app, inspectorEl);
+    const debuggerView = initInspectorDebuggerView(app, inspectorEl);
     viewRefs.histogramView = histogramView;
     const tabsView = initInspectorTabsView(app, tabStripEl, inspectorEl, {
       renderState: stateView.renderState,
       renderBloch: blochView.renderBloch,
       renderHistogram: histogramView.renderShots,
+      renderDebugger: debuggerView.renderDebugger,
       setBoundary: histogramView.setBoundary,
     });
     viewRefs.renderInspector = tabsView.renderInspector;
   }
 
-  const stepCurrentEl = document.getElementById('step-current');
-  const stepTotalEl = document.getElementById('step-total');
-  const breakpointListEl = document.getElementById('breakpoint-list');
-
-  if (Debugger && DebuggerUI && stepCurrentEl && stepTotalEl && breakpointListEl) {
-    const { updateDebugStep: u } = initDebuggerView(app, stepCurrentEl, stepTotalEl, breakpointListEl);
-    viewRefs.updateDebugStep = u;
-  }
-
   const gatePropsEl = document.getElementById('gate-properties');
   const gateControls = initGateControls(app, gatePropsEl);
-
-  const predicateContainerEl = document.getElementById('bp-predicates');
-  const debuggerPredicates = initDebuggerPredicates(app, predicateContainerEl);
 
   const paletteEl2 = document.getElementById('gate-palette');
   initSubcircuits(app, paletteEl2);
 
-  app.onInspector(() => { if (viewRefs.histogramView) { viewRefs.histogramView.setBoundary({ step: app.getCurrentStep() }); } viewRefs.renderInspector(); viewRefs.updateDebugStep(); });
+  app.onInspector(() => { if (viewRefs.histogramView) { viewRefs.histogramView.setBoundary({ step: app.getCurrentStep() }); } viewRefs.renderInspector(); });
 
   if (canvas && ctx) {
     initCanvasRenderer(app, canvas, ctx);
@@ -224,7 +212,6 @@ export function browserApp() {
 
   function onPlace() {
     viewRefs.renderInspector();
-    viewRefs.updateDebugStep();
     storage.setShareUrl(app);
     storage.setExportCode(app);
     updatePaletteSelection();
@@ -250,7 +237,6 @@ export function browserApp() {
   const refresh = () => {
     app.draw();
     viewRefs.renderInspector();
-    viewRefs.updateDebugStep();
     storage.setShareUrl(app);
     storage.setExportCode(app);
   };
@@ -266,20 +252,6 @@ export function browserApp() {
   }
   if (btnRedo) {
     btnRedo.addEventListener('click', () => { app.redo(); refresh(); });
-  }
-
-  const btnStepPrev = document.getElementById('btn-step-prev');
-  const btnPlayPause = document.getElementById('btn-play-pause');
-  const btnRunToPrevBp = document.getElementById('btn-run-to-prev-bp');
-
-  if (btnStepPrev) {
-    btnStepPrev.addEventListener('click', () => { app.stepPrevious(); refresh(); });
-  }
-  if (btnPlayPause) {
-    btnPlayPause.addEventListener('click', () => { app.playPause(); refresh(); });
-  }
-  if (btnRunToPrevBp) {
-    btnRunToPrevBp.addEventListener('click', () => { app.runToPreviousBreakpoint(); refresh(); });
   }
 
   const btnAddRow = document.getElementById('btn-add-row');
