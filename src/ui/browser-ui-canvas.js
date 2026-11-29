@@ -17,7 +17,7 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
 
   const ghostEl = document.createElement('div');
   ghostEl.id = 'drag-ghost';
-  ghostEl.style.position = 'absolute';
+  ghostEl.style.position = 'fixed';
   ghostEl.style.pointerEvents = 'none';
   ghostEl.style.display = 'none';
   ghostEl.style.border = '2px dashed var(--simqc-accent)';
@@ -29,7 +29,7 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
 
   const dropEl = document.createElement('div');
   dropEl.id = 'drop-target';
-  dropEl.style.position = 'absolute';
+  dropEl.style.position = 'fixed';
   dropEl.style.pointerEvents = 'none';
   dropEl.style.display = 'none';
   dropEl.style.border = '2px solid var(--simqc-danger)';
@@ -40,6 +40,12 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
   let scale = 1;
   let panX = 0;
   let panY = 0;
+  let pointerClient = { x: 0, y: 0 };
+
+  function canvasToClient(localX, localY) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: rect.left + localX * scale, y: rect.top + localY * scale };
+  }
 
   function applyZoomPan() {
     canvas.style.transformOrigin = '0 0';
@@ -68,10 +74,13 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
       interaction.releasePointerCapture();
       return;
     }
-    const p = interaction.pointer;
+    const gw = GHOST_SIZE.w * scale;
+    const gh = GHOST_SIZE.h * scale;
     ghostEl.style.display = 'block';
-    ghostEl.style.left = (p.x - GHOST_SIZE.w / 2) + 'px';
-    ghostEl.style.top = (p.y - GHOST_SIZE.h / 2) + 'px';
+    ghostEl.style.width = gw + 'px';
+    ghostEl.style.height = gh + 'px';
+    ghostEl.style.left = (pointerClient.x - gw / 2) + 'px';
+    ghostEl.style.top = (pointerClient.y - gh / 2) + 'px';
     const dt = interaction.dropTarget;
     const circuit = app.currentCircuit;
     const validCell = dt
@@ -79,15 +88,14 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
       && Number.isInteger(dt.row) && dt.row >= 0
       && circuit && dt.row < circuit.numQubits;
     if (validCell) {
-      const rect = canvas.getBoundingClientRect();
-      const appRect = appEl.getBoundingClientRect();
-      const lx = 80 + dt.column * 80 - appRect.left;
-      const ty = 20 + dt.row * 48 - appRect.top;
+      const cell = canvasToClient(80 + dt.column * 80, 20 + dt.row * 48);
+      const dw = DROP_SIZE.w * scale;
+      const dh = DROP_SIZE.h * scale;
       dropEl.style.display = 'block';
-      dropEl.style.left = lx + 'px';
-      dropEl.style.top = ty + 'px';
-      dropEl.style.width = DROP_SIZE.w + 'px';
-      dropEl.style.height = DROP_SIZE.h + 'px';
+      dropEl.style.left = (cell.x - dw / 2) + 'px';
+      dropEl.style.top = (cell.y - dh / 2) + 'px';
+      dropEl.style.width = dw + 'px';
+      dropEl.style.height = dh + 'px';
       dropEl.style.borderColor = dt.conflict ? 'var(--simqc-danger)' : 'var(--simqc-success)';
       dropEl.style.background = dt.conflict ? 'rgba(244, 135, 113, 0.2)' : 'rgba(137, 209, 133, 0.2)';
     } else {
@@ -96,10 +104,13 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
   }
 
   canvas.addEventListener('pointerdown', (ev) => {
+    pointerClient = { x: ev.clientX, y: ev.clientY };
     interaction.capturePointer();
+    updateDragFeedback();
   });
 
   canvas.addEventListener('pointermove', (ev) => {
+    pointerClient = { x: ev.clientX, y: ev.clientY };
     if (interaction.phase !== 'idle') {
       interaction.drag(ev.offsetX, ev.offsetY);
       interaction.snap(ev.offsetX, ev.offsetY, { colPitch: 80, rowPitch: 48, colOffset: 80, rowOffset: 20 });
