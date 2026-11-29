@@ -10,6 +10,7 @@ const MIN_SCALE = 0.4;
 const MAX_SCALE = 3;
 const GHOST_SIZE = { w: 76, h: 44 };
 const DROP_SIZE = { w: 76, h: 44 };
+const SNAP = { colPitch: 80, rowPitch: 48, colOffset: 80, rowOffset: 20 };
 
 export function initCanvasInteraction(app, canvas, interaction, onPlace) {
   const appEl = document.getElementById('app');
@@ -106,6 +107,9 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
   canvas.addEventListener('pointerdown', (ev) => {
     pointerClient = { x: ev.clientX, y: ev.clientY };
     interaction.capturePointer();
+    if (interaction.phase !== 'idle') {
+      interaction.snap(ev.offsetX, ev.offsetY, SNAP);
+    }
     updateDragFeedback();
   });
 
@@ -113,7 +117,7 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
     pointerClient = { x: ev.clientX, y: ev.clientY };
     if (interaction.phase !== 'idle') {
       interaction.drag(ev.offsetX, ev.offsetY);
-      interaction.snap(ev.offsetX, ev.offsetY, { colPitch: 80, rowPitch: 48, colOffset: 80, rowOffset: 20 });
+      interaction.snap(ev.offsetX, ev.offsetY, SNAP);
       interaction.setDropTargetConflict(false);
     }
     updateDragFeedback();
