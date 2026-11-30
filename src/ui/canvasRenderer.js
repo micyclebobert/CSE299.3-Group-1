@@ -54,8 +54,9 @@ export function initCanvasRenderer(app, canvas, ctx) {
           ctx.strokeStyle = foreground; ctx.lineWidth = 1; ctx.stroke();
         }
       } else if (g.kind === 'targetCircle') {
-        ctx.strokeStyle = g.color; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(g.x, g.y, 7, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = g.color; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        // The ⊕/⊗ glyphs already contain their own circle; stroking an extra
+        // arc here produced two concentric circles.
+        ctx.fillStyle = g.color; ctx.font = 'bold 16px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         const symbol = g.gateId === 'Toffoli' ? '\u2297' : '\u2295';
         ctx.fillText(symbol, g.x, g.y);
       } else if (g.kind === 'czPhase') {
