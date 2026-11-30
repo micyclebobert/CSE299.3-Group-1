@@ -5,6 +5,8 @@
 // editor. DOM-only; imported exclusively by browserApp.js.
 // =============================================================================
 
+import { gateSymbol } from '../canvas/gateSymbols.js';
+
 const ZOOM_STEP = 0.2;
 const MIN_SCALE = 0.4;
 const MAX_SCALE = 3;
@@ -47,6 +49,70 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
   function canvasToClient(localX, localY) {
     const rect = canvas.getBoundingClientRect();
     return { x: rect.left + localX * scale, y: rect.top + localY * scale };
+  }
+
+  function styleGhost(symbol, w, h) {
+    if (symbol) {
+      ghostEl.style.border = 'none';
+      ghostEl.style.background = 'transparent';
+      ghostEl.style.color = 'rgba(230, 230, 230, 0.45)';
+      ghostEl.style.fontSize = (30 * scale) + 'px';
+      ghostEl.style.fontWeight = 'bold';
+      ghostEl.style.textAlign = 'center';
+      ghostEl.style.textBaseline = 'middle';
+      ghostEl.style.display = 'flex';
+      ghostEl.style.alignItems = 'center';
+      ghostEl.style.justifyContent = 'center';
+      ghostEl.style.lineHeight = h + 'px';
+      ghostEl.textContent = symbol;
+    } else {
+      ghostEl.style.border = '2px dashed var(--simqc-accent)';
+      ghostEl.style.background = 'rgba(77, 170, 252, 0.15)';
+      ghostEl.style.color = '';
+      ghostEl.style.fontSize = '';
+      ghostEl.style.fontWeight = '';
+      ghostEl.style.textAlign = '';
+      ghostEl.style.textBaseline = '';
+      ghostEl.style.display = 'block';
+      ghostEl.style.alignItems = '';
+      ghostEl.style.justifyContent = '';
+      ghostEl.style.lineHeight = '';
+      ghostEl.textContent = '';
+    }
+    ghostEl.style.width = w + 'px';
+    ghostEl.style.height = h + 'px';
+  }
+
+  function styleDrop(symbol, conflict, w, h) {
+    if (symbol) {
+      dropEl.style.border = 'none';
+      dropEl.style.background = 'transparent';
+      dropEl.style.color = conflict ? 'rgba(244, 135, 113, 0.55)' : 'rgba(230, 230, 230, 0.45)';
+      dropEl.style.fontSize = (30 * scale) + 'px';
+      dropEl.style.fontWeight = 'bold';
+      dropEl.style.textAlign = 'center';
+      dropEl.style.textBaseline = 'middle';
+      dropEl.style.display = 'flex';
+      dropEl.style.alignItems = 'center';
+      dropEl.style.justifyContent = 'center';
+      dropEl.style.lineHeight = h + 'px';
+      dropEl.textContent = symbol;
+    } else {
+      dropEl.style.border = '2px solid ' + (conflict ? 'var(--simqc-danger)' : 'var(--simqc-success)');
+      dropEl.style.background = conflict ? 'rgba(244, 135, 113, 0.2)' : 'rgba(137, 209, 133, 0.2)';
+      dropEl.style.color = '';
+      dropEl.style.fontSize = '';
+      dropEl.style.fontWeight = '';
+      dropEl.style.textAlign = '';
+      dropEl.style.textBaseline = '';
+      dropEl.style.display = 'block';
+      dropEl.style.alignItems = '';
+      dropEl.style.justifyContent = '';
+      dropEl.style.lineHeight = '';
+      dropEl.textContent = '';
+    }
+    dropEl.style.width = w + 'px';
+    dropEl.style.height = h + 'px';
   }
 
   function armGhost(entry, clientX, clientY) {
@@ -94,9 +160,9 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
     }
     const gw = GHOST_SIZE.w * scale;
     const gh = GHOST_SIZE.h * scale;
-    ghostEl.style.display = 'block';
-    ghostEl.style.width = gw + 'px';
-    ghostEl.style.height = gh + 'px';
+    const activeEntry = interaction.gateEntry || armedEntry;
+    const symbol = activeEntry ? gateSymbol(activeEntry.name) : null;
+    styleGhost(symbol, gw, gh);
     ghostEl.style.left = (pointerClient.x - gw / 2) + 'px';
     ghostEl.style.top = (pointerClient.y - gh / 2) + 'px';
     const dt = interaction.dropTarget;
@@ -110,13 +176,9 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
       const cell = canvasToClient(80 + dt.column * 80, 20 + dt.row * 48);
       const dw = DROP_SIZE.w * scale;
       const dh = DROP_SIZE.h * scale;
-      dropEl.style.display = 'block';
+      styleDrop(symbol, dt.conflict, dw, dh);
       dropEl.style.left = (cell.x - dw / 2) + 'px';
       dropEl.style.top = (cell.y - dh / 2) + 'px';
-      dropEl.style.width = dw + 'px';
-      dropEl.style.height = dh + 'px';
-      dropEl.style.borderColor = dt.conflict ? 'var(--simqc-danger)' : 'var(--simqc-success)';
-      dropEl.style.background = dt.conflict ? 'rgba(244, 135, 113, 0.2)' : 'rgba(137, 209, 133, 0.2)';
     } else {
       dropEl.style.display = 'none';
     }

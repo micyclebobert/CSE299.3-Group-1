@@ -1,5 +1,6 @@
 import { columnX, rowY } from '../editor/Layout.js';
 import { theme } from '../ui/theme.js';
+import { hasSpecialSymbol } from './gateSymbols.js';
 
 const DEFAULT_COL_WIDTH = 64;
 const DEFAULT_COL_GAP = 16;
@@ -171,28 +172,33 @@ export function renderCircuit(circuit, theme, {
         lineWidth = 2;
       }
 
-      gates.push({
-        kind: 'gate',
-        x: txfX(x),
-        y: txfY(rowY(gate.target, rh, rg)),
-        w: txfW(cw),
-        h: txfH(rh),
-        gateId: gate.name,
-        target: gate.target,
-        target2: gate.target2,
-        controls: gate.controls,
-        color: fill,
-        stroke,
-        cx: txfX(x + cw / 2),
-        cy: txfY(cy),
-        thetaRad: gate.thetaRad,
-        isControlled: gate.controls.length > 0,
-        isSwap: gate.name === 'SWAP',
-        selected,
-        hovered,
-        conflict,
-        lineWidth,
-      });
+      const special = hasSpecialSymbol(gate.name);
+      const symbolColor = conflict ? theme.danger : selected ? theme.focus : hovered ? theme.accent : theme.foreground;
+
+      if (!special) {
+        gates.push({
+          kind: 'gate',
+          x: txfX(x),
+          y: txfY(rowY(gate.target, rh, rg)),
+          w: txfW(cw),
+          h: txfH(rh),
+          gateId: gate.name,
+          target: gate.target,
+          target2: gate.target2,
+          controls: gate.controls,
+          color: fill,
+          stroke,
+          cx: txfX(x + cw / 2),
+          cy: txfY(cy),
+          thetaRad: gate.thetaRad,
+          isControlled: gate.controls.length > 0,
+          isSwap: gate.name === 'SWAP',
+          selected,
+          hovered,
+          conflict,
+          lineWidth,
+        });
+      }
 
       if (gate.controls.length > 0) {
         const cx = x + cw / 2;
@@ -215,67 +221,54 @@ export function renderCircuit(circuit, theme, {
             on: control.on !== false,
           });
         }
-        if (gate.name === 'CNOT') {
-          gates.push({
-            kind: 'targetCircle',
-            x: txfX(x + cw / 2),
-            y: txfY(cy),
-            color: conflict ? theme.danger : theme.foreground,
-          });
-        }
-        if (gate.name === 'CZ') {
-          gates.push({
-            kind: 'czPhase',
-            x: txfX(x + cw / 2),
-            y: txfY(cy),
-            color: conflict ? theme.danger : theme.foreground,
-          });
-        }
-        if (gate.name === 'Toffoli') {
-          gates.push({
-            kind: 'targetCircle',
-            x: txfX(x + cw / 2),
-            y: txfY(cy),
-            color: conflict ? theme.danger : theme.foreground,
-          });
-        }
       }
 
-      if (gate.name === 'SWAP' && Number.isInteger(gate.target2)) {
-        const cy2 = rowY(gate.target2, rh, rg) + rh / 2;
-        const swapColor = conflict ? theme.danger : theme.foreground;
+      if (gate.name === 'CNOT') {
         gates.push({
-          kind: 'swapCross',
-          x1: txfX(x + cw / 2 - 6),
-          y1: txfY(cy - 6),
-          x2: txfX(x + cw / 2 + 6),
-          y2: txfY(cy + 6),
-          color: swapColor,
+          kind: 'targetCircle',
+          x: txfX(x + cw / 2),
+          y: txfY(cy),
+          color: symbolColor,
         });
+      }
+      if (gate.name === 'CZ') {
         gates.push({
-          kind: 'swapCross',
-          x1: txfX(x + cw / 2 - 6),
-          y1: txfY(cy + 6),
-          x2: txfX(x + cw / 2 + 6),
-          y2: txfY(cy - 6),
-          color: swapColor,
+          kind: 'czPhase',
+          x: txfX(x + cw / 2),
+          y: txfY(cy),
+          color: symbolColor,
         });
+      }
+      if (gate.name === 'Toffoli') {
         gates.push({
-          kind: 'swapCross',
-          x1: txfX(x + cw / 2 - 6),
-          y1: txfY(cy2 - 6),
-          x2: txfX(x + cw / 2 + 6),
-          y2: txfY(cy2 + 6),
-          color: swapColor,
+          kind: 'targetCircle',
+          x: txfX(x + cw / 2),
+          y: txfY(cy),
+          color: symbolColor,
         });
-        gates.push({
-          kind: 'swapCross',
-          x1: txfX(x + cw / 2 - 6),
-          y1: txfY(cy2 + 6),
-          x2: txfX(x + cw / 2 + 6),
-          y2: txfY(cy2 - 6),
-          color: swapColor,
-        });
+      }
+
+      if (gate.name === 'SWAP') {
+        const swapRows = Number.isInteger(gate.target2) ? [gate.target, gate.target2] : [gate.target];
+        for (const swapRow of swapRows) {
+          const swapY = rowY(swapRow, rh, rg) + rh / 2;
+          gates.push({
+            kind: 'swapCross',
+            x1: txfX(x + cw / 2 - 6),
+            y1: txfY(swapY - 6),
+            x2: txfX(x + cw / 2 + 6),
+            y2: txfY(swapY + 6),
+            color: symbolColor,
+          });
+          gates.push({
+            kind: 'swapCross',
+            x1: txfX(x + cw / 2 - 6),
+            y1: txfY(swapY + 6),
+            x2: txfX(x + cw / 2 + 6),
+            y2: txfY(swapY - 6),
+            color: symbolColor,
+          });
+        }
       }
     }
   }

@@ -38,12 +38,11 @@ test('renderCircuit returns rows, columns, and gate descriptor array', () => {
   strictEqual(hGate.cx, labelGutter + columnX(0, colWidth, colGap) + colWidth / 2);
   strictEqual(hGate.cy, rowY(0, rowHeight, rowGap) + rowHeight / 2);
 
+  // Special-symbol gates render only their glyph, never a labelled rectangle.
   const cnotGate = result.gates.find((d) => d.kind === 'gate' && d.gateId === 'CNOT');
-  ok(cnotGate);
-  strictEqual(cnotGate.x, labelGutter + columnX(1, colWidth, colGap));
-  strictEqual(cnotGate.y, rowY(1, rowHeight, rowGap));
-  ok(cnotGate.isControlled);
-  strictEqual(cnotGate.controls.length, 1);
+  ok(!cnotGate);
+  const cnotSymbol = result.gates.find((d) => d.kind === 'targetCircle');
+  ok(cnotSymbol);
 
   // Control line now connects gate centres, not row top edges.
   const cx = labelGutter + columnX(1, colWidth, colGap) + colWidth / 2;
