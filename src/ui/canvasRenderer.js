@@ -54,18 +54,15 @@ export function initCanvasRenderer(app, canvas, ctx) {
           ctx.strokeStyle = foreground; ctx.lineWidth = 1; ctx.stroke();
         }
       } else if (g.kind === 'targetCircle') {
-        ctx.strokeStyle = g.conflict ? theme.danger : foreground; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(g.x, g.y, 7, 0, Math.PI * 2); ctx.stroke();
-        if (g.gateId === 'CNOT') {
-          ctx.fillStyle = foreground; ctx.fillText('\u2295', g.x - 4, g.y + 5);
-        } else if (g.gateId === 'Toffoli') {
-          ctx.fillStyle = foreground; ctx.fillText('\u2297', g.x - 4, g.y + 5);
-        } else {
-          ctx.fillStyle = foreground; ctx.fillText('\u2295', g.x - 4, g.y + 5);
-        }
+        ctx.strokeStyle = g.color; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(g.x, g.y, 7, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = g.color; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const symbol = g.gateId === 'Toffoli' ? '\u2297' : '\u2295';
+        ctx.fillText(symbol, g.x, g.y);
       } else if (g.kind === 'czPhase') {
-        ctx.fillStyle = g.conflict ? theme.danger : foreground; ctx.fillText('Z', g.x - 4, g.y + 5);
+        ctx.fillStyle = g.color; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('Z', g.x, g.y);
       } else if (g.kind === 'swapCross') {
-        ctx.strokeStyle = g.conflict ? theme.danger : foreground; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(g.x1, g.y1); ctx.lineTo(g.x2, g.y2); ctx.stroke();
+        ctx.strokeStyle = g.color; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(g.x1, g.y1); ctx.lineTo(g.x2, g.y2); ctx.stroke();
       } else if (g.kind === 'swapLine') {
         ctx.strokeStyle = foreground; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(g.x1, g.y1); ctx.lineTo(g.x2, g.y2); ctx.stroke();
       } else if (g.kind === 'gate') {

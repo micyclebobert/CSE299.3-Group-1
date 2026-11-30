@@ -228,6 +228,7 @@ export function renderCircuit(circuit, theme, {
           kind: 'targetCircle',
           x: txfX(x + cw / 2),
           y: txfY(cy),
+          gateId: gate.name,
           color: symbolColor,
         });
       }
@@ -244,6 +245,7 @@ export function renderCircuit(circuit, theme, {
           kind: 'targetCircle',
           x: txfX(x + cw / 2),
           y: txfY(cy),
+          gateId: gate.name,
           color: symbolColor,
         });
       }
