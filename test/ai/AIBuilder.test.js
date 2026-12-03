@@ -82,6 +82,43 @@ describe('AIBuilder', () => {
     assert.equal(result.circuit.numQubits, 2);
   });
 
+  it('extracts the first complete JSON object from prose-wrapped output', async () => {
+    const prose =
+      'Here is the circuit:\n' +
+      JSON.stringify(bellJson) +
+      '\nThat should create a Bell state.';
+    mockFetch(okResponse(prose));
+    const result = await AIBuilder.build('Bell state on 2 qubits', 2);
+    assert.equal(result.ok, true);
+    assert.equal(result.circuit.numQubits, 2);
+  });
+
+  it('returns the first of multiple JSON objects, not the last', async () => {
+    const first = { ...bellJson, numQubits: 2 };
+    const second = { ...bellJson, numQubits: 3 };
+    const multi = 'Object one: ' + JSON.stringify(first) + ' Object two: ' + JSON.stringify(second);
+    mockFetch(okResponse(multi));
+    const result = await AIBuilder.build('Bell state on 2 qubits', 2);
+    assert.equal(result.ok, true);
+    assert.equal(result.circuit.numQubits, 2);
+  });
+
+  it('rejects unbalanced braces in model output', async () => {
+    mockFetch(okResponse('{ "format": "simqc-circuit"'));
+    const result = await AIBuilder.build('Bell state on 2 qubits', 2);
+    assert.equal(result.ok, false);
+    assert.ok(result.error.includes('Could not extract JSON'));
+    assert.ok(result.error.includes('unbalanced braces'));
+  });
+
+  it('rejects output with no JSON object at all', async () => {
+    mockFetch(okResponse('just prose, no braces here'));
+    const result = await AIBuilder.build('Bell state on 2 qubits', 2);
+    assert.equal(result.ok, false);
+    assert.ok(result.error.includes('Could not extract JSON'));
+    assert.ok(result.error.includes('no JSON object found'));
+  });
+
   it('rejects empty prompt', async () => {
     mockFetch(okResponse(JSON.stringify(bellJson)));
     const result = await AIBuilder.build('', 2);

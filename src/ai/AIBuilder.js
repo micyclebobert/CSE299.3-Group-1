@@ -70,8 +70,13 @@ async function callOllamaWithRetry(prompt, options = {}, retries = 3) {
 }
 
 /**
- * Extract a JSON object from text that may be wrapped in markdown code fences
- * or surrounded by prose.
+ * Extract the first complete JSON object from text that may be wrapped in
+ * markdown code fences or surrounded by prose.
+ *
+ * Scans from the first `{` and matches braces while tracking string literals
+ * and escapes, so multi-object model output or nested objects do not cause a
+ * span from the first `{` to the last `}`. Throws when no complete object is
+ * found or braces are unbalanced.
  *
  * @param {string} text
  * @returns {object} parsed JSON
@@ -84,13 +89,45 @@ function extractJson(text) {
     const genericFence = candidate.match(/```\n([\s\S]*?)\n```/i);
     if (genericFence) candidate = genericFence[1];
   }
-  // Fall back to the first '{'..'}' balanced span.
+
   const start = candidate.indexOf('{');
-  const end = candidate.lastIndexOf('}');
-  if (start !== -1 && end !== -1 && end > start) {
-    candidate = candidate.slice(start, end + 1);
+  if (start === -1) {
+    throw new SyntaxError('no JSON object found in model output');
   }
-  return JSON.parse(candidate);
+
+  let depth = 0;
+  let inString = false;
+  let escape = false;
+  for (let i = start; i < candidate.length; i += 1) {
+    const ch = candidate[i];
+    if (escape) {
+      escape = false;
+      continue;
+    }
+    if (inString) {
+      if (ch === '\\') {
+        escape = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      continue;
+    }
+    if (ch === '{') {
+      depth += 1;
+      continue;
+    }
+    if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        return JSON.parse(candidate.slice(start, i + 1));
+      }
+    }
+  }
+  throw new SyntaxError('unbalanced braces in model output');
 }
 
 /**
