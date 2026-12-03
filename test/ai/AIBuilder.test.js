@@ -156,6 +156,13 @@ describe('AIBuilder', () => {
     assert.equal(body.options.num_ctx, 4096);
   });
 
+  it('passes options.num_ctx to Ollama', async () => {
+    const fetchMock = mockFetch(okResponse(JSON.stringify(bellJson)));
+    await AIBuilder.build('Bell state', 2, { num_ctx: 8192 });
+    const body = JSON.parse(fetchMock.callArgs().init.body);
+    assert.equal(body.options.num_ctx, 8192);
+  });
+
   it('round-trips: built circuit equals the expected Circuit', async () => {
     mockFetch(okResponse(JSON.stringify(bellJson)));
     const result = await AIBuilder.build('Bell state on 2 qubits', 2);

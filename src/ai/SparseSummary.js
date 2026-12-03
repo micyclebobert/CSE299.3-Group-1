@@ -11,9 +11,7 @@ const TOP_K_DEFAULT = 16;
 const TOP_K_MAX = 16;
 const PROB_THRESHOLD_MIN = 1e-4;
 const SL_MIN = 0;
-const SL_MAX = 0.5;
-
-/**
+const SL_MAX = 0.5;/**
  * Format a little-endian basis index as a big-endian ket label.
  * Row 0 (LSB) is the rightmost character; row n-1 is the leftmost.
  * @param {number} index - little-endian basis index i (0 <= i < 2^n)
@@ -102,12 +100,17 @@ function computeMarginals(re, im, numQubits) {
  * instead of allocating and copying the full `re`/`im` buffers (O(2^n)),
  * keeping the summary path zero-allocation per CONVENTIONS.md §7.
  *
+ * By default marginals are computed (O(2^n × n) pass). Set
+ * `includeMarginals` to `false` to skip the marginals pass when only top-k
+ * probabilities are needed — an easy performance win.
+ *
  * @param {{ getRe(i): number, getIm(i): number, size(): number, numQubits(): number }} state
  * @param {number} [k=16] - max number of top terms
  * @param {number} [probThreshold=1e-4] - minimum probability to include
- * @returns {{ topK: Array<{label, index, probability, amplitude: [number,number], phase}>, marginals: Array<{row, rho00, sl}> }}
+ * @param {boolean} [includeMarginals=true] - whether to compute per-row marginals
+ * @returns {{ topK: Array<{label, index, probability, amplitude: [number,number], phase}>, marginals: Array<{row, rho00, sl}> | null }}
  */
-function sparseSummary(state, k = TOP_K_DEFAULT, probThreshold = PROB_THRESHOLD_DEFAULT) {
+function sparseSummary(state, k = TOP_K_DEFAULT, probThreshold = PROB_THRESHOLD_DEFAULT, includeMarginals = true) {
   const numQubits = state.numQubits();
   const size = state.size();
   const clampedK = Math.min(Math.max(Number.isFinite(k) ? Math.floor(k) : TOP_K_DEFAULT, 1), TOP_K_MAX);
@@ -137,7 +140,7 @@ function sparseSummary(state, k = TOP_K_DEFAULT, probThreshold = PROB_THRESHOLD_
     phase: e.phase,
   }));
 
-  const marginals = computeMarginals(state, undefined, numQubits);
+  const marginals = includeMarginals ? computeMarginals(state, undefined, numQubits) : null;
 
   return { topK, marginals };
 }
@@ -152,10 +155,11 @@ export class SparseSummary {
    * @param {object} state - read-only state vector facade
    * @param {number} [k=16]
    * @param {number} [probThreshold=1e-4]
+   * @param {boolean} [includeMarginals=true] - whether to compute per-row marginals
    * @returns {object} { topK, marginals }
    */
-  static summarize(state, k = TOP_K_DEFAULT, probThreshold = PROB_THRESHOLD_DEFAULT) {
-    return sparseSummary(state, k, probThreshold);
+  static summarize(state, k = TOP_K_DEFAULT, probThreshold = PROB_THRESHOLD_DEFAULT, includeMarginals = true) {
+    return sparseSummary(state, k, probThreshold, includeMarginals);
   }
 
   /**

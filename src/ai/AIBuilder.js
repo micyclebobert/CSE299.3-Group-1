@@ -123,6 +123,7 @@ function checkGateEntries(parsed, numQubits) {
  */
 async function callOllami(prompt, options = {}) {
   const model = options.model || DEFAULT_MODEL;
+  const numCtx = options.num_ctx !== undefined ? options.num_ctx : DEFAULT_NUM_CTX;
   const res = await fetch(OLLAMA_CHAT_ENDPOINT, {
     method: 'POST',
     signal: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(OLLAMA_TIMEOUT_MS) : undefined,
@@ -131,7 +132,7 @@ async function callOllami(prompt, options = {}) {
       model,
       messages: [{ role: 'user', content: prompt }],
       stream: false,
-      options: { num_ctx: DEFAULT_NUM_CTX },
+      options: { num_ctx: numCtx },
     }),
   });
   if (!res.ok) {
@@ -299,7 +300,7 @@ async function build(prompt, numQubits, options = {}) {
   const models = [model, FALLBACK_MODEL];
   for (const m of models) {
     try {
-      raw = await callOllamaWithRetry(jsonPrompt, { model: m }, Number.isInteger(options.retries) && options.retries >= 1 ? options.retries : DEFAULT_RETRIES);
+      raw = await callOllamaWithRetry(jsonPrompt, { model: m, num_ctx: options.num_ctx }, Number.isInteger(options.retries) && options.retries >= 1 ? options.retries : DEFAULT_RETRIES);
       lastErr = null;
       break;
     } catch (err) {

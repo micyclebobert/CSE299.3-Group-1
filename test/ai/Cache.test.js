@@ -7,7 +7,7 @@
 
 import assert from 'node:assert';
 import { describe, it } from 'node:test';
-import { Cache, sha256Hex } from '../../src/ai/Cache.js';
+import { Cache, sha256Hex, FileSystemStorage } from '../../src/ai/Cache.js';
 
 describe('Cache SHA-256', () => {
   it('matches known SHA-256 of empty string', () => {
@@ -95,5 +95,62 @@ describe('Cache store', () => {
     cache.clearByPrefix('');
     assert.equal(cache.has('build:1'), false, 'empty prefix matches every key');
     assert.equal(cache.has('io'), false);
+  });
+});
+
+describe('Cache storage adapter', () => {
+  it('falls back to in-memory only when no storage adapter is provided', () => {
+    const cache = new Cache();
+    cache.set('k1', 'v1');
+    assert.equal(cache.get('k1'), 'v1');
+    assert.equal(cache.has('k1'), true);
+  });
+
+  it('writes through to the storage adapter on set and reads back on get', () => {
+    const store = new Map();
+    const storage = {
+      get: (key) => store.get(key),
+      set: (key, value) => store.set(key, value),
+      has: (key) => store.has(key),
+      clear: () => store.clear(),
+      clearByPrefix: (prefix) => {
+        for (const k of store.keys()) {
+          if (k.startsWith(prefix)) store.delete(k);
+        }
+      },
+    };
+    const cache = new Cache({ storage });
+    cache.set('k1', 'v1');
+    assert.equal(store.get('k1'), 'v1');
+    assert.equal(cache.get('k1'), 'v1');
+  });
+
+  it('gets persisted entries from storage even when in-memory misses', () => {
+    const store = new Map([['k1', 'persisted']]);
+    const storage = {
+      get: (key) => store.get(key),
+      set: (key, value) => store.set(key, value),
+      has: (key) => store.has(key),
+      clear: () => store.clear(),
+      clearByPrefix: () => {},
+    };
+    const cache = new Cache({ storage });
+    assert.equal(cache.get('k1'), 'persisted');
+    assert.equal(cache.has('k1'), true);
+    assert.equal(cache.get('k1'), 'persisted');
+  });
+
+  it('clear propagates to storage', () => {
+    const store = new Map([['k1', 'v1']]);
+    const storage = {
+      get: (key) => store.get(key),
+      set: (key, value) => store.set(key, value),
+      has: (key) => store.has(key),
+      clear: () => store.clear(),
+      clearByPrefix: () => {},
+    };
+    const cache = new Cache({ storage });
+    cache.clear();
+    assert.equal(store.has('k1'), false);
   });
 });

@@ -197,4 +197,22 @@ describe('SparseSummary', () => {
     assert.equal(marginals[1].rho00, 1);
     assert.equal(marginals[2].rho00, 1);
   });
+
+  it('includeMarginals=false returns null marginals without computing them', () => {
+    const state = makeState(new Map([[0, [1, 0]]]), 3);
+    const { topK, marginals } = SparseSummary.summarize(state, 16, 1e-4, false);
+    assert.equal(topK.length, 1);
+    assert.equal(topK[0].label, '|000>');
+    assert.equal(marginals, null);
+  });
+
+  it('includeMarginals defaults to true (marginals present)', () => {
+    const state = makeState(new Map([[0, [1, 0]]]), 3);
+    const { marginals } = SparseSummary.summarize(state);
+    assert.equal(marginals.length, 3);
+    for (const m of marginals) {
+      assert.equal(m.rho00, 1);
+      assert.equal(m.sl, 0);
+    }
+  });
 });
