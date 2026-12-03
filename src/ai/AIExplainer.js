@@ -6,15 +6,16 @@
 // Built strictly last (SOURCE_OF_TRUTH §8.1). DOM-free; runs in bare Node.js.
 // =============================================================================
 
-const DEFAULT_MODEL = 'qwen2.5:3b';
-const FALLBACK_MODEL = 'qwen2.5:0.5b';
-const DEFAULT_NUM_CTX = 4096;
-const PROMPT_VERSION = '1';
-const OLLAMA_BASE = 'http://localhost:11434';
-const OLLAMA_CHAT_ENDPOINT = `${OLLAMA_BASE}/api/chat`;
-const OLLAMA_TAGS_ENDPOINT = `${OLLAMA_BASE}/api/tags`;
-
 import { Cache } from './Cache.js';
+import {
+  DEFAULT_MODEL,
+  FALLBACK_MODEL,
+  DEFAULT_NUM_CTX,
+  checkOllamaHealth,
+  callOllami,
+} from './ollama.js';
+
+const PROMPT_VERSION = '1';
 
 // Gate blurbs used by the deterministic fallback explanation.
 const GATE_DESCRIPTIONS = {
@@ -108,108 +109,6 @@ function buildPrompt(instructions, summaries, numQubits, options = {}) {
   return lines.join('\n');
 }
 
-const OLLAMA_TIMEOUT_MS = 120000;
-
-/**
- * Check whether Ollama is reachable via the /api/tags endpoint.
- * Resolves true when Ollama responds OK; false on any failure.
- * Never throws.
- *
- * @param {object} [options]
- * @param {number} [options.timeoutMs=5000]
- * @returns {Promise<boolean>}
- */
-async function checkOllamaHealth(options = {}) {
-  const timeoutMs = options.timeoutMs || 5000;
-  let controller;
-  let signal;
-  if (typeof AbortController !== 'undefined') {
-    controller = new AbortController();
-    signal = controller.signal;
-    setTimeout(() => controller.abort(), timeoutMs);
-  }
-  try {
-    const res = await fetch(OLLAMA_TAGS_ENDPOINT, { signal });
-    return Boolean(res && res.ok);
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Return the list of model names currently available in Ollama.
- * Resolves to an empty array when Ollama is unreachable or the payload is
- * malformed. Never throws.
- *
- * @returns {Promise<string[]>}
- */
-async function listOllamaModels() {
-  try {
-    const res = await fetch(OLLAMA_TAGS_ENDPOINT);
-    if (!res.ok) return [];
-    const body = await res.json();
-    if (!body || !Array.isArray(body.models)) return [];
-    return body.models
-      .map((m) => m && m.name)
-      .filter((n) => typeof n === 'string' && n.length > 0);
-  } catch {
-    return [];
-  }
-}
-
-/**
- * Select the first available model from a preference list against the models
- * actually reported by Ollama. Falls back to the first preference when Ollama
- * is unreachable or reports no models.
- *
- * @param {string[]} preferences - ordered model name preferences
- * @param {object} [options]
- * @param {boolean} [options.healthCheck=true] - whether to probe Ollama first
- * @returns {Promise<string>} the selected model name
- */
-async function selectModel(preferences, options = {}) {
-  const doHealthCheck = options.healthCheck !== false;
-  const available = doHealthCheck ? await listOllamaModels() : [];
-  for (const pref of preferences) {
-    if (available.length === 0) return pref;
-    if (available.includes(pref)) return pref;
-  }
-  return preferences[0];
-}
-
-/**
- * Call Ollama chat API and return the assistant's message content.
- * Throws on network or parse failure so the caller can fall back.
- *
- * @param {string} prompt
- * @param {object} [options]
- * @param {string} [options.model]
- * @returns {Promise<string>}
- */
-async function callOllami(prompt, options = {}) {
-  const model = options.model || DEFAULT_MODEL;
-  const numCtx = options.num_ctx !== undefined ? options.num_ctx : DEFAULT_NUM_CTX;
-  const res = await fetch(OLLAMA_CHAT_ENDPOINT, {
-    method: 'POST',
-    signal: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(OLLAMA_TIMEOUT_MS) : undefined,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model,
-      messages: [{ role: 'user', content: prompt }],
-      stream: false,
-      options: { num_ctx: numCtx },
-    }),
-  });
-  if (!res.ok) {
-    throw new Error(`Ollama HTTP ${res.status}`);
-  }
-  const body = await res.json();
-  if (!body || !body.message || typeof body.message.content !== 'string') {
-    throw new Error('Ollama returned malformed response');
-  }
-  return body.message.content;
-}
-
 /**
  * Explain a raw prompt string via Ollama, with the composed prompt itself as
  * the deterministic fallback when Ollama is unreachable. Optionally consults
@@ -222,6 +121,8 @@ async function callOllami(prompt, options = {}) {
  * @param {Cache} [options.cache]
  * @param {string} [options.canonicalJson]
  * @param {boolean} [options.healthCheck=true] - probe Ollama before calling
+ * @param {boolean} [options.stream=false] - stream chunks from Ollama
+ * @param {function} [options.onChunk] - called per streaming content chunk
  * @returns {Promise<string>} explanation text
  */
 async function explainPrompt(prompt, options = {}) {
@@ -314,6 +215,8 @@ export class AIExplainer {
    * @param {string} [options.model]
    * @param {Cache} [options.cache]
    * @param {string} [options.canonicalJson]
+   * @param {boolean} [options.stream=false] - stream chunks from Ollama
+   * @param {function} [options.onChunk] - called per streaming content chunk
    * @returns {Promise<string>} explanation text
    */
   async explain(instructions, summaries, numQubits, options = {}) {
@@ -361,7 +264,7 @@ export class AIExplainer {
       }
       for (const m of models) {
         try {
-          const result = await callOllami(prompt, { model: m, num_ctx: options.num_ctx });
+          const result = await callOllami(prompt, { model: m, num_ctx: options.num_ctx, stream: options.stream, onChunk: options.onChunk });
           if (cacheKey !== null) {
             cache.set(cacheKey, result);
           }
@@ -392,6 +295,8 @@ export class AIExplainer {
    * @param {string} [options.model]
    * @param {Cache} [options.cache]
    * @param {string} [options.canonicalJson]
+   * @param {boolean} [options.stream=false] - stream chunks from Ollama
+   * @param {function} [options.onChunk] - called per streaming content chunk
    * @returns {Promise<string>} explanation text
    */
   async explainPrompt(prompt, options = {}) {
