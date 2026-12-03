@@ -157,12 +157,25 @@ function cacheKey(canonicalJson, schemaVersion = SCHEMA_VERSION, promptVersion =
 }
 
 /**
- * In-memory content-addressed explanation cache.
+ * Storage adapter interface for optional cache persistence.
+ * Implementations may be synchronous. All methods are optional; missing
+ * methods fall back to in-memory-only behavior.
+ * Shape: { get(key) => value|undefined, set(key, value) => void,
+ *   has(key) => boolean, clear() => void, clearByPrefix(prefix) => void }
+ */
+
+/**
+ * In-memory content-addressed explanation cache with optional persistent
+ * storage adapter. When a storage adapter is provided, it acts as a
+ * write-through backing store so entries survive page refresh (browser)
+ * or process restart (Node).
  */
 export class Cache {
   #store;
-  constructor() {
+  #storage;
+  constructor(options = {}) {
     this.#store = new Map();
+    this.#storage = options.storage || null;
   }
 
   /**
@@ -171,7 +184,21 @@ export class Cache {
    * @returns {string | undefined}
    */
   get(key) {
-    return this.#store.get(key);
+    if (this.#store.has(key)) {
+      return this.#store.get(key);
+    }
+    if (this.#storage && typeof this.#storage.get === 'function') {
+      try {
+        const value = this.#storage.get(key);
+        if (value !== undefined) {
+          this.#store.set(key, value);
+          return value;
+        }
+      } catch {
+        // Storage read failure: fall back to in-memory only.
+      }
+    }
+    return undefined;
   }
 
   /**
@@ -181,6 +208,13 @@ export class Cache {
    */
   set(key, value) {
     this.#store.set(key, value);
+    if (this.#storage && typeof this.#storage.set === 'function') {
+      try {
+        this.#storage.set(key, value);
+      } catch {
+        // Storage write failure: keep in-memory copy.
+      }
+    }
   }
 
   /**
@@ -189,7 +223,17 @@ export class Cache {
    * @returns {boolean}
    */
   has(key) {
-    return this.#store.has(key);
+    if (this.#store.has(key)) {
+      return true;
+    }
+    if (this.#storage && typeof this.#storage.has === 'function') {
+      try {
+        return this.#storage.has(key);
+      } catch {
+        return false;
+      }
+    }
+    return false;
   }
 
   /**
@@ -198,15 +242,29 @@ export class Cache {
    */
   clear() {
     this.#store.clear();
+    if (this.#storage && typeof this.#storage.clear === 'function') {
+      try {
+        this.#storage.clear();
+      } catch {
+        // Storage clear failure: in-memory cleared anyway.
+      }
+    }
   }
 
   /**
    * Remove all entries whose keys start with `prefix`, preserving cache identity.
-   *  {string} prefix
+   * @param {string} prefix
    **/
   clearByPrefix(prefix) {
     for (const key of this.#store.keys()) {
       if (key.startsWith(prefix)) this.#store.delete(key);
+    }
+    if (this.#storage && typeof this.#storage.clearByPrefix === 'function') {
+      try {
+        this.#storage.clearByPrefix(prefix);
+      } catch {
+        // Storage clearByPrefix failure: in-memory cleared anyway.
+      }
     }
   }
 
@@ -236,3 +294,79 @@ export class Cache {
 }
 
 export { sha256Hex };
+
+/**
+ * Node.js filesystem-backed storage adapter for the content-addressed cache.
+ * Each key is written as a separate `.json` file under `dir` so entries are
+ * individually addressable and cache hits persist across process restarts.
+ * Runs only in bare Node.js (uses `node:fs`); browsers pass no adapter and
+ * stay in-memory-only. The `fs` module is injected so this class remains
+ * ESM-compatible and browser-tree-shakeable (no `require`).
+ *
+ * @param {string} dir - directory to store cache files in
+ * @param {object} fs - the `node:fs` module (injected by caller)
+ */
+export class FileSystemStorage {
+  #dir;
+  #fs;
+  constructor(dir, fs) {
+    this.#dir = dir;
+    this.#fs = fs || null;
+  }
+
+  #path(key) {
+    return `${this.#dir}/${key}.json`;
+  }
+
+  get(key) {
+    if (!this.#fs) return undefined;
+    try {
+      const raw = this.#fs.readFileSync(this.#path(key), 'utf8');
+      return JSON.parse(raw);
+    } catch {
+      return undefined;
+    }
+  }
+
+  set(key, value) {
+    if (!this.#fs) return;
+    try {
+      this.#fs.mkdirSync(this.#dir, { recursive: true });
+      this.#fs.writeFileSync(this.#path(key), JSON.stringify(value), 'utf8');
+    } catch {
+      // Write failure: keep in-memory copy only.
+    }
+  }
+
+  has(key) {
+    if (!this.#fs) return false;
+    try {
+      return this.#fs.existsSync(this.#path(key));
+    } catch {
+      return false;
+    }
+  }
+
+  clear() {
+    if (!this.#fs) return;
+    try {
+      this.#fs.rmSync(this.#dir, { recursive: true, force: true });
+    } catch {
+      // Ignore: directory may not exist.
+    }
+  }
+
+  clearByPrefix(prefix) {
+    if (!this.#fs) return;
+    try {
+      const entries = this.#fs.readdirSync(this.#dir);
+      for (const entry of entries) {
+        if (entry.endsWith('.json') && entry.startsWith(prefix)) {
+          this.#fs.unlinkSync(`${this.#dir}/${entry}`);
+        }
+      }
+    } catch {
+      // Ignore: directory may not exist.
+    }
+  }
+}

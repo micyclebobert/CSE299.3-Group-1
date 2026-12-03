@@ -12,9 +12,7 @@ import { Serializer } from '../circuit/Serializer.js';
 
 const DEFAULT_MODEL = 'qwen2.5:3b';
 const DEFAULT_NUM_CTX = 4096;
-const OLLAMA_CHAT_ENDPOINT = 'http://localhost:11434/api/chat';
-
-const OLLAMA_TIMEOUT_MS = 120000;
+const OLLAMA_CHAT_ENDPOINT = 'http://localhost:11434/api/chat';const OLLAMA_TIMEOUT_MS = 120000;
 const DEFAULT_RETRIES = 3;
 
 // Gate string IDs the model may emit (the AI never injects raw matrices).
@@ -54,6 +52,7 @@ function checkGateEntries(parsed, numQubits) {
  */
 async function callOllama(prompt, options = {}) {
   const model = options.model || DEFAULT_MODEL;
+  const numCtx = options.num_ctx !== undefined ? options.num_ctx : DEFAULT_NUM_CTX;
   const res = await fetch(OLLAMA_CHAT_ENDPOINT, {
     method: 'POST',
     signal: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(OLLAMA_TIMEOUT_MS) : undefined,
@@ -62,7 +61,7 @@ async function callOllama(prompt, options = {}) {
       model,
       messages: [{ role: 'user', content: prompt }],
       stream: false,
-      options: { num_ctx: DEFAULT_NUM_CTX },
+      options: { num_ctx: numCtx },
     }),
   });
   if (!res.ok) {
@@ -212,7 +211,7 @@ async function build(prompt, numQubits, options = {}) {
 
   let raw;
   try {
-    raw = await callOllamaWithRetry(jsonPrompt, { model }, Number.isInteger(options.retries) && options.retries >= 1 ? options.retries : DEFAULT_RETRIES);
+    raw = await callOllamaWithRetry(jsonPrompt, { model, num_ctx: options.num_ctx }, Number.isInteger(options.retries) && options.retries >= 1 ? options.retries : DEFAULT_RETRIES);
   } catch (err) {
     return { ok: false, error: `Ollama unavailable after retries: ${err.message}`, model };
   }

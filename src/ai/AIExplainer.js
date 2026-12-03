@@ -9,9 +9,7 @@
 const DEFAULT_MODEL = 'qwen2.5:3b';
 const DEFAULT_NUM_CTX = 4096;
 const OLLAMA_BASE = 'http://localhost:11434';
-const OLLAMA_CHAT_ENDPOINT = `${OLLAMA_BASE}/api/chat`;
-
-import { Cache } from './Cache.js';
+const OLLAMA_CHAT_ENDPOINT = `${OLLAMA_BASE}/api/chat`;import { Cache } from './Cache.js';
 
 // Gate blurbs used by the deterministic fallback explanation.
 const GATE_DESCRIPTIONS = {
@@ -106,6 +104,7 @@ const OLLAMA_TIMEOUT_MS = 120000;
  */
 async function callOllama(prompt, options = {}) {
   const model = options.model || DEFAULT_MODEL;
+  const numCtx = options.num_ctx !== undefined ? options.num_ctx : DEFAULT_NUM_CTX;
   const res = await fetch(OLLAMA_CHAT_ENDPOINT, {
     method: 'POST',
     signal: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(OLLAMA_TIMEOUT_MS) : undefined,
@@ -114,7 +113,7 @@ async function callOllama(prompt, options = {}) {
       model,
       messages: [{ role: 'user', content: prompt }],
       stream: false,
-      options: { num_ctx: DEFAULT_NUM_CTX },
+      options: { num_ctx: numCtx },
     }),
   });
   if (!res.ok) {

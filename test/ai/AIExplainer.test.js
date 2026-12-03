@@ -89,6 +89,22 @@ describe('AIExplainer', () => {
     assert.equal(body.model, 'qwen2.5-coder:7b');
   });
 
+  it('uses options.num_ctx when provided', async () => {
+    const fetchMock = mockFetch(okResponse('custom ctx response'));
+    const explainer = new AIExplainer();
+    await explainer.explain(instructions, summaries, 2, { num_ctx: 8192 });
+    const body = JSON.parse(fetchMock.callArgs().init.body);
+    assert.equal(body.options.num_ctx, 8192);
+  });
+
+  it('uses default num_ctx when options.num_ctx is undefined', async () => {
+    const fetchMock = mockFetch(okResponse('default ctx response'));
+    const explainer = new AIExplainer();
+    await explainer.explain(instructions, summaries, 2, {});
+    const body = JSON.parse(fetchMock.callArgs().init.body);
+    assert.equal(body.options.num_ctx, 4096);
+  });
+
   it('falls back to template when fetch throws', async () => {
     mockFetch(new Error('connection refused'));
     const explainer = new AIExplainer();
