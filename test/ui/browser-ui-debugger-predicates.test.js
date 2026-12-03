@@ -2,7 +2,7 @@
 // Mirrors src/ui/browser-ui-debugger-predicates.js 1:1 per CONVENTIONS.md #224
 import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
-import { initDebuggerPredicates } from '../../src/ui/browser-ui-debugger-predicates.js';
+import { initDebuggerPredicates } from '../../src/ui/BrowserUIDebuggerPredicates.js';
 
 function makeElement() {
   const listeners = new Map();

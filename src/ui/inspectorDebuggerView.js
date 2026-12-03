@@ -6,7 +6,7 @@
 // tab, alongside State and Bloch Spheres. Imported exclusively by browserApp.js.
 // =============================================================================
 
-import { initDebuggerPredicates } from './browser-ui-debugger-predicates.js';
+import { initDebuggerPredicates } from './BrowserUIDebuggerPredicates.js';
 
 export function initInspectorDebuggerView(app, defaultEl) {
   let timelineEl;

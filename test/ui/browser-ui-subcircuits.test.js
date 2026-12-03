@@ -2,7 +2,7 @@
 // Mirrors src/ui/browser-ui-subcircuits.js 1:1 per CONVENTIONS.md #224
 import { test } from 'node:test';
 import { strictEqual, ok, deepStrictEqual } from 'assert';
-import { initSubcircuits, placeSubcircuit } from '../../src/ui/browser-ui-subcircuits.js';
+import { initSubcircuits, placeSubcircuit } from '../../src/ui/BrowserUISubcircuits.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
 
 function makeElement() {

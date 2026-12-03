@@ -55,7 +55,7 @@ globalThis.document = {
   }
 };
 
-import { initTabStrips } from '../../src/ui/browser-ui-tabs.js';
+import { initTabStrips } from '../../src/ui/BrowserUITabs.js';
 
 test('initTabStrips is a function', () => {
   strictEqual(typeof initTabStrips, 'function');

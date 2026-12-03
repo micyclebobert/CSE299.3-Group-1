@@ -108,8 +108,8 @@ const { Debugger } = dbgMod;
 const dbgUIMod = await loadLeaf('./debugger/DebuggerUI.js');
 const { DebuggerUI } = dbgUIMod;
 
-await loadLeaf('./debugger/debugger-playback.js');
-await loadLeaf('./debugger/debugger-breakpoints.js');
+await loadLeaf('./debugger/DebuggerPlayback.js');
+await loadLeaf('./debugger/DebuggerBreakpoints.js');
 
 const inspMod = await loadLeaf('./inspector/Inspector.js');
 const { Inspector } = inspMod;

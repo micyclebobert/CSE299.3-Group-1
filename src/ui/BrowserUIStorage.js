@@ -1,0 +1,247 @@
+// =============================================================================
+// src/ui/BrowserUIStorage.js
+// -----------------------------------------------------------------------------
+// Local storage persistence, hash-circuit routing, share URL, code export,
+// and JSON import for the canonical tab. The Import JSON button reads the
+// canonical editor value directly (no missing #import-textarea).
+// DOM-only; imported exclusively by browserApp.js.
+// =============================================================================
+
+const LS_KEY = 'simqc-circuit-v1';
+
+export function initStorageAndHash(app, codeEl) {
+  function setShareUrl(appInstance) {
+    const shareUrlEl = document.getElementById('share-url');
+    if (!shareUrlEl) return;
+    const encoded = appInstance.encodeURL();
+    if (encoded) {
+      shareUrlEl.value = location.origin + location.pathname + '#circuit=' + encoded;
+    } else {
+      shareUrlEl.value = '';
+    }
+  }
+
+  function setExportCode(appInstance) {
+    const exportedCodeEl = document.getElementById('exported-code-view');
+    if (!exportedCodeEl) return;
+    import('../circuit/Flatten.js').then(({ flattenCircuit }) => {
+      import('../circuit/Serializer.js').then(({ Serializer }) => {
+        const instructions = flattenCircuit(appInstance.currentCircuit);
+        const json = Serializer.toJson(appInstance.currentCircuit);
+        const code = `// SimQC exported circuit\nconst circuit = ${json};\nconst instructions = ${JSON.stringify(instructions, null, 2)};\n`;
+        exportedCodeEl.value = code;
+      });
+    });
+  }
+
+  function saveToLocalStorage() {
+    try {
+      const payload = { circuit: app.serialize(), numQubits: app.numQubits };
+      localStorage.setItem(LS_KEY, JSON.stringify(payload));
+      app.setStatus('Circuit saved to localStorage.');
+    } catch (err) {
+      app.setStatus('localStorage save failed: ' + err.message);
+    }
+  }
+
+  function loadFromLocalStorage() {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (!raw) {
+        app.setStatus('No saved circuit in localStorage.');
+        return;
+      }
+      const payload = JSON.parse(raw);
+      const result = app.deserialize(payload.circuit);
+      if (result.ok) {
+        if (codeEl) codeEl.value = app.serialize();
+        app.draw();
+        app.notify();
+        setShareUrl(app);
+        setExportCode(app);
+        app.setStatus('Circuit loaded from localStorage.');
+      } else {
+        app.setStatus('localStorage load failed: ' + result.error);
+      }
+    } catch (err) {
+      app.setStatus('localStorage load failed: ' + err.message);
+    }
+  }
+
+  function resetLocalStorage() {
+    try {
+      localStorage.removeItem(LS_KEY);
+      app.setStatus('localStorage cleared.');
+    } catch (err) {
+      app.setStatus('localStorage clear failed: ' + err.message);
+    }
+  }
+
+  function initFromLocalStorage() {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (raw) {
+        const payload = JSON.parse(raw);
+        const result = app.deserialize(payload.circuit);
+        if (result.ok) {
+          if (codeEl) codeEl.value = app.serialize();
+          app.setStatus('Circuit restored from localStorage.');
+        }
+      }
+    } catch {}
+  }
+
+  function loadHashCircuit() {
+    if (location.hash.startsWith('#circuit=')) {
+      const encoded = location.hash.slice('#circuit='.length);
+      const result = app.decodeURL(encoded);
+      if (result.ok) {
+        if (codeEl) codeEl.value = app.serialize();
+        app.draw();
+        setShareUrl(app);
+        setExportCode(app);
+      } else {
+        app.setStatus('Failed to load circuit from URL: ' + result.error);
+      }
+    }
+  }
+
+  const btnCopy = document.getElementById('btn-copy');
+  const copyFeedback = document.getElementById('copy-feedback');
+  if (btnCopy && codeEl) {
+    btnCopy.addEventListener('click', () => {
+      codeEl.select();
+      try {
+        document.execCommand('copy');
+        if (copyFeedback) copyFeedback.textContent = 'Copied to clipboard.';
+        setTimeout(() => { if (copyFeedback) copyFeedback.textContent = ''; }, 2000);
+      } catch (err) {
+        app.setStatus('Copy failed: ' + err.message);
+      }
+    });
+  }
+
+  const btnImport = document.getElementById('btn-import');
+  if (btnImport && codeEl) {
+    btnImport.addEventListener('click', () => {
+      const input = codeEl.value.trim();
+      if (!input) {
+        app.setStatus('Import field is empty.');
+        return;
+      }
+      const result = app.deserialize(input);
+      if (result.ok) {
+        app.draw();
+        app.notify();
+        setShareUrl(app);
+        setExportCode(app);
+        app.setStatus('Circuit imported from text.');
+      } else {
+        app.setStatus('Import failed: ' + result.error);
+      }
+    });
+  }
+
+  const btnExport = document.getElementById('btn-export');
+  if (btnExport && codeEl) {
+    btnExport.addEventListener('click', () => {
+      const blob = new Blob([app.serialize()], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'circuit.simqc.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      app.setStatus('Circuit downloaded as circuit.simqc.json.');
+    });
+  }
+
+  const btnShare = document.getElementById('btn-share');
+  const shareUrlEl = document.getElementById('share-url');
+  const btnCopyShare = document.getElementById('btn-copy-share-url');
+  if (btnShare && codeEl) {
+    btnShare.addEventListener('click', () => {
+      const encoded = app.encodeURL();
+      if (encoded) {
+        shareUrlEl.value = location.origin + location.pathname + '#circuit=' + encoded;
+        app.setStatus('Share URL ready in the Compressed URL tab.');
+      } else {
+        app.setStatus('Unable to generate share URL.');
+      }
+    });
+  }
+  if (btnCopyShare && shareUrlEl) {
+    btnCopyShare.addEventListener('click', () => {
+      shareUrlEl.select();
+      try {
+        document.execCommand('copy');
+        if (copyFeedback) copyFeedback.textContent = 'Share URL copied to clipboard.';
+        setTimeout(() => { if (copyFeedback) copyFeedback.textContent = ''; }, 2000);
+      } catch (err) {
+        app.setStatus('Copy failed: ' + err.message);
+      }
+    });
+  }
+
+  const filePicker = document.getElementById('file-picker');
+  const btnImportFile = document.getElementById('btn-import-file');
+  const importFeedback = document.getElementById('import-feedback');
+  if (btnImportFile && filePicker) {
+    btnImportFile.addEventListener('click', () => {
+      const file = filePicker.files[0];
+      if (!file) {
+        app.setStatus('No file selected.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const text = ev.target.result;
+        const result = app.deserialize(text);
+        if (result.ok) {
+          if (codeEl) codeEl.value = app.serialize();
+          app.draw();
+          app.notify();
+          setShareUrl(app);
+          setExportCode(app);
+          app.setStatus(`Imported ${file.name}.`);
+          if (importFeedback) importFeedback.textContent = `Imported ${file.name}.`;
+          setTimeout(() => { if (importFeedback) importFeedback.textContent = ''; }, 3000);
+        } else {
+          app.setStatus('Import failed: ' + result.error);
+          if (importFeedback) importFeedback.textContent = 'Import failed: ' + result.error;
+          setTimeout(() => { if (importFeedback) importFeedback.textContent = ''; }, 3000);
+        }
+      };
+      reader.onerror = () => {
+        app.setStatus('File read error.');
+      };
+      reader.readAsText(file);
+    });
+  }
+
+  const btnLsSave = document.getElementById('btn-localstorage-save');
+  const btnLsLoad = document.getElementById('btn-localstorage-load');
+  const btnLsReset = document.getElementById('btn-localstorage-reset');
+  if (btnLsSave) btnLsSave.addEventListener('click', saveToLocalStorage);
+  if (btnLsLoad) btnLsLoad.addEventListener('click', loadFromLocalStorage);
+  if (btnLsReset) btnLsReset.addEventListener('click', () => {
+    resetLocalStorage();
+    app.reset();
+    app.draw();
+    if (codeEl) codeEl.value = app.serialize();
+    setShareUrl(app);
+    setExportCode(app);
+    app.setStatus('Circuit reset.');
+  });
+
+  initFromLocalStorage();
+  loadHashCircuit();
+
+  window.addEventListener('hashchange', () => {
+    loadHashCircuit();
+  });
+
+  return { saveToLocalStorage, loadFromLocalStorage, resetLocalStorage, loadHashCircuit, setShareUrl, setExportCode };
+}
+
+export { initStorageAndHash as browserUiStorage };

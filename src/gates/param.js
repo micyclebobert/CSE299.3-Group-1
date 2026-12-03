@@ -73,3 +73,10 @@ export function Cu1(theta) {
     const s = Math.sin(theta);
     return [1, 0, 0, 0, 0, 0, c, s];
 }
+
+export const param = Object.freeze({
+    Rx,
+    Ry,
+    Rz,
+    Cu1,
+});

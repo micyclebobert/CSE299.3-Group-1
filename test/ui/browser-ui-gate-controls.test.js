@@ -2,7 +2,7 @@
 // Mirrors src/ui/browser-ui-gate-controls.js 1:1 per CONVENTIONS.md #224
 import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
-import { initGateControls } from '../../src/ui/browser-ui-gate-controls.js';
+import { initGateControls } from '../../src/ui/BrowserUIGateControls.js';
 
 function makeElement() {
   const listeners = new Map();

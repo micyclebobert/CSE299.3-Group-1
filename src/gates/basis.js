@@ -139,6 +139,25 @@ for (const matrix of UNITARY_MATRICES) {
     }
 }
 
+export const basis = Object.freeze({
+    I,
+    X,
+    Y,
+    Z,
+    H,
+    S,
+    T,
+    invSqrt2,
+    I_MATRIX,
+    X_MATRIX,
+    Y_MATRIX,
+    Z_MATRIX,
+    H_MATRIX,
+    S_MATRIX,
+    T_MATRIX,
+    matrixToFloat8,
+});
+
 export {
     I,
     X,

@@ -58,3 +58,11 @@ export function evaluate(n) {
 
   return { mode, advisory, numQubits: n };
 }
+
+export const limits = Object.freeze({
+  MAX_DENSE_QUBITS,
+  MAX_EPHEMERAL_QUBITS,
+  HARD_CLI_CAP,
+  isAllowed,
+  evaluate,
+});

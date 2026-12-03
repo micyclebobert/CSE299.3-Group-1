@@ -1,5 +1,5 @@
 // =============================================================================
-// src/sim/step-trace-apply.js
+// src/sim/stepTraceApply.js
 // -----------------------------------------------------------------------------
 // Tiered step trace helper: applies a single ExecutionColumn to state-vector
 // buffers in place. Mirrors the per-instruction dispatch in Evaluator.js.
@@ -62,3 +62,7 @@ export function applyColumn(re, im, n, column) {
     }
   }
 }
+
+export const stepTraceApply = Object.freeze({
+  applyColumn,
+});

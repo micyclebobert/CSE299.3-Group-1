@@ -1,5 +1,5 @@
 // =============================================================================
-// src/sim/step-trace-compare.js
+// src/sim/stepTraceCompare.js
 // -----------------------------------------------------------------------------
 // Tolerance and state-vector comparison helpers for StepTrace verification.
 // Pure functions; no external imports.
@@ -23,3 +23,8 @@ export function compareStates(reA, imA, reB, imB, tol) {
   }
   return { ok: true };
 }
+
+export const stepTraceCompare = Object.freeze({
+  toleranceFor,
+  compareStates,
+});

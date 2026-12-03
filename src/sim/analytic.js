@@ -98,3 +98,11 @@ export function expectation(expectationFn) {
   }
   return expectationFn;
 }
+
+export const analytic = Object.freeze({
+  bellState,
+  ghzState,
+  qftState,
+  teleportationResource,
+  expectation,
+});

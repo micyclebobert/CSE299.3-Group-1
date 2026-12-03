@@ -22,7 +22,7 @@ globalThis.document = {
 };
 globalThis.location = { hash: '', origin: 'http://localhost/', pathname: '/' };
 
-import { initIOAnalyzer } from '../../src/ui/browser-ui-io.js';
+import { initIOAnalyzer } from '../../src/ui/BrowserUIO.js';
 
 test('initIOAnalyzer is a function', () => {
   strictEqual(typeof initIOAnalyzer, 'function');

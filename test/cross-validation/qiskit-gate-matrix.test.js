@@ -22,7 +22,7 @@
 import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
 import { spawnSync } from 'child_process';
-import { resolvePythonEnv } from './python_env.js';
+import { resolvePythonEnv } from './pythonEnv.js';
 import { fromJson } from '../../src/circuit/Serializer.js';
 import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
 import { evaluate } from '../../src/sim/Evaluator.js';

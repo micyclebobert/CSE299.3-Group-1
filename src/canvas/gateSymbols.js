@@ -13,6 +13,8 @@ export const GATE_SYMBOLS = Object.freeze({
   Toffoli: '\u2297',
 });
 
+export const gateSymbols = GATE_SYMBOLS;
+
 export function gateSymbol(name) {
   return Object.prototype.hasOwnProperty.call(GATE_SYMBOLS, name) ? GATE_SYMBOLS[name] : null;
 }

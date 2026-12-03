@@ -14,7 +14,7 @@
 import { test } from 'node:test';
 import { strictEqual, ok, throws } from 'assert';
 import { spawnSync } from 'child_process';
-import { resolvePythonEnv } from './python_env.js';
+import { resolvePythonEnv } from './pythonEnv.js';
 import { Complex } from '../../src/core/Complex.js';
 
 const REF_SCRIPT = new URL('./cmath_ref.py', import.meta.url).pathname;

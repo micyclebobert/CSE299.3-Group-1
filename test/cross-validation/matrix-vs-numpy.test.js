@@ -18,7 +18,7 @@
 import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
 import { spawnSync } from 'child_process';
-import { resolvePythonEnv } from './python_env.js';
+import { resolvePythonEnv } from './pythonEnv.js';
 import { Complex } from '../../src/core/Complex.js';
 import { Matrix } from '../../src/core/Matrix.js';
 

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
-import { probeBrowser, launchBrowser } from './browser-probe.js';
-import { CdpClient } from './cdp-client.js';
+import { probeBrowser, launchBrowser } from './browserProbe.js';
+import { CdpClient } from './cdpClient.js';
 
 const HTML_FILE = 'index.html';
 const DEBUG_PORT = 9222;

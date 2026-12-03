@@ -62,7 +62,7 @@ const interaction = {
   cancel() {},
 };
 
-import { initCanvasInteraction } from '../../src/ui/browser-ui-canvas.js';
+import { initCanvasInteraction } from '../../src/ui/BrowserUICanvas.js';
 
 test('initCanvasInteraction is a function', () => {
   strictEqual(typeof initCanvasInteraction, 'function');

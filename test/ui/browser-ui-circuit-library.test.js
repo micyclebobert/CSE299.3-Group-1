@@ -3,7 +3,7 @@ import { strictEqual, ok, deepStrictEqual } from 'assert';
 import { Circuit } from '../../src/circuit/Circuit.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
 import { Serializer } from '../../src/circuit/Serializer.js';
-import { initCircuitLibrary } from '../../src/ui/browser-ui-circuit-library.js';
+import { initCircuitLibrary } from '../../src/ui/BrowserUICircuitLibrary.js';
 
 const env = { elements: new Map(), storage: new Map(), confirms: [], prompts: [] };
 

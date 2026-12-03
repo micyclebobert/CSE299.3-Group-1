@@ -92,3 +92,8 @@ export function sampleHistogram(state, shots) {
   }
   return hist;
 }
+
+export const measurement = Object.freeze({
+  collapse,
+  sampleHistogram,
+});

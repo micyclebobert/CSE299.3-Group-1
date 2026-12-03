@@ -25,7 +25,7 @@
 import { test } from 'node:test';
 import { strictEqual, ok, throws } from 'assert';
 import { spawnSync } from 'child_process';
-import { resolvePythonEnv } from './python_env.js';
+import { resolvePythonEnv } from './pythonEnv.js';
 import { StateVector } from '../../src/core/StateVector.js';
 import { collapse, sampleHistogram } from '../../src/measurement/measurement.js';
 import { fromJson } from '../../src/circuit/Serializer.js';

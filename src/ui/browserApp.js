@@ -10,15 +10,15 @@ import { initInspectorHistogramView } from './inspectorHistogramView.js';
 import { initInspectorDebuggerView } from './inspectorDebuggerView.js';
 import { initPlacementView } from './placementView.js';
 import { initPanelView } from './panelView.js';
-import { initTabStrips } from './browser-ui-tabs.js';
-import { initCanvasInteraction } from './browser-ui-canvas.js';
-import { initIOAnalyzer } from './browser-ui-io.js';
-import { initAIViews } from './browser-ui-ai.js';
-import { initStorageAndHash } from './browser-ui-storage.js';
-import { initGateControls } from './browser-ui-gate-controls.js';
-import { initSubcircuits } from './browser-ui-subcircuits.js';
-import { initCircuitLibrary } from './browser-ui-circuit-library.js';
-import { appControllerShots } from './app-controller-shots.js';
+import { initTabStrips } from './BrowserUITabs.js';
+import { initCanvasInteraction } from './BrowserUICanvas.js';
+import { initIOAnalyzer } from './BrowserUIO.js';
+import { initAIViews } from './BrowserUIAI.js';
+import { initStorageAndHash } from './BrowserUIStorage.js';
+import { initGateControls } from './BrowserUIGateControls.js';
+import { initSubcircuits } from './BrowserUISubcircuits.js';
+import { initCircuitLibrary } from './BrowserUICircuitLibrary.js';
+import { appControllerShots } from './AppControllerShots.js';
 
 // ---------------------------------------------------------------------------
 // browserApp — slim DOM orchestrator for the SimQC browser shell.

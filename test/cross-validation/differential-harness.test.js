@@ -10,7 +10,7 @@
 
 import { test } from 'node:test';
 import { strictEqual, ok, rejects } from 'assert';
-import { runCli } from './harness_helpers.js';
+import { runCli } from './harnessHelpers.js';
 
 const BELL_JSON = JSON.stringify({
   format: 'simqc-circuit',

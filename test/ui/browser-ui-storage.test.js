@@ -68,7 +68,7 @@ globalThis.setTimeout = (fn) => {
   return 0;
 };
 
-import { initStorageAndHash } from '../../src/ui/browser-ui-storage.js';
+import { initStorageAndHash } from '../../src/ui/BrowserUIStorage.js';
 
 test('initStorageAndHash is a function', () => {
   strictEqual(typeof initStorageAndHash, 'function');

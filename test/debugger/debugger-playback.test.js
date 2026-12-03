@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { ok, strictEqual, throws, deepStrictEqual } from 'assert';
 import { Debugger } from '../../src/debugger/Debugger.js';
 // Self-register playback methods onto Debugger.prototype.
-import '../../src/debugger/debugger-playback.js';
+import '../../src/debugger/DebuggerPlayback.js';
 import { StepTrace } from '../../src/sim/StepTrace.js';
 import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';

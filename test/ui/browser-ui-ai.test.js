@@ -22,7 +22,7 @@ globalThis.document = {
 };
 globalThis.location = { hash: '', origin: 'http://localhost/', pathname: '/' };
 
-import { initAIViews } from '../../src/ui/browser-ui-ai.js';
+import { initAIViews } from '../../src/ui/BrowserUIAI.js';
 
 test('initAIViews is a function', () => {
   strictEqual(typeof initAIViews, 'function');
