@@ -106,19 +106,26 @@ describe('IOAnalyzer', () => {
     assert.deepEqual(analysis.outputAffectedColumns, []);
   });
 
-  it('enrichWithLLM passes instructions to the explainer', async () => {
-    let receivedInstructions = null;
+  it('enrichWithLLM passes the analysis (summary + causal chain) to the explainer', async () => {
+    let receivedPrompt = null;
     const explainer = {
-      explain: async (instructions, _summaries, _numQubits) => {
-        receivedInstructions = instructions;
+      explainPrompt: async (prompt, _options) => {
+        receivedPrompt = prompt;
         return 'explained';
       },
     };
-    const analysis = { summary: 's', causalChain: [] };
+    const analysis = {
+      summary: 'Input rows [0] affect 1 column(s); output rows [1] are touched in 1 column(s).',
+      causalChain: ['virtual column 0: H on row 0', 'virtual column 1: CNOT on row 1 controlled on [row 0]'],
+    };
     const result = await IOAnalyzer.enrichWithLLM(
       explainer, bellInstructions, analysis, [], 2
     );
     assert.strictEqual(result, 'explained');
-    assert.deepStrictEqual(receivedInstructions, bellInstructions);
+    assert.ok(receivedPrompt.includes(analysis.summary));
+    for (const step of analysis.causalChain) {
+      assert.ok(receivedPrompt.includes(step));
+    }
+    assert.ok(receivedPrompt.includes('Explain the causal input/output flow'));
   });
 });
