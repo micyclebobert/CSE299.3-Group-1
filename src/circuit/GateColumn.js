@@ -65,8 +65,8 @@ export class Gate {
     if (target2 !== undefined && target2 === target) {
       throw new Error(`Gate target and target2 must be distinct rows, got: ${target}`);
     }
-    if (thetaRad !== undefined && typeof thetaRad !== 'number') {
-      throw new TypeError(`Gate thetaRad must be a number, got: ${String(thetaRad)}`);
+    if (thetaRad !== undefined && (typeof thetaRad !== 'number' || !Number.isFinite(thetaRad))) {
+      throw new TypeError(`Gate thetaRad must be a finite number, got: ${String(thetaRad)}`);
     }
     if (!Array.isArray(controls)) {
       throw new TypeError(`Gate controls must be an array, got: ${typeof controls}`);
@@ -84,6 +84,13 @@ export class Gate {
       }
       return { row: c.row, on: c.on }; // exact key set, no extras preserved
     });
+
+    if (subcircuit === undefined) {
+      const occupied = [target, ...(target2 === undefined ? [] : [target2]), ...controlsCopy.map((c) => c.row)];
+      if (new Set(occupied).size !== occupied.length) {
+        throw new Error(`Gate rows must be distinct (target, target2 and controls), got: ${occupied.join(',')}`);
+      }
+    }
 
     // Store as frozen internal state so equality is structural & stable.
     this._name = name;

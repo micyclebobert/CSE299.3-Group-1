@@ -1,10 +1,12 @@
 // Serializer.test.js - Tests for Serializer functions
 // Mirrors src/circuit/Serializer.js 1:1 per CONVENTIONS.md #224
 import { test } from 'node:test';
-import { strictEqual } from 'assert';
+import { strictEqual, throws } from 'assert';
 import { toJson, fromJson, Serializer, SerializerError } from '../../src/circuit/Serializer.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
+import { randomCircuit } from '../helpers/randomCircuit.js';
+import { mulberry32 } from '../helpers/mulberry32.js';
 
 test('toJson produces valid JSON string from Circuit', () => {
   const column = new GateColumn({ gates: [new Gate({ name: 'H', target: 0 })] });
@@ -178,4 +180,75 @@ test('fromJson rejects gate names that are not plain identifiers', () => {
     strictEqual(error instanceof SerializerError, true, `expected ${JSON.stringify(gate)} to be rejected`);
   }
   strictEqual(fromJson(JSON.stringify({ ...base, columns: [[{ gate: 'Rx_2', target: 0, thetaRad: 1 }]] })).columns.length, 1);
+});
+
+// ---------------------------------------------------------------------------
+// Validation negatives and generated-circuit property round-trips
+// ---------------------------------------------------------------------------
+
+const HEAD = { format: 'simqc-circuit', version: 1, bitOrder: 'little-endian' };
+const doc = (numQubits, columns, extra = {}) => JSON.stringify({ ...HEAD, numQubits, ...extra, columns });
+const rejects = (text, pattern) => throws(() => fromJson(text), (e) => e instanceof SerializerError && pattern.test(e.message));
+
+test('fromJson rejects rows at or past numQubits (target, target2, controls)', () => {
+  rejects(doc(2, [[{ gate: 'H', target: 5 }]]), /row 5.*only 2 rows/);
+  rejects(doc(2, [[{ gate: 'H', target: 2 }]]), /row 2.*only 2 rows/);
+  rejects(doc(2, [[{ gate: 'SWAP', target: 0, target2: 2 }]]), /row 2.*only 2 rows/);
+  rejects(doc(2, [[{ gate: 'CNOT', target: 0, controls: [{ row: 7, on: true }] }]]), /row 7.*only 2 rows/);
+  strictEqual(fromJson(doc(2, [[{ gate: 'H', target: 1 }]])).columns.length, 1);
+});
+
+test('fromJson rejects non-integer rows, duplicate controls and control == target', () => {
+  rejects(doc(3, [[{ gate: 'H', target: 0.5 }]]), /invalid 'target'/);
+  rejects(doc(3, [[{ gate: 'H', target: 0, controls: [{ row: 1.5, on: true }] }]]), /invalid 'row'/);
+  rejects(doc(3, [[{ gate: 'X', target: 0, controls: [{ row: 1, on: true }, { row: 1, on: false }] }]]), /rows must be distinct/);
+  rejects(doc(3, [[{ gate: 'X', target: 1, controls: [{ row: 1, on: true }] }]]), /rows must be distinct/);
+  rejects(doc(3, [[{ gate: 'SWAP', target: 1, target2: 1 }]]), /distinct rows/);
+  rejects(doc(3, [[{ gate: 'SWAP', target: 1, target2: 2, controls: [{ row: 2, on: true }] }]]), /rows must be distinct/);
+});
+
+test('fromJson rejects non-finite thetaRad (JSON null and strings) and Gate rejects NaN/Infinity', () => {
+  rejects(doc(1, [[{ gate: 'Rx', target: 0, thetaRad: null }]]), /thetaRad/);
+  rejects(doc(1, [[{ gate: 'Rx', target: 0, thetaRad: 'NaN' }]]), /thetaRad/);
+  for (const bad of [NaN, Infinity, -Infinity]) {
+    throws(() => new Gate({ name: 'Rx', target: 0, thetaRad: bad }), /finite number/);
+  }
+});
+
+test('fromJson rejects invalid JSON, non-object documents and malformed subcircuits tables', () => {
+  rejects('{not json', /Invalid JSON/);
+  rejects('[]', /must be an object/);
+  rejects('42', /must be an object/);
+  rejects(doc(1, [], { subcircuits: [] }), /'subcircuits' must be an object/);
+  rejects(doc(1, [], { subcircuits: { A: 5 } }), /Definition of subcircuit 'A' must be an object/);
+  rejects(doc(1, [], { subcircuits: { A: { numQubits: 0, columns: [] } } }), /invalid 'numQubits'/);
+  rejects(doc(1, [], { subcircuits: { A: { numQubits: 1 } } }), /'columns' array/);
+});
+
+test('fromJson rejects out-of-range rows inside a subcircuit definition', () => {
+  const sub = { A: { numQubits: 1, columns: [[{ gate: 'H', target: 1 }]] } };
+  rejects(doc(2, [[{ subcircuit: 'A', target: 0, rowSpan: 1 }]], { subcircuits: sub }), /subcircuit 'A'.*row 1.*only 1 rows/);
+});
+
+test('Object.prototype key names are plain subcircuit names, never inherited members', () => {
+  for (const name of ['__proto__', 'constructor', 'toString', 'hasOwnProperty', 'valueOf']) {
+    // Undefined reference must not resolve to an inherited member.
+    rejects(doc(1, [[{ subcircuit: name, target: 0, rowSpan: 1 }]]), /undefined subcircuit/);
+    const def = { numQubits: 1, columns: [[{ gate: 'H', target: 0 }]] };
+    const text = `{"format":"simqc-circuit","version":1,"bitOrder":"little-endian","numQubits":1,"subcircuits":{${JSON.stringify(name)}:${JSON.stringify(def)}},"columns":[[{"subcircuit":${JSON.stringify(name)},"target":0,"rowSpan":1}]]}`;
+    const circuit = fromJson(text);
+    strictEqual(Object.keys(circuit.subcircuits).join(), name);
+    strictEqual(Object.getPrototypeOf(circuit.subcircuits), null);
+    strictEqual(fromJson(toJson(circuit)).isEqualTo(circuit), true);
+  }
+});
+
+test('property: fromJson(toJson(c)) equals c for 400 seeded random circuits', () => {
+  for (let seed = 1; seed <= 400; seed++) {
+    const circuit = randomCircuit(mulberry32(seed), { subcircuits: seed % 3 === 0 });
+    const text = toJson(circuit);
+    const back = fromJson(text);
+    strictEqual(back.isEqualTo(circuit), true, `seed ${seed} round-trip changed the circuit`);
+    strictEqual(toJson(back), text, `seed ${seed} serialization is not canonical`);
+  }
 });

@@ -147,14 +147,18 @@ function inflateRaw(input) {
     return bits & ((1 << n) - 1);
   };
   const consume = (n) => {
+    if (n > bitCount) throw new Error('URLCodec: truncated deflate stream');
     bits >>= n;
     bitCount -= n;
   };
 
-  peek(1);
+  const bfinal = peek(1);
   consume(1);
-  peek(2);
+  const btype = peek(2);
   consume(2);
+  if (bfinal !== 1 || btype !== 1) {
+    throw new Error('URLCodec: unsupported deflate block (expected one final fixed-Huffman block)');
+  }
 
   while (true) {
     const entry = TABLE[peek(9)];
@@ -166,6 +170,7 @@ function inflateRaw(input) {
       break;
     } else {
       const li = sym - 257;
+      if (li >= LEN_BASE.length) throw new Error('URLCodec: invalid deflate length symbol ' + sym);
       let len = LEN_BASE[li];
       if (LEN_EXTRA[li] > 0) {
         len += peek(LEN_EXTRA[li]);
@@ -173,12 +178,14 @@ function inflateRaw(input) {
       }
       const dsym = reverseBits(peek(5), 5);
       consume(5);
+      if (dsym >= DIST_BASE.length) throw new Error('URLCodec: invalid deflate distance symbol ' + dsym);
       let dist = DIST_BASE[dsym];
       if (DIST_EXTRA[dsym] > 0) {
         dist += peek(DIST_EXTRA[dsym]);
         consume(DIST_EXTRA[dsym]);
       }
       const start = out.length - dist;
+      if (start < 0) throw new Error('URLCodec: deflate distance reaches before the start of output');
       for (let k = 0; k < len; k += 1) {
         out.push(out[start + k]);
       }

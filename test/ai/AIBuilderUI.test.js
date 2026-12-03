@@ -195,16 +195,25 @@ describe('AIBuilderUI', () => {
   });
 
   it('clearCache forces a refetch', async () => {
-    const fetchMock = mockFetch(okResponse(JSON.stringify(bellJson)));
-    const ui = new AIBuilderUI({ numQubits: 2 });
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      return okResponse(JSON.stringify(bellJson));
+    };
+    const ui = new AIBuilderUI({ numQubits: 2, cache: new Cache() });
     ui.setPrompt('Bell state on 2 qubits');
     await ui.build();
-    assert.equal(fetchMock.callCount(), 1);
+    assert.equal(calls, 1);
+    assert.equal(ui.cacheHit, false);
+    await ui.build();
+    assert.equal(calls, 1, 'second build is served from the cache');
+    assert.equal(ui.cacheHit, true);
     ui.clearCache();
     await ui.build();
-    assert.equal(fetchMock.callCount(), 2);
+    assert.equal(calls, 2, 'cleared cache must refetch');
     assert.equal(ui.cacheHit, false);
   });
+
   it("clearCache preserves the injected Cache instance identity", () => {
     const cache = new Cache();
     const ui = new AIBuilderUI({ numQubits: 2, cache });

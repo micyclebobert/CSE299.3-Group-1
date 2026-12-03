@@ -8,6 +8,8 @@ import { test } from 'node:test';
 import { ok, strictEqual, throws, deepStrictEqual } from 'assert';
 import { DebuggerUI } from '../../src/debugger/DebuggerUI.js';
 import { Debugger } from '../../src/debugger/Debugger.js';
+import '../../src/debugger/DebuggerPlayback.js';
+import '../../src/debugger/DebuggerBreakpoints.js';
 import { StepTrace } from '../../src/sim/StepTrace.js';
 import { flattenCircuit } from '../../src/circuit/Flatten.js';
 import { scheduleColumns } from '../../src/circuit/Flatten.js';
@@ -303,4 +305,44 @@ test('DebuggerUI callbacks require functions', () => {
   throws(() => ui.onSeek({}), TypeError);
   throws(() => ui.onNext(null), TypeError);
   throws(() => ui.onBreakpointsChanged(undefined), TypeError);
+});
+
+test('DebuggerUI togglePredicateBreakpoint flips enabled state and syncs ids', () => {
+  const ui = buildUI(bellCircuit(2));
+  let changes = 0;
+  ui.onBreakpointsChanged(() => { changes += 1; });
+  ui.addPredicateBreakpoint('p', () => true);
+  strictEqual(ui.isPredicateBreakpointEnabled('p'), true);
+  strictEqual(ui.togglePredicateBreakpoint('p'), false);
+  strictEqual(ui.isPredicateBreakpointEnabled('p'), false);
+  strictEqual(ui.togglePredicateBreakpoint('p'), true);
+  strictEqual(ui.isPredicateBreakpointEnabled('p'), true);
+  deepStrictEqual(ui.getPredicateBreakpointIds(), ['p']);
+  strictEqual(changes, 3);
+  strictEqual(ui.togglePredicateBreakpoint('missing'), false);
+});
+
+test('DebuggerUI setPredicateBreakpointEnabled reports unknown ids and suppresses hits', () => {
+  const ui = buildUI(bellCircuit(2));
+  const hits = [];
+  ui.onBreakpointHit((id, step) => hits.push([id, step]));
+  ui.addPredicateBreakpoint('always', () => true);
+  strictEqual(ui.setPredicateBreakpointEnabled('nope', true), false);
+  strictEqual(ui.setPredicateBreakpointEnabled('always', false), true);
+  strictEqual(ui.isPredicateBreakpointEnabled('always'), false);
+  strictEqual(ui.isPredicateBreakpointEnabled('nope'), false);
+  ui.next();
+  ui.next();
+  deepStrictEqual(hits, [], 'a disabled predicate must not report hits');
+  ui.setPredicateBreakpointEnabled('always', true);
+  ui.reset();
+  ui.next();
+  deepStrictEqual(hits, [['always', 1]]);
+});
+
+test('DebuggerUI requires clearAllBreakpoints on the wrapped debugger', () => {
+  const dbg = new Debugger(new StepTrace(scheduleColumns(flattenCircuit(bellCircuit(2))), 2));
+  const partial = Object.create(dbg);
+  partial.clearAllBreakpoints = undefined;
+  throws(() => new DebuggerUI(partial), { name: 'TypeError', message: /clearAllBreakpoints/ });
 });

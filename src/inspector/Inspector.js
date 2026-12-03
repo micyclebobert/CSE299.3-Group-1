@@ -46,6 +46,7 @@ export class Inspector {
       const p = cs.probability(i);
       if (p <= 1e-12) continue;
       total += 1;
+      if (k <= 0) continue;
       if (best.length === k && p <= best[k - 1].prob) continue;
       let at = best.length;
       while (at > 0 && best[at - 1].prob < p) at -= 1;

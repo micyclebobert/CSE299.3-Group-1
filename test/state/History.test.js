@@ -5,11 +5,15 @@ import { strictEqual, ok, deepStrictEqual, throws } from 'assert';
 import { History } from '../../src/state/History.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
+import { mulberry32 } from '../helpers/mulberry32.js';
+
+// Fixed seed: every run generates the same circuits, so failures reproduce.
+const rand = mulberry32(0x5eed1234);
 
 const GATE_NAMES = ['I', 'X', 'Y', 'Z', 'H', 'S', 'T'];
 
 function randInt(min, max) {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
+  return Math.floor(rand() * (max - min + 1)) + min;
 }
 
 function randomGate(numQubits) {
@@ -199,10 +203,10 @@ test('current stays on the last pushed circuit when no undo performed', () => {
 
 test('History.push throws on non-Circuit argument', () => {
   const h = new History();
-  throws(() => h.push({}));
-  throws(() => h.push('not a circuit'));
-  throws(() => h.push(null));
-  throws(() => h.push(undefined));
+  throws(() => h.push({}), { name: 'TypeError', message: /expects a Circuit/ });
+  throws(() => h.push('not a circuit'), { name: 'TypeError', message: /expects a Circuit/ });
+  throws(() => h.push(null), { name: 'TypeError', message: /expects a Circuit/ });
+  throws(() => h.push(undefined), { name: 'TypeError', message: /expects a Circuit/ });
 });
 
 test('History.push ignores a circuit equal to the current one', () => {
@@ -227,4 +231,81 @@ test('History.reaches is true for the current and earlier entries only', () => {
   strictEqual(h.reaches(c), false, 'c is ahead of the current position');
   h.push(new Circuit({ numQubits: 4, columns: [] }));
   strictEqual(h.reaches(c), false, 'branching drops the redo tail');
+});
+
+// Reference model: stack array + index, with the same dedupe-on-top rule.
+function runModelSequence(seed, opCount) {
+  const rng = mulberry32(seed);
+  const pick = (n) => Math.floor(rng() * n);
+  const pool = [];
+  while (pool.length < 6) {
+    const c = randomCircuit();
+    if (!pool.some((p) => p.isEqualTo(c))) pool.push(c);
+  }
+  const h = new History();
+  let model = [];
+  let idx = -1;
+  const log = [];
+  for (let op = 0; op < opCount; op += 1) {
+    const r = rng();
+    let name;
+    let got;
+    let want;
+    if (r < 0.45) {
+      const c = pool[pick(pool.length)];
+      name = 'push';
+      h.push(c);
+      if (!(idx >= 0 && model[idx].isEqualTo(c))) {
+        model = model.slice(0, idx + 1);
+        model.push(c);
+        idx = model.length - 1;
+      }
+    } else if (r < 0.7) {
+      name = 'undo';
+      got = h.undo();
+      want = idx > 0 ? model[--idx] : null;
+    } else if (r < 0.95) {
+      name = 'redo';
+      got = h.redo();
+      want = idx < model.length - 1 ? model[++idx] : null;
+    } else {
+      name = 'clear';
+      h.clear();
+      model = [];
+      idx = -1;
+    }
+    log.push(name);
+    const where = `seed ${seed} op ${op} (${log.slice(-6).join(',')})`;
+    if (name === 'undo' || name === 'redo') {
+      if (want === null) strictEqual(got, null, where);
+      else ok(got !== null && got.isEqualTo(want), where);
+    }
+    strictEqual(h.size(), model.length, `size: ${where}`);
+    strictEqual(h.canUndo(), idx > 0, `canUndo: ${where}`);
+    strictEqual(h.canRedo(), idx < model.length - 1, `canRedo: ${where}`);
+    const cur = h.current();
+    if (idx < 0) strictEqual(cur, null, `current: ${where}`);
+    else ok(cur !== null && cur.isEqualTo(model[idx]), `current: ${where}`);
+  }
+}
+
+test('seeded 100-op interleaved push/undo/redo/clear sequences match a model stack', () => {
+  for (let seed = 1; seed <= 25; seed += 1) {
+    runModelSequence(seed, 100);
+  }
+});
+
+test('push after undo discards the redo branch (model-checked, seeded)', () => {
+  const [a, b, c, d] = distinctCircuits(4);
+  const h = new History();
+  h.push(a);
+  h.push(b);
+  h.push(c);
+  h.undo();
+  h.undo();
+  h.push(d);
+  strictEqual(h.size(), 2);
+  strictEqual(h.canRedo(), false);
+  ok(h.current().isEqualTo(d));
+  ok(h.undo().isEqualTo(a));
 });

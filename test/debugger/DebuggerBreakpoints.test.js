@@ -179,3 +179,33 @@ test('debugger-breakpoints step aliases mirror column methods', () => {
   strictEqual(dbg.hasStepBreakpoint(1), false);
   strictEqual(dbg.removeStepBreakpoint(1), false);
 });
+
+test('Debugger.clearStepBreakpoints clears column breakpoints but keeps predicates', () => {
+  const dbg = buildDebugger(bellCircuit(2));
+  dbg.addStepBreakpoint(1);
+  dbg.addStepBreakpoint(2);
+  dbg.addPredicateBreakpoint('p', () => false);
+  deepStrictEqual(dbg.getStepBreakpoints(), [1, 2]);
+  dbg.clearStepBreakpoints();
+  deepStrictEqual(dbg.getStepBreakpoints(), []);
+  deepStrictEqual(dbg.getColumnBreakpoints(), []);
+  strictEqual(dbg.hasPredicateBreakpoint('p'), true);
+});
+
+test('Debugger.clearAllBreakpoints clears both column and predicate breakpoints', () => {
+  const dbg = buildDebugger(bellCircuit(2));
+  dbg.addColumnBreakpoint(1);
+  dbg.addPredicateBreakpoint('p', () => false);
+  dbg.clearAllBreakpoints();
+  deepStrictEqual(dbg.getColumnBreakpoints(), []);
+  deepStrictEqual(dbg.getPredicateBreakpointIds(), []);
+});
+
+test('Debugger breakpoint facade exports predicates through the manager', () => {
+  const dbg = buildDebugger(bellCircuit(2));
+  const pred = () => true;
+  dbg.addPredicateBreakpoint('p', pred);
+  dbg.setPredicateBreakpointEnabled('p', false);
+  const exported = dbg.getBreakpointManager().exportPredicateBreakpoints();
+  deepStrictEqual(exported, [{ id: 'p', predicate: pred, enabled: false }]);
+});

@@ -64,6 +64,21 @@ function gateDescriptor(instr) {
 }
 
 /**
+ * True when stepTrace.getChangedSteps() covers every step of the schedule.
+ * @param {object} stepTrace
+ * @returns {boolean}
+ */
+function changesAreComplete(stepTrace) {
+  if (typeof stepTrace.hasSnapshots !== 'function') return true;
+  if (!stepTrace.hasSnapshots()) return false;
+  if (typeof stepTrace.getSnapshot !== 'function') return true;
+  for (let step = 0; step <= stepTrace.scheduleLength; step += 1) {
+    if (stepTrace.getSnapshot(step) === null) return false;
+  }
+  return true;
+}
+
+/**
  * Analyze how selected input rows combine to form selected output rows across
  * the flattened schedule.
  *
@@ -79,13 +94,16 @@ function analyzeIO(instructions, inputRows, outputRows, stepTrace) {
 
   const columns = groupByColumn(instructions);
 
-  // Determine which columns actually changed the state, when StepTrace
-  // reports changed steps (dense mode). Fall back to all columns otherwise.
-  let changedSteps = null;
+  // Filter by StepTrace changed steps only when the trace can report them
+  // for every step (complete dense snapshots, or a duck-typed trace without
+  // snapshot introspection). Ephemeral or partially stepped traces report no
+  // changes, which must mean "unknown", so every column is kept.
+  let changedSet = null;
   if (stepTrace && typeof stepTrace.getChangedSteps === 'function') {
-    changedSteps = stepTrace.getChangedSteps();
+    if (changesAreComplete(stepTrace)) {
+      changedSet = new Set(stepTrace.getChangedSteps());
+    }
   }
-  const changedSet = changedSteps ? new Set(changedSteps) : null;
 
   const touchedColumns = [];
   const inputAffectedColumns = [];

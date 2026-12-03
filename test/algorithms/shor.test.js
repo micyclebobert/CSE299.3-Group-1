@@ -34,7 +34,7 @@ const t = WITH_SHOR ? test : test.skip;
 // Classical number theory helpers
 // ---------------------------------------------------------------------------
 
-t('gcd computes greatest common divisor', () => {
+test('gcd computes greatest common divisor', () => {
   strictEqual(gcd(7, 15), 1);
   strictEqual(gcd(12, 18), 6);
   strictEqual(gcd(0, 5), 5);
@@ -42,38 +42,38 @@ t('gcd computes greatest common divisor', () => {
   strictEqual(gcd(0, 0), 0);
 });
 
-t('gcd throws on invalid input', () => {
+test('gcd throws on invalid input', () => {
   throws(() => gcd(-1, 5), TypeError);
   throws(() => gcd(5, -3), TypeError);
   throws(() => gcd(2.5, 5), TypeError);
 });
 
-t('modExp computes base^exp mod N', () => {
+test('modExp computes base^exp mod N', () => {
   strictEqual(modExp(7, 4, 15), 1); // 7^4 = 2401 = 1 mod 15
   strictEqual(modExp(2, 10, 1000), 24);
   strictEqual(modExp(3, 0, 7), 1);
   strictEqual(modExp(0, 5, 7), 0);
 });
 
-t('modExp throws on invalid input', () => {
+test('modExp throws on invalid input', () => {
   throws(() => modExp(-1, 2, 5), TypeError);
   throws(() => modExp(2, -1, 5), TypeError);
   throws(() => modExp(2, 2, 0), TypeError);
 });
 
-t('findOrder returns multiplicative order', () => {
+test('findOrder returns multiplicative order', () => {
   strictEqual(findOrder(7, 15), 4); // 7^4 = 1 mod 15
   strictEqual(findOrder(11, 15), 2); // 11^2 = 1 mod 15
   strictEqual(findOrder(2, 15), 4); // 2^4 = 16 = 1 mod 15
 });
 
-t('findOrder returns null when gcd(a,N) != 1', () => {
+test('findOrder returns null when gcd(a,N) != 1', () => {
   strictEqual(findOrder(3, 15), null);
   strictEqual(findOrder(5, 15), null);
   strictEqual(findOrder(6, 15), null);
 });
 
-t('findOrder throws on invalid input', () => {
+test('findOrder throws on invalid input', () => {
   throws(() => findOrder(0, 15), TypeError);
   throws(() => findOrder(7, 1), TypeError);
 });
@@ -82,7 +82,7 @@ t('findOrder throws on invalid input', () => {
 // shor() input validation
 // ---------------------------------------------------------------------------
 
-t('shor throws on invalid N', () => {
+test('shor throws on invalid N', () => {
   throws(() => shor(2, 1), TypeError);   // even
   throws(() => shor(1, 1), TypeError);   // < 3
   throws(() => shor(9, 1), TypeError);   // a <= 1
@@ -92,7 +92,7 @@ t('shor throws on invalid N', () => {
   throws(() => shor('x', 7), TypeError);
 });
 
-t('shor throws on invalid options.t', () => {
+test('shor throws on invalid options.t', () => {
   throws(() => shor(15, 7, { t: 0 }), TypeError);
   throws(() => shor(15, 7, { t: -1 }), TypeError);
   throws(() => shor(15, 7, { t: 2.5 }), TypeError);
@@ -102,7 +102,7 @@ t('shor throws on invalid options.t', () => {
 // Circuit structure
 // ---------------------------------------------------------------------------
 
-t('shor(15, 7) builds circuit with expected qubit count', () => {
+test('shor(15, 7) builds circuit with expected qubit count', () => {
   // t = 2*ceil(log2(15)) = 8, n = ceil(log2(15)) = 4
   // numQubits = t + n + 2 flags + (n-1) mcxAnc = 8 + 4 + 2 + 3 = 17
   const circuit = shor(15, 7);
@@ -110,7 +110,7 @@ t('shor(15, 7) builds circuit with expected qubit count', () => {
   ok(circuit.columns.length > 0, 'circuit has at least one column');
 });
 
-t('shor initializes work register to |1> and applies H to count[0]', () => {
+test('shor initializes work register to |1> and applies H to count[0]', () => {
   const circuit = shor(15, 7, { t: 6 });
   const firstCol = circuit.columns[0];
   const xGate = firstCol.gates.find((g) => g.name === 'X');
@@ -123,7 +123,7 @@ t('shor initializes work register to |1> and applies H to count[0]', () => {
   ok(hGate, 'count[0] receives an H gate');
 });
 
-t('shor default t = 2*ceil(log2(N))', () => {
+test('shor default t = 2*ceil(log2(N))', () => {
   const circuit = shor(15, 7);
   const n = Math.ceil(Math.log2(15)); // 4
   const expected = 2 * n + n + 2 + (n - 1); // t + work + flags + mcxAnc
@@ -196,7 +196,7 @@ t('Shor(15, 13) peaks at multiples of 64 (r=4)', () => {
   }
 });
 
-t('shor returns a Circuit instance', () => {
+test('shor returns a Circuit instance', () => {
   const circuit = shor(15, 7);
   ok(circuit instanceof Circuit, 'shor should return a Circuit');
 });

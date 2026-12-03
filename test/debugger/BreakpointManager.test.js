@@ -296,3 +296,88 @@ test('BreakpointManager clearAll clears both column and predicate breakpoints', 
   strictEqual(bm.getColumnBreakpoints().length, 0);
   strictEqual(bm.getPredicateBreakpointIds().length, 0);
 });
+
+test('BreakpointManager.exportPredicateBreakpoints returns id, predicate and enabled state', () => {
+  const bm = new BreakpointManager(buildTrace(bellCircuit(2)));
+  deepStrictEqual(bm.exportPredicateBreakpoints(), []);
+  const pa = () => true;
+  const pb = () => false;
+  bm.addPredicateBreakpoint('a', pa);
+  bm.addPredicateBreakpoint('b', pb);
+  bm.setPredicateBreakpointEnabled('b', false);
+  const exported = bm.exportPredicateBreakpoints();
+  strictEqual(exported.length, 2);
+  strictEqual(exported[0].id, 'a');
+  strictEqual(exported[0].predicate, pa);
+  strictEqual(exported[0].enabled, true);
+  strictEqual(exported[1].id, 'b');
+  strictEqual(exported[1].predicate, pb);
+  strictEqual(exported[1].enabled, false);
+});
+
+test('BreakpointManager.exportPredicateBreakpoints is a snapshot that round-trips into a new manager', () => {
+  const bm = new BreakpointManager(buildTrace(bellCircuit(2)));
+  bm.addPredicateBreakpoint('a', () => true);
+  const exported = bm.exportPredicateBreakpoints();
+  bm.removePredicateBreakpoint('a');
+  strictEqual(exported.length, 1, 'export is unaffected by later mutation');
+  exported[0].enabled = false;
+  const fresh = new BreakpointManager(buildTrace(bellCircuit(2)));
+  for (const e of exported) {
+    fresh.addPredicateBreakpoint(e.id, e.predicate);
+    fresh.setPredicateBreakpointEnabled(e.id, e.enabled);
+  }
+  strictEqual(fresh.hasPredicateBreakpoint('a'), true);
+  strictEqual(fresh.isPredicateBreakpointEnabled('a'), false);
+});
+
+test('BreakpointManager globally disabled returns no hit even for a matching column and predicate', () => {
+  const trace = buildTrace(bellCircuit(2));
+  const bm = new BreakpointManager(trace);
+  bm.addColumnBreakpoint(1);
+  bm.addPredicateBreakpoint('always', () => true);
+  trace.next();
+  strictEqual(bm.checkBreakpoints(1), 1);
+  bm.setEnabled(false);
+  strictEqual(bm.checkBreakpoints(1), null);
+  strictEqual(bm.findNextBreakpoint(0), -1);
+  bm.setEnabled(true);
+  strictEqual(bm.checkBreakpoints(1), 1);
+});
+
+test('BreakpointManager disabled predicate is never evaluated', () => {
+  const trace = buildTrace(bellCircuit(2));
+  const bm = new BreakpointManager(trace);
+  let calls = 0;
+  bm.addPredicateBreakpoint('p', () => { calls += 1; return true; });
+  bm.setPredicateBreakpointEnabled('p', false);
+  trace.next();
+  strictEqual(bm.checkBreakpoints(1), null);
+  strictEqual(calls, 0);
+  bm.togglePredicateBreakpoint('p');
+  strictEqual(bm.checkBreakpoints(1), 'p');
+  strictEqual(calls, 1);
+});
+
+test('BreakpointManager predicate receives the live amplitudes and step', () => {
+  const trace = buildTrace(bellCircuit(2));
+  const bm = new BreakpointManager(trace);
+  let seen = null;
+  bm.addPredicateBreakpoint('p', (re, im, step) => { seen = { re: Array.from(re), im: Array.from(im), step }; return false; });
+  trace.next();
+  bm.checkBreakpoints(1);
+  strictEqual(seen.step, 1);
+  strictEqual(seen.re.length, 4);
+  ok(Math.abs(seen.re[0] - Math.SQRT1_2) < 1e-12);
+  ok(Math.abs(seen.re[1] - Math.SQRT1_2) < 1e-12);
+  strictEqual(seen.re[2], 0);
+});
+
+test('BreakpointManager rejects bad predicate and column arguments with specific errors', () => {
+  const bm = new BreakpointManager(buildTrace(bellCircuit(2)));
+  throws(() => bm.addPredicateBreakpoint('', () => true), { name: 'TypeError', message: /non-empty string/ });
+  throws(() => bm.addPredicateBreakpoint('x', 'nope'), { name: 'TypeError', message: /must be a function/ });
+  throws(() => bm.addColumnBreakpoint(-1), { name: 'TypeError', message: /non-negative integer/ });
+  throws(() => bm.addColumnBreakpoint(99), { name: 'RangeError', message: /exceeds schedule length 2/ });
+  throws(() => new BreakpointManager(null), { name: 'TypeError', message: /requires a StepTrace/ });
+});

@@ -11,23 +11,37 @@
 
 import { StateVector } from '../core/StateVector.js';
 
+function totalNorm(probs) {
+  let total = 0.0;
+  for (let i = 0; i < probs.length; i++) total += probs[i];
+  if (!(total > 0) || !Number.isFinite(total)) {
+    throw new Error(`Cannot measure a state with norm^2 ${total} (must be positive and finite)`);
+  }
+  return total;
+}
+
 /**
  * Draw a single basis index i according to Born probabilities
  * P(i) = re[i]^2 + im[i]^2, then collapse the state vector in place:
  *   re[i] = 1.0, im[i] = 0.0, all other entries 0.0.
  *
+ * Unnormalized states are sampled proportionally to their norm; a zero or
+ * non-finite norm throws. `rng` is any () => [0, 1) source (seedable in tests).
+ *
  * @param {StateVector} state
+ * @param {() => number} [rng]
  * @returns {number} the collapsed basis index
  */
-export function collapse(state) {
+export function collapse(state, rng = Math.random) {
   if (!(state instanceof StateVector)) {
     throw new TypeError('collapse expects a StateVector instance');
   }
   const probs = state.probabilities();
   const size = probs.length;
+  const total = totalNorm(probs);
 
   // Inverse transform sampling.
-  const r = Math.random();
+  const r = rng() * total;
   let acc = 0.0;
   let chosen = size - 1;
   for (let i = 0; i < size; i++) {
@@ -53,14 +67,16 @@ export function collapse(state) {
 }
 
 /**
- * Repeated-shot histogram sampling. Clones the state once, then draws S
- * independent samples from the pre-collapse distribution.
+ * Repeated-shot histogram sampling. Builds the cumulative distribution once
+ * (the input state is never modified), then draws S independent samples from
+ * the pre-collapse distribution. Zero or non-finite norm throws.
  *
  * @param {StateVector} state
  * @param {number} shots
+ * @param {() => number} [rng]
  * @returns {Map<number, number>} basis index -> count
  */
-export function sampleHistogram(state, shots) {
+export function sampleHistogram(state, shots, rng = Math.random) {
   if (!(state instanceof StateVector)) {
     throw new TypeError('sampleHistogram expects a StateVector instance');
   }
@@ -79,8 +95,9 @@ export function sampleHistogram(state, shots) {
     cdf[i] = acc;
   }
 
+  const total = totalNorm(probs);
   for (let s = 0; s < shots; s++) {
-    const r = Math.random();
+    const r = rng() * total;
     // First index with r < cdf[i] (binary search keeps large registers tractable).
     let lo = 0;
     let hi = size - 1;

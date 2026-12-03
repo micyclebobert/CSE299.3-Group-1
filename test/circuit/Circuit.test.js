@@ -156,3 +156,28 @@ test('Circuit withRows throws on invalid numQubits', () => {
   try { circuit.withRows(0); } catch (e) { threw = e instanceof TypeError; }
   strictEqual(threw, true);
 });
+test('Circuit rejects gates whose rows are at or past numQubits', () => {
+  const col = (...gates) => new GateColumn({ gates });
+  const bad = (gate, n, pattern) => {
+    let error = null;
+    try { new Circuit({ numQubits: n, columns: [col(gate)] }); } catch (e) { error = e; }
+    strictEqual(error instanceof RangeError && pattern.test(error.message), true, `expected ${pattern}, got ${error}`);
+  };
+  bad(new Gate({ name: 'H', target: 5 }), 2, /gate 'H' uses row 5 but the circuit has only 2 rows/);
+  bad(new Gate({ name: 'H', target: 2 }), 2, /row 2/);
+  bad(new Gate({ name: 'SWAP', target: 0, target2: 3 }), 3, /row 3/);
+  bad(new Gate({ name: 'CNOT', target: 0, controls: [{ row: 4, on: true }] }), 4, /row 4/);
+  strictEqual(new Circuit({ numQubits: 2, columns: [col(new Gate({ name: 'H', target: 1 }))] }).numQubits, 2);
+});
+
+test('Circuit.withRows refuses to shrink below a used row and withColumnAt revalidates', () => {
+  const gate = new Gate({ name: 'H', target: 2 });
+  const circuit = new Circuit({ numQubits: 3, columns: [new GateColumn({ gates: [gate] })] });
+  let error = null;
+  try { circuit.withRows(2); } catch (e) { error = e; }
+  strictEqual(error instanceof RangeError && /row 2/.test(error.message), true);
+  strictEqual(circuit.withRows(5).numQubits, 5);
+  error = null;
+  try { circuit.withColumnAt(0, new GateColumn({ gates: [new Gate({ name: 'X', target: 3 })] })); } catch (e) { error = e; }
+  strictEqual(error instanceof RangeError, true);
+});

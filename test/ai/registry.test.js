@@ -8,7 +8,7 @@
 // =============================================================================
 
 import { test } from 'node:test';
-import { strictEqual, ok, deepStrictEqual } from 'assert';
+import { strictEqual, ok, deepStrictEqual, rejects } from 'assert';
 import { registry } from '../../src/ai/registry.js';
 
 const AI_MODULES = [
@@ -60,8 +60,19 @@ test('registry.get returns undefined for unknown module', async () => {
   strictEqual(await registry.get(''), undefined);
 });
 
-test('registry.get returns undefined for a deleted module name', async () => {
-  strictEqual(await registry.get('DoesNotExist'), undefined);
+test('registry.get returns undefined, without warning, when a known leaf file is missing', async () => {
+  const warnings = [];
+  const realWarn = console.warn;
+  console.warn = (msg) => warnings.push(msg);
+  try {
+    // A real import of an absent file rejects with ERR_MODULE_NOT_FOUND, exactly like a deleted leaf.
+    const missing = () => import('../../src/ai/DeletedLeafThatDoesNotExist.js');
+    await rejects(missing(), (err) => err.code === 'ERR_MODULE_NOT_FOUND');
+    strictEqual(await registry.get('Cache', missing), undefined);
+  } finally {
+    console.warn = realWarn;
+  }
+  deepStrictEqual(warnings, []);
 });
 
 test('no default export exists', async () => {

@@ -31,12 +31,20 @@ export function applyColumn(re, im, n, column) {
       if (controls.length !== 1) {
         throw new Error(`CNOT requires exactly one control, got ${controls.length}`);
       }
-      Kernel.applyCnot(re, im, n, controls[0].row, target);
+      if (antiControlMask === 0) {
+        Kernel.applyCnot(re, im, n, controls[0].row, target);
+      } else {
+        Kernel.apply1QubitOp(re, im, n, target, getGate('X'), controlMask, antiControlMask);
+      }
     } else if (gateId === 'CZ') {
       if (controls.length !== 1) {
         throw new Error(`CZ requires exactly one control, got ${controls.length}`);
       }
-      Kernel.applyCz(re, im, n, controls[0].row, target);
+      if (antiControlMask === 0) {
+        Kernel.applyCz(re, im, n, controls[0].row, target);
+      } else {
+        Kernel.apply1QubitOp(re, im, n, target, getGate('Z'), controlMask, antiControlMask);
+      }
     } else if (gateId === 'SWAP') {
       if (controls.length !== 0) {
         throw new Error(`SWAP requires no controls, got ${controls.length}`);
@@ -50,7 +58,11 @@ export function applyColumn(re, im, n, column) {
       if (controls.length !== 2) {
         throw new Error(`Toffoli requires exactly two controls, got ${controls.length}`);
       }
-      Kernel.applyToffoli(re, im, n, controls[0].row, controls[1].row, target);
+      if (antiControlMask === 0) {
+        Kernel.applyToffoli(re, im, n, controls[0].row, controls[1].row, target);
+      } else {
+        Kernel.apply1QubitOp(re, im, n, target, getGate('X'), controlMask, antiControlMask);
+      }
     } else {
       const gateFlat = getGate(gateId, instr.thetaRad);
       if (!gateFlat) {

@@ -14,10 +14,13 @@ export function toleranceFor(n) {
 
 export function compareStates(reA, imA, reB, imB, tol) {
   const size = reA.length;
+  if (imA.length !== size || reB.length !== size || imB.length !== size) {
+    return { ok: false, index: Math.min(size, reB.length), msg: `length mismatch: got ${size}/${imA.length}, expected ${reB.length}/${imB.length}` };
+  }
   for (let i = 0; i < size; i++) {
     const dr = Math.abs(reA[i] - reB[i]);
     const di = Math.abs(imA[i] - imB[i]);
-    if (dr > tol || di > tol) {
+    if (!(dr <= tol) || !(di <= tol)) {
       return { ok: false, index: i, msg: `index ${i}: expected (${reB[i]}, ${imB[i]}) got (${reA[i]}, ${imA[i]}) tol ${tol}` };
     }
   }

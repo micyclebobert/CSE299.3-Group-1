@@ -158,7 +158,8 @@ test('Grover n=2 marking |11>: peak probability at |11> is 1 after 1 iteration',
 test('Grover n=3 marking |111>: peak probability at |111> dominates after 2 iterations', () => {
   const circuit = grover(3, mark111Gates(), diffusion3Gates(), 2);
   const state = run(circuit);
-  ok(state.getRe(7) ** 2 + state.getIm(7) ** 2 > 0.9, `peak at |111> should dominate, got ${state.getRe(7) ** 2 + state.getIm(7) ** 2}`);
+  const theta = Math.asin(1 / Math.sqrt(8));
+  approx(state.probability(7), Math.sin(5 * theta) ** 2);
 });
 
 // Grover with zero iterations is just the uniform superposition.
@@ -191,5 +192,68 @@ test('evaluate is bit-deterministic across repeated grover runs', () => {
   for (let i = 0; i < size; i++) {
     ok(Object.is(ra[i], rb[i]), `re[${i}] not bit-identical across runs`);
     ok(Object.is(ia[i], ib[i]), `im[${i}] not bit-identical across runs`);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Closed-form amplification for every marker, n = 2..5
+// ---------------------------------------------------------------------------
+
+function xRows(rows) {
+  return rows.map((r) => new Gate({ name: 'X', target: r }));
+}
+
+// Multi-controlled Z on rows 0..n-1 (phase -1 on |1...1>).
+function mcz(n) {
+  if (n === 1) return [new Gate({ name: 'Z', target: 0 })];
+  const controls = [];
+  for (let r = 0; r < n - 1; r++) controls.push({ row: r, on: true });
+  return [new Gate({ name: 'Z', target: n - 1, controls })];
+}
+
+function zeroBitRows(n, marker) {
+  const rows = [];
+  for (let q = 0; q < n; q++) if (((marker >> q) & 1) === 0) rows.push(q);
+  return rows;
+}
+
+function oracleFor(n, marker) {
+  const flips = zeroBitRows(n, marker);
+  return [...xRows(flips), ...mcz(n), ...xRows(flips)];
+}
+
+function diffusionFor(n) {
+  const all = Array.from({ length: n }, (_, q) => q);
+  const hs = all.map((r) => new Gate({ name: 'H', target: r }));
+  return [...hs, ...xRows(all), ...mcz(n), ...xRows(all), ...hs];
+}
+
+for (let n = 2; n <= 5; n++) {
+  const N = 1 << n;
+  const theta = Math.asin(1 / Math.sqrt(N));
+  const kOpt = Math.floor(Math.PI / (4 * theta));
+  const ks = [...new Set([0, 1, 2, kOpt])];
+  test(`Grover n=${n}: marker probability equals sin^2((2k+1)theta) for every marker, k in {${ks}}`, () => {
+    for (let marker = 0; marker < N; marker++) {
+      for (const k of ks) {
+        const state = run(grover(n, oracleFor(n, marker), diffusionFor(n), k));
+        const expected = Math.sin((2 * k + 1) * theta) ** 2;
+        approx(state.probability(marker), expected);
+        const other = (1 - expected) / (N - 1);
+        for (let i = 0; i < N; i++) {
+          if (i !== marker) approx(state.probability(i), other);
+        }
+      }
+    }
+  });
+}
+
+test('Grover optimal iteration count gives marker probability above 1 - 1/N', () => {
+  for (let n = 2; n <= 5; n++) {
+    const N = 1 << n;
+    const theta = Math.asin(1 / Math.sqrt(N));
+    const k = Math.floor(Math.PI / (4 * theta));
+    const state = run(grover(n, oracleFor(n, N - 1), diffusionFor(n), k));
+    ok(state.probability(N - 1) >= 1 - 1 / N);
   }
 });

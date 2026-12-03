@@ -91,3 +91,37 @@ test('applyColumn SWAP with controls throws (matches Evaluator dispatch)', () =>
   };
   throws(() => applyColumn(re, im, 2, badColumn), Error);
 });
+
+test('applyColumn honors anti-controls for CNOT, CZ and Toffoli', () => {
+  const cnot = new Float64Array(4);
+  cnot[0] = 1;
+  applyColumn(cnot, new Float64Array(4), 2, {
+    instructions: [{ gateId: 'CNOT', target: 1, controls: [{ row: 0, on: false }] }],
+  });
+  strictEqual(cnot[2], 1);
+  strictEqual(cnot[0], 0);
+
+  const cz = new Float64Array(4);
+  cz[2] = 1;
+  applyColumn(cz, new Float64Array(4), 2, {
+    instructions: [{ gateId: 'CZ', target: 1, controls: [{ row: 0, on: false }] }],
+  });
+  strictEqual(cz[2], -1);
+
+  const tof = new Float64Array(8);
+  tof[0] = 1;
+  applyColumn(tof, new Float64Array(8), 3, {
+    instructions: [{ gateId: 'Toffoli', target: 2, controls: [{ row: 0, on: false }, { row: 1, on: false }] }],
+  });
+  strictEqual(tof[4], 1);
+  strictEqual(tof[0], 0);
+});
+
+test('applyColumn rejects out-of-range rows instead of producing NaN', () => {
+  const re = new Float64Array(4);
+  re[0] = 1;
+  const im = new Float64Array(4);
+  throws(() => applyColumn(re, im, 2, { instructions: [{ gateId: 'H', target: 3, controls: [] }] }), RangeError);
+  throws(() => applyColumn(re, im, 2, { instructions: [{ gateId: 'CNOT', target: 0, controls: [{ row: 4, on: false }] }] }), RangeError);
+  ok(Array.from(re).every((v) => !Number.isNaN(v)));
+});

@@ -110,3 +110,50 @@ test('densityMatrix gives populations and coherence of a single qubit in |+>', (
   ok(Math.abs(rho.rho00 - 0.5) < 1e-12 && Math.abs(rho.rho11 - 0.5) < 1e-12);
   ok(Math.abs(rho.re01 - 0.5) < 1e-12 && Math.abs(rho.im01) < 1e-12);
 });
+
+test('topAmplitudes(0) returns no entries but still reports total and size (B5)', () => {
+  const re = new Float64Array([SQRT2_INV, 0, 0, SQRT2_INV]);
+  const inspector = new Inspector({ currentState: makeMockState(re, new Float64Array(4), 2) });
+  const top = inspector.topAmplitudes(0);
+  deepStrictEqual(top.entries, []);
+  strictEqual(top.total, 2);
+  strictEqual(top.size, 4);
+  deepStrictEqual(inspector.topAmplitudes(-3).entries, []);
+});
+
+test('topAmplitudes breaks ties by ascending basis index', () => {
+  const re = new Float64Array(8);
+  for (const i of [1, 3, 4, 6]) re[i] = 0.5;
+  const inspector = new Inspector({ currentState: makeMockState(re, new Float64Array(8), 3) });
+  deepStrictEqual(inspector.topAmplitudes(2).entries.map((e) => e.index), [1, 3]);
+  deepStrictEqual(inspector.topAmplitudes(10).entries.map((e) => e.index), [1, 3, 4, 6]);
+});
+
+test('topAmplitudes defaults to k = 16 and reports the full populated total', () => {
+  const n = 5;
+  const size = 1 << n;
+  const re = new Float64Array(size).fill(1 / Math.sqrt(size));
+  const inspector = new Inspector({ currentState: makeMockState(re, new Float64Array(size), n) });
+  const top = inspector.topAmplitudes();
+  strictEqual(top.entries.length, 16);
+  strictEqual(top.total, size);
+  strictEqual(top.size, size);
+  deepStrictEqual(top.entries.map((e) => e.index), Array.from({ length: 16 }, (_, i) => i));
+});
+
+test('topAmplitudes skips amplitudes at or below the 1e-12 probability floor', () => {
+  const re = new Float64Array([Math.sqrt(1 - 1e-13), 1e-7, 0, 0]);
+  const inspector = new Inspector({ currentState: makeMockState(re, new Float64Array(4), 2) });
+  const top = inspector.topAmplitudes(4);
+  strictEqual(top.total, 1);
+  deepStrictEqual(top.entries.map((e) => e.index), [0]);
+});
+
+test('topAmplitudes labels and entries agree with amplitudes() (little-endian bit order)', () => {
+  const re = new Float64Array(8);
+  re[1] = 1; // q0 = 1, q1 = q2 = 0 -> label |001>
+  const inspector = new Inspector({ currentState: makeMockState(re, new Float64Array(8), 3) });
+  const e = inspector.topAmplitudes(1).entries[0];
+  strictEqual(e.label, '|001>');
+  strictEqual(e.label, inspector.ketLabels()[e.index]);
+});

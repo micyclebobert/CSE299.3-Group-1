@@ -118,8 +118,9 @@ export class Timeline {
       this.#stepTrace.seek(clamped);
     }
 
-    // Only fire callbacks if this is a new scrub target (not a repeated no-op)
-    if (clamped !== this.#lastScrubTarget) {
+    // Fire when the position moved (even if something else moved the trace
+    // since our last scrub) or when this is a new scrub target.
+    if (clamped !== previousStep || clamped !== this.#lastScrubTarget) {
       this.#lastScrubTarget = clamped;
       if (this.#callbacks.onScrub) {
         this.#callbacks.onScrub(clamped, this.#stepTrace.mode);

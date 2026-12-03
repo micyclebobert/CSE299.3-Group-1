@@ -230,3 +230,97 @@ test('Matrix NaN and Infinity input edge cases', () => {
   ]);
   ok(!Number.isFinite(infNorm.frobeniusNormSquared()));
 });
+
+// ---- isUnitary: norm (not squared norm) against tolerance (spec: ||G^H G - I||_F < 1e-12)
+
+const R2 = 1 / Math.sqrt(2);
+
+function m2(a, b, c, d) {
+  return new Matrix([[a, b], [c, d]]);
+}
+
+function matApprox(a, b, tol = 1e-12) {
+  strictEqual(a.rows, b.rows);
+  strictEqual(a.cols, b.cols);
+  for (let i = 0; i < a.rows; i++) {
+    for (let j = 0; j < a.cols; j++) {
+      ok(Math.abs(a.data[i][j].real - b.data[i][j].real) <= tol, `re[${i}][${j}]`);
+      ok(Math.abs(a.data[i][j].imaginary - b.data[i][j].imaginary) <= tol, `im[${i}][${j}]`);
+    }
+  }
+}
+
+const HM = m2(new Complex(R2), new Complex(R2), new Complex(R2), new Complex(-R2));
+const XM = m2(new Complex(0), new Complex(1), new Complex(1), new Complex(0));
+const ZM = m2(new Complex(1), new Complex(0), new Complex(0), new Complex(-1));
+
+test('Matrix isUnitary accepts H and X', () => {
+  ok(Matrix.isUnitary(HM));
+  ok(Matrix.isUnitary(XM));
+});
+
+test('Matrix isUnitary rejects a perturbation with Frobenius norm ~1e-7', () => {
+  // U = diag(1+e, 1): U^H U - I = diag(2e + e^2, 0), norm ~ 2e = 1e-7.
+  // Squared norm ~ 1e-14 < 1e-12 would wrongly pass; the norm must be compared.
+  const e = 5e-8;
+  const U = m2(new Complex(1 + e), new Complex(0), new Complex(0), new Complex(1));
+  const diff = Matrix.sub(U.conjugateTranspose().multiply(U), Matrix.identity(2));
+  const norm = Math.sqrt(diff.frobeniusNormSquared());
+  ok(norm > 9e-8 && norm < 1.1e-7, `norm ${norm}`);
+  ok(!Matrix.isUnitary(U));
+});
+
+test('Matrix isUnitary accepts a perturbation well below tolerance and honours tolerance arg', () => {
+  const U = m2(new Complex(1 + 1e-14), new Complex(0), new Complex(0), new Complex(1));
+  ok(Matrix.isUnitary(U));
+  const V = m2(new Complex(1 + 5e-8), new Complex(0), new Complex(0), new Complex(1));
+  ok(Matrix.isUnitary(V, 1e-6));
+});
+
+test('Matrix isUnitary rejects non-unitary scaling of H', () => {
+  ok(!Matrix.isUnitary(Matrix.scalar(HM, new Complex(1.001))));
+});
+
+test('Matrix isUnitary on a non-square matrix is false or throws, never true', () => {
+  const rect = new Matrix([
+    [new Complex(1), new Complex(0), new Complex(0)],
+    [new Complex(0), new Complex(1), new Complex(0)],
+  ]);
+  let result = false;
+  try {
+    result = Matrix.isUnitary(rect);
+  } catch (e) {
+    result = false;
+  }
+  strictEqual(result, false);
+});
+
+// ---- multiply beyond identity (computed by hand)
+
+test('Matrix multiply H*H = I', () => {
+  matApprox(HM.multiply(HM), Matrix.identity(2));
+});
+
+test('Matrix multiply X*Z = [[0,-1],[1,0]] (= -iY) and Z*X = its negative', () => {
+  const xz = XM.multiply(ZM);
+  matApprox(xz, m2(new Complex(0), new Complex(-1), new Complex(1), new Complex(0)));
+  const zx = ZM.multiply(XM);
+  matApprox(zx, m2(new Complex(0), new Complex(1), new Complex(-1), new Complex(0)));
+});
+
+test('Matrix multiply complex entries: [[i,1],[0,2]] * [[1,i],[i,0]]', () => {
+  // row0: (i*1 + 1*i, i*i + 1*0) = (2i, -1); row1: (0 + 2i, 0) = (2i, 0)
+  const A = m2(new Complex(0, 1), new Complex(1), new Complex(0), new Complex(2));
+  const B = m2(new Complex(1), new Complex(0, 1), new Complex(0, 1), new Complex(0));
+  matApprox(A.multiply(B), m2(new Complex(0, 2), new Complex(-1), new Complex(0, 2), new Complex(0)));
+});
+
+test('Matrix multiply non-square shapes: (2x3)*(3x1)', () => {
+  const A = new Matrix([
+    [new Complex(1), new Complex(2), new Complex(3)],
+    [new Complex(4), new Complex(5), new Complex(6)],
+  ]);
+  const v = new Matrix([[new Complex(1)], [new Complex(0, 1)], [new Complex(-1)]]);
+  // row0: 1 + 2i - 3 = -2 + 2i; row1: 4 + 5i - 6 = -2 + 5i
+  matApprox(A.multiply(v), new Matrix([[new Complex(-2, 2)], [new Complex(-2, 5)]]));
+});

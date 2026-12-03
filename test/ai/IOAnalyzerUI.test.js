@@ -185,13 +185,15 @@ describe('IOAnalyzerUI', () => {
   });
 
   it('clearCache forces re-analysis', () => {
-    const ui = new IOAnalyzerUI({ numQubits: 2 });
+    const ui = new IOAnalyzerUI({ numQubits: 2, cache: new Cache() });
     const stepTrace = makeStepTrace([1, 2]);
     ui.analyze(bellInstructions, stepTrace);
     assert.equal(ui.cacheHit, false);
+    ui.analyze(bellInstructions, stepTrace);
+    assert.equal(ui.cacheHit, true, 'repeat analysis is served from the cache');
     ui.clearCache();
     ui.analyze(bellInstructions, stepTrace);
-    assert.equal(ui.cacheHit, false);
+    assert.equal(ui.cacheHit, false, 'cleared cache must recompute');
     assert.equal(ui.status, 'ok');
   });
 

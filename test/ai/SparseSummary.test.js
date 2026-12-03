@@ -142,4 +142,59 @@ describe('SparseSummary', () => {
       assert.equal(m.sl, 0);
     }
   });
+
+  it('clamps k above 16 to 16 terms', () => {
+    const n = 6;
+    const amps = new Map();
+    for (let i = 0; i < 1 << n; i += 1) amps.set(i, [1 / Math.sqrt(1 << n), 0]);
+    const { topK } = SparseSummary.summarize(makeState(amps, n), 40);
+    assert.equal(topK.length, 16);
+  });
+
+  it('clamps k below 1 to a single term', () => {
+    const amps = new Map([[0, [Math.SQRT1_2, 0]], [3, [Math.SQRT1_2, 0]]]);
+    const { topK } = SparseSummary.summarize(makeState(amps, 2), 0);
+    assert.equal(topK.length, 1);
+  });
+
+  it('excludes a term whose probability equals the 1e-4 threshold exactly (strict >)', () => {
+    const r = 0.01;
+    assert.equal(r * r, 1e-4, 'test precondition: amplitude chosen so p === 1e-4 exactly');
+    const big = Math.sqrt(1 - 1e-4);
+    const state = makeState(new Map([[0, [big, 0]], [1, [r, 0]]]), 1);
+    const { topK } = SparseSummary.summarize(state);
+    assert.deepEqual(topK.map((t) => t.index), [0]);
+    const above = makeState(new Map([[0, [big, 0]], [1, [0.0100001, 0]]]), 1);
+    assert.deepEqual(SparseSummary.summarize(above).topK.map((t) => t.index), [0, 1]);
+  });
+
+  it('orders terms by descending probability without any test-side sorting', () => {
+    const amps = new Map([
+      [0, [0.3, 0]],
+      [1, [0.5, 0]],
+      [2, [0.7, 0]],
+      [3, [0.4, 0]],
+    ]);
+    const { topK } = SparseSummary.summarize(makeState(amps, 2));
+    assert.deepEqual(topK.map((t) => t.index), [2, 1, 3, 0]);
+    assert.deepEqual(topK.map((t) => t.label), ['|10>', '|01>', '|11>', '|00>']);
+    for (let i = 1; i < topK.length; i += 1) {
+      assert.ok(topK[i - 1].probability >= topK[i].probability);
+    }
+  });
+
+  it('labels X on row 0 of 3 qubits as |001> (row 0 is the rightmost bit)', () => {
+    const { topK } = SparseSummary.summarize(makeState(new Map([[1, [1, 0]]]), 3));
+    assert.equal(topK[0].label, '|001>');
+    assert.equal(topK[0].index, 1);
+    const top = SparseSummary.summarize(makeState(new Map([[4, [1, 0]]]), 3)).topK[0];
+    assert.equal(top.label, '|100>', 'X on row 2 is the leftmost bit');
+  });
+
+  it('marginals identify the flipped row on an asymmetric product state', () => {
+    const { marginals } = SparseSummary.summarize(makeState(new Map([[1, [1, 0]]]), 3));
+    assert.equal(marginals[0].rho00, 0);
+    assert.equal(marginals[1].rho00, 1);
+    assert.equal(marginals[2].rho00, 1);
+  });
 });

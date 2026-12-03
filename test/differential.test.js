@@ -20,7 +20,7 @@ import { Matrix } from '../src/core/Matrix.js';
 import { StateVector } from '../src/core/StateVector.js';
 import * as Kernel from '../src/sim/kernel.js';
 import { getGate } from '../src/circuit/GateRegistry.js';
-import { evaluate } from '../src/sim/Evaluator.js';
+import { applyColumn } from '../src/sim/stepTraceApply.js';
 import { Gate, GateColumn } from '../src/circuit/GateColumn.js';
 import { Circuit } from '../src/circuit/Circuit.js';
 import { flattenCircuit } from '../src/circuit/Flatten.js';
@@ -63,7 +63,7 @@ function singleQubitUnitary(flat, target, n) {
   return Matrix.tensorProduct(Matrix.tensorProduct(left, G), right);
 }
 
-function cnotUnitary(control, target, n) {
+function cnotUnitary(control, target, n, on = true) {
   const size = 1 << n;
   const data = [];
   for (let i = 0; i < size; i++) {
@@ -74,7 +74,7 @@ function cnotUnitary(control, target, n) {
   const maskC = 1 << control;
   const maskT = 1 << target;
   for (let i = 0; i < size; i++) {
-    if (bit(i, control) === 1) {
+    if (bit(i, control) === (on ? 1 : 0)) {
       data[i ^ maskT][i] = new Complex(1, 0);
     } else {
       data[i][i] = new Complex(1, 0);
@@ -83,7 +83,7 @@ function cnotUnitary(control, target, n) {
   return new Matrix(data);
 }
 
-function czUnitary(control, target, n) {
+function czUnitary(control, target, n, on = true) {
   const size = 1 << n;
   const data = [];
   for (let i = 0; i < size; i++) {
@@ -92,7 +92,7 @@ function czUnitary(control, target, n) {
     data.push(row);
   }
   for (let i = 0; i < size; i++) {
-    const v = bit(i, control) === 1 && bit(i, target) === 1 ? -1 : 1;
+    const v = bit(i, control) === (on ? 1 : 0) && bit(i, target) === 1 ? -1 : 1;
     data[i][i] = new Complex(v, 0);
   }
   return new Matrix(data);
@@ -100,10 +100,10 @@ function czUnitary(control, target, n) {
 
 function naiveUnitary(op, n) {
   if (op.gateId === 'CNOT') {
-    return cnotUnitary(op.controls[0].row, op.target, n);
+    return cnotUnitary(op.controls[0].row, op.target, n, op.controls[0].on);
   }
   if (op.gateId === 'CZ') {
-    return czUnitary(op.controls[0].row, op.target, n);
+    return czUnitary(op.controls[0].row, op.target, n, op.controls[0].on);
   }
   return singleQubitUnitary(getGate(op.gateId), op.target, n);
 }
@@ -167,26 +167,7 @@ function pairwiseSimulate(ops, n, initRe, initIm) {
   if (initIm) im.set(initIm);
   else re[0] = 1.0;
   for (let c = 0; c < schedule.length; c++) {
-    const column = schedule[c];
-    for (const instr of column.instructions) {
-      const gateId = instr.gateId;
-      const target = instr.target;
-      const controls = instr.controls || [];
-      let controlMask = 0;
-      let antiControlMask = 0;
-      for (const control of controls) {
-        if (control.on) controlMask |= 1 << control.row;
-        else antiControlMask |= 1 << control.row;
-      }
-      if (gateId === 'CNOT') {
-        Kernel.applyCnot(re, im, n, controls[0].row, target);
-      } else if (gateId === 'CZ') {
-        Kernel.applyCz(re, im, n, controls[0].row, target);
-      } else {
-        const gateFlat = getGate(gateId, instr.thetaRad);
-        Kernel.apply1QubitOp(re, im, n, target, gateFlat, controlMask, antiControlMask);
-      }
-    }
+    applyColumn(re, im, n, schedule[c]);
   }
   return { re, im };
 }
@@ -203,7 +184,7 @@ function randomOp(rng, n) {
     do {
       control = randInt(rng, n);
     } while (control === target);
-    controls.push({ row: control, on: true });
+    controls.push({ row: control, on: randInt(rng, 2) === 0 });
   }
   return { gateId, target, controls };
 }

@@ -2,7 +2,7 @@
 // Mirrors src/inspector/InspectorUI.js 1:1 per CONVENTIONS.md #224
 
 import { test } from 'node:test';
-import { ok, strictEqual } from 'assert';
+import { ok, strictEqual, throws } from 'assert';
 import { InspectorUI } from '../../src/inspector/InspectorUI.js';
 
 const SQRT2_INV = 1 / Math.sqrt(2);
@@ -56,8 +56,17 @@ test('InspectorUI: probabilities is a Float64Array', () => {
   strictEqual(probs[1], 0, '|0> prob[1] = 0');
 });
 
-test('InspectorUI: construction requires a stepTrace', () => {
-  const ui = new InspectorUI(stepTrace([1, 0], new Float64Array(2), 1));
-  ok(ui instanceof InspectorUI, 'InspectorUI instance constructed');
-  strictEqual(typeof ui.probabilities, 'function', 'probabilities is a method');
+test('InspectorUI: probabilities reads the live currentState of its stepTrace', () => {
+  const re = new Float64Array([1, 0]);
+  const trace = stepTrace(re, new Float64Array(2), 1);
+  const ui = new InspectorUI(trace);
+  strictEqual(ui.probabilities()[0], 1, 'initially |0>');
+  trace.currentState = makeMockState(new Float64Array([0, 1]), new Float64Array(2), 1);
+  const after = ui.probabilities();
+  strictEqual(after[0], 0, 'follows the new current state');
+  strictEqual(after[1], 1);
+});
+
+test('InspectorUI: without a stepTrace, probabilities() throws a TypeError', () => {
+  throws(() => new InspectorUI(undefined).probabilities(), TypeError);
 });

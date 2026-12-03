@@ -47,3 +47,21 @@ test('compareStates within tolerance returns ok true', () => {
   const result = compareStates(reA, imA, reB, imB, 1e-9);
   strictEqual(result.ok, true);
 });
+
+test('compareStates fails on NaN in either vector', () => {
+  const good = new Float64Array([0.5, 0.5]);
+  const bad = new Float64Array([0.5, NaN]);
+  strictEqual(compareStates(bad, good, good, good, 1e-12).ok, false);
+  strictEqual(compareStates(good, bad, good, good, 1e-12).ok, false);
+  strictEqual(compareStates(good, good, bad, good, 1e-12).ok, false);
+  strictEqual(compareStates(good, good, good, bad, 1e-12).ok, false);
+  strictEqual(compareStates(bad, good, bad, good, 1e-12).ok, false);
+});
+
+test('compareStates fails on length mismatch in either direction', () => {
+  const long = new Float64Array([0.5, 0.5, 0, 0]);
+  const short = new Float64Array([0.5, 0.5]);
+  strictEqual(compareStates(long, long, short, short, 1e-12).ok, false);
+  strictEqual(compareStates(short, short, long, long, 1e-12).ok, false);
+  strictEqual(compareStates(long, short, long, long, 1e-12).ok, false);
+});

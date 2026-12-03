@@ -6,9 +6,12 @@
 // =============================================================================
 
 import assert from 'node:assert';
-import { describe, it } from 'node:test';
+import { describe, it, afterEach } from 'node:test';
+import { SparseSummary } from '../../src/ai/SparseSummary.js';
 import { AIExplainer } from '../../src/ai/AIExplainer.js';
 import { Cache } from '../../src/ai/Cache.js';
+
+const realFetch = globalThis.fetch;
 
 function mockFetch(responseOrError) {
   let callArgs = null;
@@ -58,6 +61,10 @@ const summaries = [
 ];
 
 describe('AIExplainer', () => {
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
   it('returns Ollama message content on success', async () => {
     const fetchMock = mockFetch(okResponse('Hadamard creates superposition.'));
     const explainer = new AIExplainer();
@@ -88,7 +95,10 @@ describe('AIExplainer', () => {
     const result = await explainer.explain(instructions, summaries, 2);
     assert.ok(typeof result === 'string');
     assert.ok(result.length > 0);
-    assert.ok(result.includes('template fallback') || result.includes('H'));
+    assert.ok(result.startsWith('Circuit explanation (template fallback; Ollama unavailable):'));
+    assert.ok(result.includes('Total instructions: 2'));
+    assert.ok(result.includes('apply Hadamard (creates superposition) on qubit row 0'));
+    assert.ok(result.includes('apply controlled-NOT (entangles two qubits) on qubit row 1 controlled on row 0'));
   });
 
   it('falls back to template when Ollama returns non-ok', async () => {
@@ -211,5 +221,48 @@ describe('AIExplainer', () => {
     assert.strictEqual(prompt.indexOf('After virtual column 1:'), -1, 'no section for missing virtual column 1');
     assert.ok(prompt.indexOf('|00>') > prompt.indexOf('After virtual column 0:'), '|00> after column 0 header');
     assert.ok(prompt.indexOf('|01>') > prompt.indexOf('After virtual column 2:'), '|01> after column 2 header');
+  });
+
+  it('prompt carries at most 16 terms per column and stays bounded at n=12', async () => {
+    const fetchMock = mockFetchCapturingPrompt();
+    const n = 12;
+    const manyTerms = [];
+    for (let i = 0; i < 100; i += 1) {
+      manyTerms.push({ label: `|T${String(i).padStart(3, '0')}>`, probability: 0.01, phase: 0 });
+    }
+    const marginals = [];
+    for (let q = 0; q < n; q += 1) marginals.push({ row: q, rho00: 0.5, sl: 0 });
+    const instrs = [
+      { gateId: 'H', target: 0, controls: [], column: 0, virtualColumn: 0 },
+      { gateId: 'H', target: 1, controls: [], column: 1, virtualColumn: 1 },
+    ];
+    const sums = [{ topK: manyTerms, marginals }, { topK: manyTerms, marginals }];
+    await new AIExplainer().explain(instrs, sums, n);
+    const prompt = fetchMock.prompt();
+    const terms = prompt.match(/\|T\d{3}>/g) || [];
+    assert.equal(terms.length, 2 * 16);
+    assert.ok(prompt.includes('|T015>'));
+    assert.ok(!prompt.includes('|T016>'), 'term 17 must be dropped');
+    assert.ok(prompt.length < 4000, `prompt length ${prompt.length} should stay bounded`);
+  });
+
+  it('a real uniform n=12 state never puts the full 2^n state in the prompt', async () => {
+    const fetchMock = mockFetchCapturingPrompt();
+    const n = 12;
+    const size = 1 << n;
+    const amp = 1 / Math.sqrt(size);
+    const state = {
+      numQubits: () => n,
+      size: () => size,
+      getRe: () => amp,
+      getIm: () => 0,
+    };
+    const summary = SparseSummary.summarize(state);
+    const instrs = [{ gateId: 'H', target: 0, controls: [], column: 0, virtualColumn: 0 }];
+    await new AIExplainer().explain(instrs, [summary], n);
+    const prompt = fetchMock.prompt();
+    const kets = prompt.match(/\|[01]{12}>/g) || [];
+    assert.equal(kets.length, 16);
+    assert.ok(prompt.length < 4000, `prompt length ${prompt.length} must be far below a 2^n-term dump (>${size * 20})`);
   });
 });

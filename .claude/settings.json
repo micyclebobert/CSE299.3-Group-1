@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node scripts/run-tests.js \"test/cross-validation/*.test.js\" shortout)",
+      "Bash(node scripts/run-tests.js \"test/ai/*.test.js\" shortout)",
+      "Bash(node scripts/run-tests.js test/ai/AIExplainer.test.js)",
+      "Bash(git stash *)",
+      "Bash(node scripts/run-tests.js test/sim/stepTraceCompare.test.js test/sim/stepTraceApply.test.js test/sim/Evaluator.test.js test/sim/kernel.test.js shortout)",
+      "Bash(node scripts/run-tests.js test/circuit/URLCodec.test.js shortout)",
+      "Bash(node scripts/run-tests.js test/ai/IOAnalyzer.test.js shortout)",
+      "Bash(node scripts/run-tests.js test/circuit/Subcircuit.test.js)",
+      "Bash(node scripts/run-tests.js test/debugger/DebuggerEphemeral.test.js)",
+      "Bash(node scripts/run-tests.js test/sim/StepTrace.modes.test.js shortout)",
+      "Bash(grep -n \"^  [a-zA-Z]*\\(.*{$\\\\|^  static\\\\|^  get\" src/core/StateVector.js)",
+      "Bash(node scripts/run-tests.js test/state/History.test.js shortout)",
+      "Bash(node scripts/run-tests.js test/measurement/measurement.test.js shortout)",
+      "Bash(node scripts/run-tests.js \"test/debugger/*.test.js\" \"test/ai/*.test.js\" test/state/History.test.js shortout)",
+      "Bash(node scripts/run-tests.js \"test/ui/*.test.js\" shortout)",
+      "Bash(node scripts/run-tests.js test/cli/cli.test.js shortout)",
+      "Bash(node scripts/run-tests.js \"test/circuit/*.test.js\" \"test/sim/*.test.js\" test/measurement/measurement.test.js test/cli/cli.test.js shortout)",
+      "Bash(node scripts/run-tests.js \"test/editor/*.test.js\" \"test/state/*.test.js\" \"test/canvas/*.test.js\" \"test/ai/*.test.js\" \"test/debugger/*.test.js\" \"test/inspector/*.test.js\" test/differential.test.js test/main.test.js shortout)",
+      "Bash(npm run *)",
+      "Bash(npm test *)",
+      "Bash(WITH_SHOR=1 npm test shortout)",
+      "Bash(node -e \"import\\('./src/main.js'\\).then\\(async\\(\\)=>{const r=await import\\('./src/circuit/GateRegistry.js'\\);console.log\\(r.listGates\\(\\)\\)}\\)\")",
+      "Bash(node -e 'console.log\\(new Date\\(Date.now\\(\\) + 21600000\\).toISOString\\(\\).replace\\(/T/, \"_\"\\).replace\\(/:/g, \"-\"\\).replace\\(/\\\\.\\\\d{3}Z$/, \"\"\\)\\)')"
+    ]
+  }
+}

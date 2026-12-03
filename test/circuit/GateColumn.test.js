@@ -256,3 +256,23 @@ test('GateColumn gates getter returns frozen array', () => {
   try { column.gates.push(new Gate({ name: 'X', target: 1 })); } catch { threw = true; }
   strictEqual(threw, true);
 });
+test('Gate rejects control == target, duplicate controls and control == target2 with a distinct-rows message', () => {
+  const rows = /rows must be distinct/;
+  const bad = (spec) => {
+    let error = null;
+    try { new Gate(spec); } catch (e) { error = e; }
+    strictEqual(error instanceof Error && rows.test(error.message), true, `expected distinct-rows error for ${JSON.stringify(spec)}`);
+  };
+  bad({ name: 'X', target: 1, controls: [{ row: 1, on: true }] });
+  bad({ name: 'X', target: 2, controls: [{ row: 0, on: true }, { row: 0, on: false }] });
+  bad({ name: 'SWAP', target: 0, target2: 1, controls: [{ row: 1, on: true }] });
+  strictEqual(new Gate({ name: 'X', target: 2, controls: [{ row: 0, on: true }, { row: 1, on: false }] }).controls.length, 2);
+});
+
+test('Gate rejects non-finite thetaRad with a finite-number message', () => {
+  for (const thetaRad of [NaN, Infinity, -Infinity]) {
+    let error = null;
+    try { new Gate({ name: 'Rz', target: 0, thetaRad }); } catch (e) { error = e; }
+    strictEqual(error instanceof TypeError && /finite number/.test(error.message), true);
+  }
+});

@@ -116,5 +116,35 @@ test('Complex scale NaN and Infinity edge cases', () => {
   const nanScaled = new Complex(1, 2).scale(NaN);
   ok(Number.isNaN(nanScaled.real) && Number.isNaN(nanScaled.imaginary));
   const infScaled = new Complex(1, 2).scale(Infinity);
-  ok(!Number.isFinite(infScaled.real) || !Number.isFinite(infScaled.imaginary));
+  strictEqual(infScaled.real, Infinity);
+  strictEqual(infScaled.imaginary, Infinity);
+});
+
+test('Complex scale normal path scales both parts and does not mutate', () => {
+  const c = new Complex(3, -4);
+  const s = c.scale(-2.5);
+  strictEqual(s.real, -7.5);
+  strictEqual(s.imaginary, 10);
+  strictEqual(c.real, 3);
+  strictEqual(c.imaginary, -4);
+  approx(c.scale(1 / c.magnitude()).magnitude(), 1);
+});
+
+test('Complex fromPolar with non-zero phase matches cos/sin and round-trips', () => {
+  const phase = 2.1;
+  const c = Complex.fromPolar(3, phase);
+  approx(c.real, 3 * Math.cos(phase));
+  approx(c.imaginary, 3 * Math.sin(phase));
+  approx(c.magnitude(), 3);
+  approx(c.phase(), phase);
+  const q = Complex.fromPolar(2, Math.PI / 2);
+  approx(q.real, 0);
+  approx(q.imaginary, 2);
+});
+
+test('Complex phase on the negative real axis is +pi, and -pi just below it', () => {
+  approx(new Complex(-1, 0).phase(), Math.PI);
+  approx(new Complex(-5, 0).phase(), Math.PI);
+  approx(new Complex(-1, -1e-300).phase(), -Math.PI);
+  approx(new Complex(-1, 1).phase(), (3 * Math.PI) / 4);
 });

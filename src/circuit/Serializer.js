@@ -13,13 +13,10 @@
 //     ]
 //   }
 //
-// Two functions are exported:
 // Optional "subcircuits" object (name -> { numQubits, columns }) defines the
 // boxes used by { "subcircuit": name, "target": row, "rowSpan": n } descriptors.
-//
 //   toJson(circuit)  -> string     (pretty-printed, 2-space indent)
-//   fromJson(text)   -> Circuit    (strict validation; throws on any deviation)
-
+//   fromJson(text)   -> Circuit    (strict validation; throws SerializerError)
 // =============================================================================
 
 import { Circuit } from './Circuit.js';
@@ -39,12 +36,21 @@ class SerializerError extends Error {
   }
 }
 
+// Run a model constructor, re-throwing its validation errors as SerializerError.
+function guard(where, build) {
+  try {
+    return build();
+  } catch (err) {
+    if (err instanceof SerializerError) throw err;
+    throw new SerializerError(`${where}: ${err.message}`);
+  }
+}
+
 export function toJson(circuit) {
   if (!(circuit instanceof Circuit)) {
     throw new TypeError(`toJson expects a Circuit instance, got: ${circuit && circuit.constructor && circuit.constructor.name}`);
   }
 
-  // Build the columns array as plain JS, preserving key order.
   const columnsJson = circuit.columns.map((column) => {
     if (!(column instanceof GateColumn)) {
       throw new TypeError('Every column must be a GateColumn instance');
@@ -61,8 +67,6 @@ export function toJson(circuit) {
   const subcircuits = usedDefinitions(circuit);
   if (Object.keys(subcircuits).length > 0) doc.subcircuits = subcircuits;
   doc.columns = columnsJson;
-
-  // Pretty-printed, 2-space indent, stable key order. No trailing whitespace.
   return JSON.stringify(doc, null, 2);
 }
 
@@ -84,7 +88,7 @@ function usedDefinitions(circuit) {
     needed.add(name);
     pending.push(...boxNames(circuit.subcircuits[name].columns));
   }
-  const out = {};
+  const out = Object.create(null);
   for (const name of [...needed].sort()) {
     const def = circuit.subcircuits[name];
     out[name] = {
@@ -181,15 +185,16 @@ function parseCircuitDocument(doc) {
   const subcircuits = parseDefinitions(doc.subcircuits);
   checkBoxes(doc.numQubits, columns, subcircuits, 'top-level circuit');
 
-  return new Circuit({ numQubits: doc.numQubits, columns, subcircuits: buildTable(subcircuits) });
+  const table = buildTable(subcircuits);
+  return guard('top-level circuit', () => new Circuit({ numQubits: doc.numQubits, columns, subcircuits: table }));
 }
 
 function parseDefinitions(raw) {
-  if (raw === undefined) return {};
+  if (raw === undefined) return Object.create(null);
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     throw new SerializerError("'subcircuits' must be an object mapping names to definitions");
   }
-  const defs = {};
+  const defs = Object.create(null); // names such as '__proto__' stay plain keys
   for (const name of Object.keys(raw)) {
     const def = raw[name];
     const where = `subcircuit '${name}'`;
@@ -239,19 +244,19 @@ function checkBoxes(numQubits, columns, defs, where) {
 
 // Build definition Circuits dependencies-first; each carries its own closure table.
 function buildTable(defs) {
-  const built = {};
+  const built = Object.create(null);
   const visiting = new Set();
   const build = (name) => {
     if (built[name]) return built[name];
     if (visiting.has(name)) throw new SerializerError(`Subcircuit cycle detected through '${name}'`);
     visiting.add(name);
-    const own = {};
+    const own = Object.create(null);
     for (const dep of new Set(boxNames(defs[name].columns))) {
       own[dep] = build(dep);
       Object.assign(own, own[dep].subcircuits);
     }
     visiting.delete(name);
-    built[name] = new Circuit({ numQubits: defs[name].numQubits, columns: defs[name].columns, subcircuits: own });
+    built[name] = guard(`subcircuit '${name}'`, () => new Circuit({ numQubits: defs[name].numQubits, columns: defs[name].columns, subcircuits: own }));
     return built[name];
   };
   for (const name of Object.keys(defs)) build(name);
@@ -265,7 +270,7 @@ function parseColumn(col, colIdx) {
     );
   }
   const gates = col.map((g, gateIdx) => parseGateDescriptor(g, colIdx, gateIdx));
-  return new GateColumn({ gates });
+  return guard(`column ${colIdx}`, () => new GateColumn({ gates }));
 }
 
 const GATE_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,31}$/; // identifiers only; markup is rejected
@@ -277,13 +282,11 @@ function parseGateDescriptor(g, colIdx, gateIdx) {
   }
   if (g.subcircuit !== undefined) return parseBoxDescriptor(g, where);
 
-  // gate name
   if (typeof g.gate !== 'string' || g.gate.length === 0) {
     throw new SerializerError(
       `Gate at ${where} has missing or invalid 'gate' field: ${JSON.stringify(g.gate)}`,
     );
   }
-
   if (!GATE_NAME_PATTERN.test(g.gate)) {
     throw new SerializerError(`Gate at ${where} has invalid gate name ${JSON.stringify(g.gate.slice(0, 40))} (letters, digits, underscores; start with a letter)`);
   }
@@ -306,7 +309,6 @@ function parseGateDescriptor(g, colIdx, gateIdx) {
     controls = g.controls.map((c, i) => parseControlDescriptor(c, where, i));
   }
 
-  // Reject unexpected extra keys — canonical format is strict on purpose.
   const allowed = new Set(['gate', 'target', 'target2', 'thetaRad', 'controls']);
   for (const k of Object.keys(g)) {
     if (!allowed.has(k)) {
@@ -316,7 +318,6 @@ function parseGateDescriptor(g, colIdx, gateIdx) {
     }
   }
 
-  // target2 is required for two-target gates (e.g. SWAP); thetaRad for parameterized gates.
   let target2 = undefined;
   if (g.target2 !== undefined) {
     if (!Number.isInteger(g.target2) || g.target2 < 0) {
@@ -328,15 +329,15 @@ function parseGateDescriptor(g, colIdx, gateIdx) {
   }
   let thetaRad = undefined;
   if (g.thetaRad !== undefined) {
-    if (typeof g.thetaRad !== 'number') {
+    if (typeof g.thetaRad !== 'number' || !Number.isFinite(g.thetaRad)) {
       throw new SerializerError(
-        `Gate at ${where} has invalid 'thetaRad' field (must be a number): ${JSON.stringify(g.thetaRad)}`,
+        `Gate at ${where} has invalid 'thetaRad' field (must be a finite number): ${JSON.stringify(g.thetaRad)}`,
       );
     }
     thetaRad = g.thetaRad;
   }
 
-  return new Gate({ name: g.gate, target: g.target, target2, thetaRad, controls });
+  return guard(where, () => new Gate({ name: g.gate, target: g.target, target2, thetaRad, controls }));
 }
 
 function parseBoxDescriptor(g, where) {
@@ -354,7 +355,7 @@ function parseBoxDescriptor(g, where) {
   if (!Number.isInteger(g.rowSpan) || g.rowSpan < 1) {
     throw new SerializerError(`Box at ${where} has invalid 'rowSpan' field (must be a positive integer): ${JSON.stringify(g.rowSpan)}`);
   }
-  return new Gate({ subcircuit: g.subcircuit, target: g.target, rowSpan: g.rowSpan });
+  return guard(where, () => new Gate({ subcircuit: g.subcircuit, target: g.target, rowSpan: g.rowSpan }));
 }
 
 function parseControlDescriptor(c, where, idx) {
@@ -372,7 +373,6 @@ function parseControlDescriptor(c, where, idx) {
       `Control at ${sub} has invalid 'on' field (must be a boolean): ${JSON.stringify(c.on)}`,
     );
   }
-  // Reject extra keys here too.
   const allowed = new Set(['row', 'on']);
   for (const k of Object.keys(c)) {
     if (!allowed.has(k)) {

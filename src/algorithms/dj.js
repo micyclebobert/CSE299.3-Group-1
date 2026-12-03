@@ -44,7 +44,10 @@ export function deutschJozsa(n, oracleGates) {
   columns.push(new GateColumn({ gates: [new Gate({ name: 'X', target: n })] }));
   columns.push(new GateColumn({ gates: [new Gate({ name: 'H', target: n })] }));
   // Oracle
-  columns.push(new GateColumn({ gates: oracleGates }));
+  // One gate per column: oracle gates may share rows (e.g. several CNOTs onto
+  // the ancilla), which a single GateColumn would reject.
+  if (oracleGates.length === 0) columns.push(new GateColumn({ gates: [] }));
+  for (const gate of oracleGates) columns.push(new GateColumn({ gates: [gate] }));
   // H on input qubits
   const finalGates = [];
   for (let q = 0; q < n; q++) finalGates.push(new Gate({ name: 'H', target: q }));

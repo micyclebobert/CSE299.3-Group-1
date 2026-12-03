@@ -7,8 +7,11 @@
 // =============================================================================
 
 import assert from 'node:assert';
-import { describe, it } from 'node:test';
+import { describe, it, afterEach } from 'node:test';
 import { AIBuilder } from '../../src/ai/AIBuilder.js';
+import { Serializer } from '../../src/circuit/Serializer.js';
+
+const realFetch = globalThis.fetch;
 
 function mockFetch(responseOrError) {
   let callArgs = null;
@@ -41,6 +44,10 @@ const bellJson = {
 };
 
 describe('AIBuilder', () => {
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
   it('builds a Circuit from valid model JSON', async () => {
     mockFetch(okResponse(JSON.stringify(bellJson)));
     const result = await AIBuilder.build('Bell state on 2 qubits', 2);
@@ -140,5 +147,129 @@ describe('AIBuilder', () => {
     assert.equal(body.model, 'qwen2.5-coder:7b');
     assert.equal(body.stream, false);
     assert.equal(body.options.num_ctx, 4096);
+  });
+
+  it('round-trips: built circuit equals the expected Circuit', async () => {
+    mockFetch(okResponse(JSON.stringify(bellJson)));
+    const result = await AIBuilder.build('Bell state on 2 qubits', 2);
+    assert.equal(result.ok, true);
+    const expected = Serializer.fromJson(JSON.stringify(bellJson));
+    assert.ok(result.circuit.isEqualTo(expected));
+    assert.deepEqual(JSON.parse(result.json), bellJson);
+  });
+
+  it('rejects an unknown gate id in model output', async () => {
+    const bad = { ...bellJson, columns: [[{ gate: 'Bogus', target: 0 }]] };
+    mockFetch(okResponse(JSON.stringify(bad)));
+    const result = await AIBuilder.build('anything', 2);
+    assert.equal(result.ok, false);
+    assert.match(result.error, /unknown gate 'Bogus'/);
+  });
+
+  it('rejects an out-of-range target in model output', async () => {
+    const bad = { ...bellJson, columns: [[{ gate: 'H', target: 7 }]] };
+    mockFetch(okResponse(JSON.stringify(bad)));
+    const result = await AIBuilder.build('anything', 2);
+    assert.equal(result.ok, false);
+    assert.match(result.error, /row 7 is out of range/);
+  });
+
+  it('rejects model output whose numQubits differs from the request', async () => {
+    const wrong = { ...bellJson, numQubits: 3 };
+    mockFetch(okResponse(JSON.stringify(wrong)));
+    const result = await AIBuilder.build('Bell state on 2 qubits', 2);
+    assert.equal(result.ok, false);
+    assert.match(result.error, /3 qubit rows, expected 2/);
+  });
+});
+
+describe('AIBuilder network failure handling', () => {
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  function scriptedFetch(steps) {
+    const state = { calls: 0 };
+    globalThis.fetch = async () => {
+      const step = steps[Math.min(state.calls, steps.length - 1)];
+      state.calls += 1;
+      if (step instanceof Error) throw step;
+      return step();
+    };
+    return state;
+  }
+
+  it('retries network TypeErrors and succeeds on a later attempt', async () => {
+    const state = scriptedFetch([
+      new TypeError('fetch failed'),
+      new TypeError('fetch failed'),
+      () => okResponse(JSON.stringify(bellJson)),
+    ]);
+    const result = await AIBuilder.build('Bell', 2);
+    assert.equal(result.ok, true);
+    assert.equal(state.calls, 3);
+  });
+
+  it('uses the documented default of 3 attempts on persistent TypeError', async () => {
+    const state = scriptedFetch([new TypeError('fetch failed')]);
+    const result = await AIBuilder.build('Bell', 2);
+    assert.equal(result.ok, false);
+    assert.match(result.error, /Ollama unavailable after retries: fetch failed/);
+    assert.equal(state.calls, 3);
+  });
+
+  it('honours options.retries', async () => {
+    const state = scriptedFetch([new TypeError('fetch failed')]);
+    await AIBuilder.build('Bell', 2, { retries: 5 });
+    assert.equal(state.calls, 5);
+    const single = scriptedFetch([new TypeError('fetch failed')]);
+    await AIBuilder.build('Bell', 2, { retries: 1 });
+    assert.equal(single.calls, 1);
+  });
+
+  it('does not retry non-network errors', async () => {
+    const state = scriptedFetch([new Error('boom')]);
+    const result = await AIBuilder.build('Bell', 2);
+    assert.equal(result.ok, false);
+    assert.equal(state.calls, 1);
+  });
+
+  it('reports HTTP 500 without retrying', async () => {
+    const state = scriptedFetch([() => new Response('oops', { status: 500 })]);
+    const result = await AIBuilder.build('Bell', 2);
+    assert.equal(result.ok, false);
+    assert.match(result.error, /Ollama HTTP 500/);
+    assert.equal(state.calls, 1);
+  });
+
+  it('reports a malformed (non-JSON) HTTP body', async () => {
+    scriptedFetch([() => new Response('<html>not json</html>', { status: 200 })]);
+    const result = await AIBuilder.build('Bell', 2);
+    assert.equal(result.ok, false);
+    assert.match(result.error, /Ollama unavailable after retries/);
+  });
+
+  it('reports a well-formed body missing message.content', async () => {
+    scriptedFetch([() => new Response(JSON.stringify({ message: {} }), { status: 200 })]);
+    const result = await AIBuilder.build('Bell', 2);
+    assert.equal(result.ok, false);
+    assert.match(result.error, /malformed response/);
+  });
+
+  it('reports a timeout/abort without retrying and passes a signal to fetch', async () => {
+    let signalSeen;
+    let calls = 0;
+    globalThis.fetch = async (_url, init) => {
+      calls += 1;
+      signalSeen = init.signal;
+      const err = new Error('The operation was aborted');
+      err.name = 'AbortError';
+      throw err;
+    };
+    const result = await AIBuilder.build('Bell', 2);
+    assert.equal(result.ok, false);
+    assert.match(result.error, /aborted/);
+    assert.equal(calls, 1);
+    assert.ok(signalSeen instanceof AbortSignal);
   });
 });

@@ -64,22 +64,68 @@ test('evaluate throws on unknown gate', () => {
   throws(() => evaluate(schedule, 1), /Unknown gate: Nope/);
 });
 
-test('evaluate CNOT(1->0) swaps {2,3} and {6,7} via full pipeline (n=3)', () => {
-  // Prepare |010> = index 2 (little-endian: row1=1), then CNOT(1->0) swaps 2<->3.
+test('evaluate CNOT(1->0) swaps exactly {2,3} and {6,7} (n=3)', () => {
+  // Each pair is prepared with distinct basis states so a swap is observable.
+  for (const [src, dst] of [[2, 3], [3, 2], [6, 7], [7, 6]]) {
+    const prep = [];
+    for (let q = 0; q < 3; q++) {
+      if ((src >> q) & 1) prep.push({ gateId: 'X', target: q, controls: [] });
+    }
+    prep.push({ gateId: 'CNOT', target: 0, controls: [{ row: 1, on: true }] });
+    const state = evaluate(scheduleColumns(flattenCircuit(circuitFromOps(prep, 3))), 3);
+    for (let i = 0; i < 8; i++) {
+      strictEqual(state.getRe(i), i === dst ? 1 : 0, `src ${src}: index ${i}`);
+    }
+  }
+});
+
+test('evaluate SWAP exchanges amplitudes of {1,2} and leaves 0 and 3 fixed', () => {
+  // H on row 0 then X on row 1 -> (|10> + |11>)/sqrt2 = indices 2,3; SWAP(0,1) -> indices 1,3.
   const circuit = circuitFromOps(
     [
       { gateId: 'X', target: 1, controls: [] },
-      { gateId: 'CNOT', target: 0, controls: [{ row: 1, on: true }] },
+      { gateId: 'H', target: 0, controls: [] },
     ],
-    3,
+    2,
   );
-  const instructions = flattenCircuit(circuit);
-  const schedule = scheduleColumns(instructions);
-  const state = evaluate(schedule, 3);
-  strictEqual(state.getRe(2), 0);
-  strictEqual(state.getRe(3), 1);
-  strictEqual(state.getRe(6), 0);
-  strictEqual(state.getRe(7), 0);
+  const before = evaluate(scheduleColumns(flattenCircuit(circuit)), 2);
+  approx(before.getRe(2), INV_SQRT2);
+  approx(before.getRe(3), INV_SQRT2);
+  const swapGate = new Gate({ name: 'SWAP', target: 0, target2: 1 });
+  const columns = [...circuit.columns, new GateColumn({ gates: [swapGate] })];
+  const after = evaluate(
+    scheduleColumns(flattenCircuit(new Circuit({ numQubits: 2, columns }))),
+    2,
+  );
+  approx(after.getRe(1), INV_SQRT2);
+  approx(after.getRe(3), INV_SQRT2);
+  strictEqual(after.getRe(0), 0);
+  strictEqual(after.getRe(2), 0);
+});
+
+test('evaluate honors anti-controls on CNOT, CZ and Toffoli', () => {
+  const run = (ops, n) => evaluate(scheduleColumns(flattenCircuit(circuitFromOps(ops, n))), n);
+  const cnot = run([{ gateId: 'CNOT', target: 1, controls: [{ row: 0, on: false }] }], 2);
+  strictEqual(cnot.getRe(2), 1);
+  strictEqual(cnot.getRe(0), 0);
+  // CZ anti-control: |01> (row0=1) unaffected, |10> (row1=1, row0=0) gets -1.
+  const cz = run([
+    { gateId: 'X', target: 1, controls: [] },
+    { gateId: 'CZ', target: 1, controls: [{ row: 0, on: false }] },
+  ], 2);
+  strictEqual(cz.getRe(2), -1);
+  const toff = run([
+    { gateId: 'X', target: 0, controls: [] },
+    { gateId: 'Toffoli', target: 2, controls: [{ row: 0, on: true }, { row: 1, on: false }] },
+  ], 3);
+  strictEqual(toff.getRe(5), 1);
+});
+
+test('evaluate rejects SWAP with controls and out-of-range rows', () => {
+  const bad = [{ instructions: [{ gateId: 'SWAP', target: 0, target2: 1, controls: [{ row: 2, on: false }] }] }];
+  throws(() => evaluate(bad, 3), /SWAP requires no controls/);
+  const oob = [{ instructions: [{ gateId: 'H', target: 5, controls: [] }] }];
+  throws(() => evaluate(oob, 2), RangeError);
 });
 
 test('evaluate preserves norm', () => {

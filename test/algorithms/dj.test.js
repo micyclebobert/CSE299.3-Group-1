@@ -170,3 +170,69 @@ test('evaluate is bit-deterministic across repeated DJ runs', () => {
     ok(Object.is(ia[i], ib[i]), `im[${i}] not bit-identical across runs`);
   }
 });
+
+// ---- Multi-gate oracles on the ancilla (B4: gates sharing a row) -----------
+
+function cnotFrom(row, n) {
+  return new Gate({ name: 'CNOT', target: n, controls: [{ row, on: true }] });
+}
+
+function parityGates(n, subset) {
+  return subset.map((row) => cnotFrom(row, n));
+}
+
+function range(n) {
+  return Array.from({ length: n }, (_, i) => i);
+}
+
+test('deutschJozsa places each oracle gate in its own column (no row-disjointness throw)', () => {
+  const n = 2;
+  const circuit = deutschJozsa(n, parityGates(n, [0, 1]));
+  strictEqual(circuit.columns.length, 6);
+  strictEqual(circuit.columns[3].gates[0].controls[0].row, 0);
+  strictEqual(circuit.columns[4].gates[0].controls[0].row, 1);
+});
+
+for (let n = 1; n <= 5; n++) {
+  const balancedCases = [
+    ['single CNOT from x_0', parityGates(n, [0]), 0],
+    ['single CNOT from x_{n-1}', parityGates(n, [n - 1]), 0],
+    ['parity of all inputs', parityGates(n, range(n)), 0],
+    ['CNOT from x_0 then ancilla X (f = ~x_0)', [cnotFrom(0, n), new Gate({ name: 'X', target: n })], 0],
+    ['X-conjugated control (f = ~x_0)', [new Gate({ name: 'X', target: 0 }), cnotFrom(0, n), new Gate({ name: 'X', target: 0 })], 0],
+  ];
+  if (n >= 2) {
+    balancedCases.push(['parity of {0,1}', parityGates(n, [0, 1]), 0]);
+  }
+  if (n >= 3) {
+    balancedCases.push(['parity of {0,2}', parityGates(n, [0, 2]), 0]);
+    balancedCases.push([
+      'parity of {1,2} with X conjugation on x_1',
+      [new Gate({ name: 'X', target: 1 }), cnotFrom(1, n), new Gate({ name: 'X', target: 1 }), cnotFrom(2, n)],
+      0,
+    ]);
+  }
+
+  for (const [label, gates] of balancedCases) {
+    test(`DJ n=${n} balanced oracle (${label}): P(all inputs 0) = 0`, () => {
+      const state = run(deutschJozsa(n, gates));
+      approx(inputAllZerosProbability(state, n), 0.0);
+      ok(Math.abs(state.normSquared() - 1.0) <= 1e-12);
+    });
+  }
+
+  test(`DJ n=${n} constant f=1 built from two ancilla X gates cancels to f=0 and from three gives f=1`, () => {
+    const two = [new Gate({ name: 'X', target: n }), new Gate({ name: 'X', target: n })];
+    const three = [...two, new Gate({ name: 'X', target: n })];
+    approx(inputAllZerosProbability(run(deutschJozsa(n, two)), n), 1.0);
+    approx(inputAllZerosProbability(run(deutschJozsa(n, three)), n), 1.0);
+  });
+}
+
+test('DJ balanced parity oracle yields the Fourier-dual basis state of the subset', () => {
+  // f(x) = x_0 xor x_2 -> input register ends in |x> with x = 101 (bits 0 and 2 set).
+  const n = 3;
+  const state = run(deutschJozsa(n, parityGates(n, [0, 2])));
+  const expectedIndex = 0b101;
+  approx(state.probability(expectedIndex) + state.probability(expectedIndex | (1 << n)), 1.0);
+});

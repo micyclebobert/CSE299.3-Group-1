@@ -18,8 +18,7 @@
 // =============================================================================
 
 import { fromJson } from '../src/circuit/Serializer.js';
-import { flattenCircuit } from '../src/circuit/Flatten.js';
-import { scheduleColumns } from '../src/circuit/Flatten.js';
+import { flattenCircuit, scheduleColumns } from '../src/circuit/Flatten.js';
 import { evaluate } from '../src/sim/Evaluator.js';
 import { isAllowed, HARD_CLI_CAP } from '../src/sim/limits.js';
 
@@ -71,12 +70,9 @@ async function main() {
   try {
     const circuit = fromJson(input);
     const n = circuit.numQubits;
+    // fromJson already guarantees a positive integer; only the cap remains.
     if (!isAllowed(n)) {
-      if (!Number.isInteger(n) || n < 1) {
-        process.stderr.write(`cli: invalid qubit count ${String(n)}. Must be a positive integer. No stdout produced.\n`);
-      } else {
-        process.stderr.write(`cli: qubit count ${n} exceeds hard cap ${HARD_CLI_CAP}. Refusing to allocate state. No stdout produced.\n`);
-      }
+      process.stderr.write(`cli: qubit count ${n} exceeds hard cap ${HARD_CLI_CAP}. Refusing to allocate state. No stdout produced.\n`);
       process.exit(1);
       return;
     }

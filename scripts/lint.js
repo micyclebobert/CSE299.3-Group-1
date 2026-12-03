@@ -1,303 +1,236 @@
 #!/usr/bin/env node
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
-const ROOT = process.cwd();
-const MAX_LINES = 400;
+export const MAX_LINES = 400;
 
 const ENGINE_DIRS = ['src/core', 'src/circuit', 'src/sim', 'src/measurement'];
 const LEAF_DIRS = ['src/gates', 'src/debugger', 'src/inspector', 'src/ai'];
 const MAIN_FILE = 'src/main.js';
+const SCAN_DIRS = ['src', 'test', 'scripts', 'cli'];
+const DOM_GLOBALS = ['window', 'document', 'localStorage', 'sessionStorage', 'location', 'navigator'];
 
-function isEngineDir(rel) {
-  return ENGINE_DIRS.some((d) => rel.startsWith(d + '/') || rel === d);
-}
+const inDir = (rel, d) => rel === d || rel.startsWith(d + '/');
+const isEngineDir = (rel) => ENGINE_DIRS.some((d) => inDir(rel, d));
+const leafOf = (rel) => LEAF_DIRS.find((d) => inDir(rel, d));
+const isTestFile = (rel) => rel.startsWith('test/');
+const toRel = (root, file) => path.relative(root, file).split(path.sep).join('/');
 
-function isLeafDir(rel) {
-  return LEAF_DIRS.some((d) => rel.startsWith(d + '/') || rel === d);
-}
-
-function isMainFile(rel) {
-  return rel === MAIN_FILE;
-}
-
-function isTestFile(rel) {
-  return rel.startsWith('test/');
-}
-
-function collectJsFiles(dir) {
+export function collectJsFiles(dir) {
   const out = [];
-  function walk(d) {
-    const entries = fs.readdirSync(d, { withFileTypes: true });
-    for (const e of entries) {
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       const full = path.join(d, e.name);
       if (e.isDirectory()) walk(full);
       else if (e.name.endsWith('.js')) out.push(full);
     }
-  }
+  };
   walk(dir);
   return out;
 }
 
-function findImportSpecifiers(content) {
+// A trailing newline terminates the last line; it does not start a new one.
+export function countLines(content) {
+  if (content === '') return 0;
+  const n = content.split('\n').length;
+  return content.endsWith('\n') ? n - 1 : n;
+}
+
+// Blank out comments (and optionally string contents) while keeping newlines,
+// so regex checks neither match prose nor shift line numbers.
+export function stripCode(src, keepStrings) {
+  let out = '';
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    const d = src[i + 1];
+    if (c === '/' && d === '/') {
+      while (i < src.length && src[i] !== '\n') i += 1;
+    } else if (c === '/' && d === '*') {
+      i += 2;
+      while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) {
+        if (src[i] === '\n') out += '\n';
+        i += 1;
+      }
+      i += 2;
+    } else if (c === '"' || c === "'" || c === '`') {
+      out += c;
+      i += 1;
+      while (i < src.length && src[i] !== c) {
+        if (src[i] === '\\') {
+          out += keepStrings ? src[i] : '';
+          i += 1;
+        }
+        if (src[i] === '\n') out += '\n';
+        else if (keepStrings) out += src[i];
+        i += 1;
+      }
+      out += c;
+      i += 1;
+    } else {
+      out += c;
+      i += 1;
+    }
+  }
+  return out;
+}
+
+export function findImportSpecifiers(content) {
+  const code = stripCode(content, true);
+  const res = [
+    /\bimport\s+(?:[^;'"]*?\s+from\s+)?['"]([^'"]+)['"]/g,
+    /\bexport\s+(?:\*(?:\s+as\s+[\w$]+)?|\{[^}]*\})\s*from\s*['"]([^'"]+)['"]/g,
+    /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
+  ];
   const specifiers = [];
-  const importRe = /import\s+(?:[^;]*?\s+from\s+)?['"]([^'"]+)['"]/g;
-  let m;
-  while ((m = importRe.exec(content)) !== null) {
-    specifiers.push(m[1]);
+  for (const re of res) {
+    let m;
+    while ((m = re.exec(code)) !== null) specifiers.push(m[1]);
   }
   return specifiers;
 }
 
-function getLeafOwner(spec) {
-  const norm = spec.split(path.sep).join('/');
-  return LEAF_DIRS.find((d) => norm.includes(d.split('/')[1] + '/'));
+// Resolve a relative specifier to a root-relative path ('src/x/y.js'); null if bare.
+export function resolveSpec(rel, spec) {
+  if (!spec.startsWith('./') && !spec.startsWith('../')) return null;
+  return path.posix.normalize(path.posix.join(path.posix.dirname(rel), spec));
 }
 
-function resolveImport(importingFileRel, spec) {
-  const norm = spec.split(path.sep).join('/');
-  if (!norm.startsWith('./') && !norm.startsWith('../')) return norm;
-  const importingDir = path.dirname(path.join(ROOT, importingFileRel));
-  const resolved = path.resolve(importingDir, norm);
-  let rel = path.relative(ROOT, resolved).split(path.sep).join('/');
-  if (rel.startsWith('src/')) rel = rel.slice(4);
-  return rel;
-}
+const srcRelative = (target) => (target.startsWith('src/') ? target.slice(4) : target);
 
-function runLint() {
+export function lintFile(rel, content) {
   const errors = [];
-  let fileCount = 0;
-  const checkedFiles = new Set();
+  const add = (rule, line, msg) => errors.push({ file: rel, line, rule, msg });
+  const lines = content.split('\n');
+  const code = stripCode(content, false).split('\n');
+  const specs = findImportSpecifiers(content);
 
-  function addError(file, line, msg) {
-    errors.push({ file, line, msg });
+  const total = countLines(content);
+  if (total > MAX_LINES) add('max-lines', 1, `File exceeds ${MAX_LINES} lines (${total})`);
+  if (rel.includes(' ')) add('no-spaces', 1, `File path contains spaces: ${rel}`);
+
+  for (let i = 0; i < code.length; i += 1) {
+    if (/(?:^|[^\w$])var\s+[\w$]/.test(code[i])) add('no-var', i + 1, '`var` is forbidden; use `const` or `let`');
+    if (/^let\s/.test(code[i]) && !isTestFile(rel)) {
+      add('no-module-let', i + 1, 'Module-level mutable state forbidden (`let` at top level); use `const`');
+    }
   }
-
-  const srcDirs = ['src', 'test', 'scripts', 'cli'];
-  const allFiles = [];
-  for (const d of srcDirs) {
-    const full = path.join(ROOT, d);
-    if (fs.existsSync(full)) allFiles.push(...collectJsFiles(full));
+  if (/\bexport\s+default\b/.test(stripCode(content, false))) {
+    add('no-default-export', 1, 'Default exports are forbidden; use named exports only');
   }
-
-  const srcFiles = new Set();
-  for (const f of allFiles) {
-    const rel = path.relative(ROOT, f).split(path.sep).join('/');
-    if (rel.startsWith('src/')) srcFiles.add(rel);
+  if (path.posix.basename(rel) === 'index.js') {
+    add('no-barrel', 1, 'Barrel/index.js files are forbidden; import concrete modules directly');
   }
-
-  // ---------------------------------------------------------------------------
-  // Per-file checks
-  // ---------------------------------------------------------------------------
-
-  for (const file of allFiles) {
-    fileCount += 1;
-    const rel = path.relative(ROOT, file).split(path.sep).join('/');
-    checkedFiles.add(rel);
-    const content = fs.readFileSync(file, 'utf8');
-    const lines = content.split('\n');
-
-    // 1. File size cap (400 lines)
-    if (lines.length > MAX_LINES) {
-      addError(file, 1, `File exceeds ${MAX_LINES} lines (${lines.length})`);
-    }
-
-    // 2. No spaces in file path
-    if (rel.includes(' ')) {
-      addError(file, 1, `File path contains spaces: ${rel}`);
-    }
-
-    // 3. No `var` declarations
-    const varDeclRe = /(?:^|[^\w$])var\s+\w/;
-    for (let i = 0; i < lines.length; i += 1) {
-      if (varDeclRe.test(lines[i])) {
-        addError(file, i + 1, '`var` is forbidden; use `const` or `let`');
-      }
-    }
-
-    // 4. No default exports
-    if (/export\s+default\b/.test(content)) {
-      addError(file, 1, 'Default exports are forbidden; use named exports only');
-    }
-
-    // 5. No barrel/index.js files
-    if (path.basename(file) === 'index.js') {
-      addError(file, 1, 'Barrel/index.js files are forbidden; import concrete modules directly');
-    }
-
-    // 6. No license headers (copyright/license block at top of file)
-    const headerLines = lines.slice(0, 5).join('\n');
-    if (/©|copyright|license|apache|mit\b/i.test(headerLines)) {
-      addError(file, 1, 'License headers are forbidden; no boilerplate at top of file');
-    }
-
-    // 7. No Closure JSDoc type annotations (@type, @typedef, @template)
-    const closureRe = /\*\s*@(type|typedef|template)\b/;
-    for (let i = 0; i < lines.length; i += 1) {
-      if (closureRe.test(lines[i])) {
-        addError(file, i + 1, 'Closure JSDoc type annotations are forbidden');
-      }
-    }
-
-    // 8. No module-level mutable state (let at column 0, outside functions/classes)
-    //    Test files are exempt (they need mutable state for fixtures).
-    if (!isTestFile(rel)) {
-      for (let i = 0; i < lines.length; i += 1) {
-        if (/^let\s/.test(lines[i])) {
-          addError(file, i + 1, 'Module-level mutable state forbidden (`let` at top level); use `const`');
-        }
-      }
-    }
-
-    // 9. Engine files must not reference DOM globals (window/document)
-    if (isEngineDir(rel)) {
-      const domRe = /\b(window|document)\b/;
-      for (let i = 0; i < lines.length; i += 1) {
-        if (domRe.test(lines[i])) {
-          addError(file, i + 1, `DOM global referenced in engine module: ${lines[i].trim()}`);
-        }
-      }
-    }
-
-    // 10. Explicit .js extensions in imports
-    const specifiers = findImportSpecifiers(content);
-    for (const spec of specifiers) {
-      if (spec.startsWith('.') || spec.startsWith('/')) {
-        if (!spec.endsWith('.js')) {
-          addError(file, 1, `Import missing .js extension: ${spec}`);
-        }
-      }
-    }
-
-    // 12. Restricted imports: gates/ and leaves only importable by main.js
-    //     Tests are exempt (they import source modules under test).
-    if (!isTestFile(rel)) {
-      for (const spec of specifiers) {
-        const norm = spec.split(path.sep).join('/');
-        const owner = getLeafOwner(norm);
-        if (owner && !isMainFile(rel)) {
-          addError(file, 1, `Import of ${spec} from non-main.js file ${rel}; ${owner.split('/')[1]}/ is imported exclusively by main.js`);
-        }
-
-        // Zero inter-feature edges: a leaf file must not import another leaf
-        if (isLeafDir(rel)) {
-          const otherLeaf = LEAF_DIRS.find((d) => norm.includes(d.split('/')[1] + '/') && d.split('/')[1] !== rel.split('/')[1]);
-          if (otherLeaf) {
-            addError(file, 1, `Inter-feature edge: ${rel} imports ${spec} from ${otherLeaf.split('/')[1]}/; zero imports between leaf folders`);
-          }
-        }
-      }
-    }
-
-  // 13. Layering: core/ imports only core/
-  if (rel.startsWith('src/core/')) {
-    for (const spec of specifiers) {
-      if (!spec.startsWith('.') && !spec.startsWith('/')) continue;
-      const target = resolveImport(rel, spec);
-      if (!target.startsWith('core/') && target !== 'core') {
-        addError(file, 1, `Layer violation: core/ module ${rel} imports ${spec} (core/ may only import internal core/ files)`);
-      }
+  if (/©|copyright|license|apache|mit\b/i.test(lines.slice(0, 5).join('\n'))) {
+    add('no-license', 1, 'License headers are forbidden; no boilerplate at top of file');
+  }
+  for (let i = 0; i < lines.length; i += 1) {
+    if (/\*\s*@(type|typedef|template)\b/.test(lines[i])) {
+      add('no-closure-jsdoc', i + 1, 'Closure JSDoc type annotations are forbidden');
     }
   }
 
-  // 14. Layering: circuit/ imports core/ + circuit/ only
-  if (rel.startsWith('src/circuit/')) {
-    for (const spec of specifiers) {
-      if (!spec.startsWith('.') && !spec.startsWith('/')) continue;
-      const target = resolveImport(rel, spec);
-      const isCore = target.startsWith('core/') || target === 'core';
-      const isCircuit = target.startsWith('circuit/') || target === 'circuit';
-      if (!isCore && !isCircuit) {
-        addError(file, 1, `Layer violation: circuit/ module ${rel} imports ${spec} (circuit/ may only import core/ and circuit/)`);
-      }
+  if (isEngineDir(rel)) {
+    const domRe = new RegExp(`(?<![\\w$.])(${DOM_GLOBALS.join('|')})\\b(?!\\s*:)`);
+    for (let i = 0; i < code.length; i += 1) {
+      if (domRe.test(code[i])) add('engine-dom', i + 1, `DOM global referenced in engine module: ${lines[i].trim()}`);
     }
   }
 
-  // 15. Layering: sim/ & measurement/ import core/ + circuit/ + own layer
-  const simLayerDirs = ['src/sim', 'src/measurement'];
-  const isSimLayer = simLayerDirs.some((d) => rel.startsWith(d + '/') || rel === d);
-  if (isSimLayer) {
-    for (const spec of specifiers) {
-      if (!spec.startsWith('.') && !spec.startsWith('/')) continue;
-      const target = resolveImport(rel, spec);
-      const isCore = target.startsWith('core/') || target === 'core';
-      const isCircuit = target.startsWith('circuit/') || target === 'circuit';
-      const isOwnSim = target.startsWith('sim/') || target === 'sim';
-      const isOwnMeasurement = target.startsWith('measurement/') || target === 'measurement';
-      if (!isCore && !isCircuit && !isOwnSim && !isOwnMeasurement) {
-        addError(file, 1, `Layer violation: ${rel.split('/')[0]}/${rel.split('/')[1]}/ module ${rel} imports ${spec} (may only import core/, circuit/, and own layer)`);
-      }
+  for (const spec of specs) {
+    if ((spec.startsWith('.') || spec.startsWith('/')) && !spec.endsWith('.js')) {
+      add('import-extension', 1, `Import missing .js extension: ${spec}`);
     }
   }
 
-    // 16. measurement/ never imports gates/ and gates/ never imports measurement/
-    if (rel.startsWith('src/measurement/')) {
-      for (const spec of specifiers) {
-        const norm = spec.split(path.sep).join('/');
-        if (norm.includes('gates/')) {
-          addError(file, 1, `Layer violation: measurement/ module ${rel} imports gates/ (measurement must never import gates)`);
-        }
-      }
-    }
-    if (rel.startsWith('src/gates/')) {
-      for (const spec of specifiers) {
-        const norm = spec.split(path.sep).join('/');
-        if (norm.includes('measurement/')) {
-          addError(file, 1, `Layer violation: gates/ module ${rel} imports measurement/ (gates must never import measurement)`);
-        }
+  const ownLeaf = leafOf(rel);
+  for (const spec of specs) {
+    const target = resolveSpec(rel, spec);
+    if (target === null) continue;
+    const t = srcRelative(target);
+
+    const owner = leafOf(target);
+    if (owner && !isTestFile(rel) && rel !== MAIN_FILE && owner !== ownLeaf) {
+      const name = owner.split('/')[1];
+      if (ownLeaf) {
+        add('inter-leaf', 1, `Inter-feature edge: ${rel} imports ${spec} from ${name}/; zero imports between leaf folders`);
+      } else {
+        add('leaf-import', 1, `Import of ${spec} from non-main.js file ${rel}; ${name}/ is imported exclusively by main.js`);
       }
     }
 
-    // 17. Namespace import for kernel.js: files importing kernel.js must use `import * as Kernel`
-    for (const spec of specifiers) {
-      const norm = spec.split(path.sep).join('/');
-      if (norm.endsWith('kernel.js') || norm.endsWith('../sim/kernel.js') || norm.endsWith('./kernel.js')) {
-        const kernelImportRe = new RegExp(
-          'import\\s+\\*\\s+as\\s+\\w+\\s+from\\s+[\'"]' + spec.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\'"]'
-        );
-        if (!kernelImportRe.test(content)) {
-          addError(file, 1, `kernel.js must be imported via namespace import (import * as Kernel from '${spec}')`);
-        }
+    const isCore = inDir(t, 'core');
+    const isCircuit = inDir(t, 'circuit');
+    if (inDir(rel, 'src/core') && !isCore) {
+      add('layering', 1, `Layer violation: core/ module ${rel} imports ${spec} (core/ may only import internal core/ files)`);
+    }
+    if (inDir(rel, 'src/circuit') && !isCore && !isCircuit) {
+      add('layering', 1, `Layer violation: circuit/ module ${rel} imports ${spec} (circuit/ may only import core/ and circuit/)`);
+    }
+    if (inDir(rel, 'src/sim') || inDir(rel, 'src/measurement')) {
+      if (!isCore && !isCircuit && !inDir(t, 'sim') && !inDir(t, 'measurement')) {
+        add('layering', 1, `Layer violation: ${rel} imports ${spec} (may only import core/, circuit/, and own layer)`);
       }
+    }
+    if (inDir(rel, 'src/measurement') && inDir(t, 'gates')) {
+      add('layering', 1, `Layer violation: measurement/ module ${rel} imports gates/ (measurement must never import gates)`);
+    }
+    if (inDir(rel, 'src/gates') && inDir(t, 'measurement')) {
+      add('layering', 1, `Layer violation: gates/ module ${rel} imports measurement/ (gates must never import measurement)`);
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Cross-file checks
-  // ---------------------------------------------------------------------------
-
-  // 18. 1:1 test mirroring: every src/*.js has a corresponding test/*.test.js
-  for (const srcRel of srcFiles) {
-    const testRel = srcRel.replace(/^src\//, 'test/').replace(/\.js$/, '.test.js');
-    if (!checkedFiles.has(testRel) && !fs.existsSync(path.join(ROOT, testRel))) {
-      addError(srcRel, 1, `Missing mirrored test: test/${path.basename(srcRel, '.js')}.test.js`);
+  for (const spec of specs) {
+    if (!/(^|\/)kernel\.js$/.test(spec)) continue;
+    const esc = spec.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const nsRe = new RegExp(`import\\s+\\*\\s+as\\s+\\w+\\s+from\\s+['"]${esc}['"]`);
+    if (!nsRe.test(content)) {
+      add('kernel-namespace', 1, `kernel.js must be imported via namespace import (import * as Kernel from '${spec}')`);
     }
   }
+  return errors;
+}
 
-  // ---------------------------------------------------------------------------
-  // Deduplicate and report
-  // ---------------------------------------------------------------------------
-
+// Lint a repository rooted at `root`. Returns { errors, fileCount }.
+export function lintTree(root) {
+  const files = [];
+  for (const d of SCAN_DIRS) {
+    const full = path.join(root, d);
+    if (fs.existsSync(full)) files.push(...collectJsFiles(full));
+  }
+  const errors = [];
+  const rels = new Set();
+  for (const file of files) {
+    const rel = toRel(root, file);
+    rels.add(rel);
+    errors.push(...lintFile(rel, fs.readFileSync(file, 'utf8')));
+  }
+  for (const rel of rels) {
+    if (!rel.startsWith('src/')) continue;
+    const testRel = rel.replace(/^src\//, 'test/').replace(/\.js$/, '.test.js');
+    if (!rels.has(testRel)) {
+      errors.push({ file: rel, line: 1, rule: 'mirrored-test', msg: `Missing mirrored test: ${testRel}` });
+    }
+  }
   const seen = new Set();
-  const uniqueErrors = [];
-  for (const e of errors) {
+  const unique = errors.filter((e) => {
     const key = `${e.file}:${e.line}:${e.msg}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      uniqueErrors.push(e);
-    }
-  }
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return { errors: unique, fileCount: files.length };
+}
 
-  if (uniqueErrors.length > 0) {
-    process.stderr.write(`Lint failed: ${uniqueErrors.length} problem(s) across ${fileCount} file(s)\n`);
-    for (const e of uniqueErrors) {
-      const label = e.line ? `${e.file}:${e.line}` : e.file;
-      process.stderr.write(`  ${label}: ${e.msg}\n`);
-    }
+function main() {
+  const { errors, fileCount } = lintTree(process.cwd());
+  if (errors.length > 0) {
+    process.stderr.write(`Lint failed: ${errors.length} problem(s) across ${fileCount} file(s)\n`);
+    for (const e of errors) process.stderr.write(`  ${e.file}:${e.line}: ${e.msg}\n`);
     process.exit(1);
   }
-
   process.stdout.write(`Lint passed: ${fileCount} file(s), 0 problems\n`);
 }
 
-runLint();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

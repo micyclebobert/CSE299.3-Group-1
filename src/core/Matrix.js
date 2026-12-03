@@ -135,7 +135,7 @@ export class Matrix {
         const dagger = matrix.conjugateTranspose();
         const product = Matrix.multiply(dagger, matrix);
         const diff = Matrix.sub(product, Matrix.identity(n));
-        return diff.frobeniusNormSquared() < tolerance;
+        return Math.sqrt(diff.frobeniusNormSquared()) < tolerance;
     }
 
     static tensorProduct(a, b) {

@@ -29,9 +29,11 @@ export class Purity {
     return gamma;
   }
   linearEntropy(q) { return 1 - this.gamma(q); }
+  // Fills outBuffer (or a fresh Float64Array when omitted) with gamma per row and returns it.
   computeAll(outBuffer) {
     const n = this._stepTrace.currentState.numQubits();
-    for (let q = 0; q < n; q++) this.gamma(q, outBuffer);
-    return outBuffer;
+    const out = outBuffer || new Float64Array(n);
+    for (let q = 0; q < n; q++) this.gamma(q, out);
+    return out;
   }
 }

@@ -53,14 +53,84 @@ test('Circuit: missing reference, rowSpan mismatch and overflow are rejected', (
   throws(() => new Circuit({ numQubits: 2, columns: [col(box('Bell', 1, 2))], subcircuits: { Bell: bell() } }), /past the last/);
 });
 
-test('Circuit: cycles are rejected', () => {
-  const a = new Circuit({ numQubits: 1, columns: [col(H(0))] });
-  const b = new Circuit({ numQubits: 1, columns: [col(box('A', 0, 1))], subcircuits: { A: a } });
-  throws(() => new Circuit({
-    numQubits: 1,
-    columns: [col(box('A', 0, 1))],
-    subcircuits: { A: new Circuit({ numQubits: 1, columns: [col(box('B', 0, 1))], subcircuits: { B: b } }), B: b },
-  }));
+test('Circuit: a real A -> B -> A cycle is rejected with the cycle message', () => {
+  // Each Circuit is immutable, so a cycle can only appear through name aliasing:
+  // the outer table maps 'A' to a circuit that uses B, and 'B' to one that uses (the other) A.
+  const leaf = new Circuit({ numQubits: 1, columns: [col(H(0))] });
+  const b = new Circuit({ numQubits: 1, columns: [col(box('A', 0, 1))], subcircuits: { A: leaf } });
+  const a = new Circuit({ numQubits: 1, columns: [col(box('B', 0, 1))], subcircuits: { B: b, A: leaf } });
+  throws(
+    () => new Circuit({ numQubits: 1, columns: [col(box('A', 0, 1))], subcircuits: { A: a, B: b } }),
+    (e) => e instanceof Error && /Subcircuit cycle detected through '(A|B)'/.test(e.message),
+  );
+  // Self-reference: 'A' defined as a circuit that uses 'A'.
+  const selfUse = new Circuit({ numQubits: 1, columns: [col(box('A', 0, 1))], subcircuits: { A: leaf } });
+  throws(
+    () => new Circuit({ numQubits: 1, columns: [col(box('A', 0, 1))], subcircuits: { A: selfUse } }),
+    /Subcircuit cycle detected through 'A'/,
+  );
+  // The same definitions without aliasing are acyclic and accepted.
+  ok(new Circuit({ numQubits: 1, columns: [col(box('A', 0, 1))], subcircuits: { A: new Circuit({ numQubits: 1, columns: [col(box('B', 0, 1))], subcircuits: { B: leaf } }), B: leaf } }));
+});
+
+test('Circuit: a table entry whose own dependency is missing from the table is rejected', () => {
+  const leaf = new Circuit({ numQubits: 1, columns: [col(H(0))] });
+  const a = new Circuit({ numQubits: 1, columns: [col(box('Y', 0, 1))], subcircuits: { Y: leaf } });
+  // 'A' carries its own table, but the outer table does not list 'Y'.
+  throws(
+    () => new Circuit({ numQubits: 1, columns: [col(box('A', 0, 1))], subcircuits: { A: a } }),
+    /Subcircuit 'A' uses undefined subcircuit 'Y'/,
+  );
+});
+
+test('Circuit: withSubcircuits swaps the table and revalidates', () => {
+  const c = new Circuit({ numQubits: 2, columns: [col(box('Bell', 0, 2))], subcircuits: { Bell: bell() } });
+  const other = new Circuit({ numQubits: 2, columns: [col(H(1))] });
+  const swapped = c.withSubcircuits({ Bell: other });
+  ok(swapped.subcircuits.Bell.isEqualTo(other));
+  ok(!swapped.isEqualTo(c));
+  strictEqual(c.subcircuits.Bell.columns.length, 2);
+  throws(() => c.withSubcircuits({}), /'Bell' is not defined/);
+  throws(() => c.withSubcircuits({ Bell: new Circuit({ numQubits: 3, columns: [] }) }), /spans 2 rows but is defined with 3/);
+  throws(() => c.withSubcircuits({ Bell: {} }), /must be a Circuit instance/);
+});
+
+test('Circuit: Object.prototype names are ordinary keys in the table', () => {
+  const leaf = new Circuit({ numQubits: 1, columns: [col(H(0))] });
+  for (const name of ['__proto__', 'constructor', 'toString', 'hasOwnProperty']) {
+    throws(() => new Circuit({ numQubits: 1, columns: [col(box(name, 0, 1))] }), /not defined/);
+    const c = new Circuit({ numQubits: 1, columns: [col(box(name, 0, 1))], subcircuits: Object.fromEntries([[name, leaf]]) });
+    strictEqual(Object.keys(c.subcircuits).join(), name);
+    strictEqual(Object.getPrototypeOf(c.subcircuits), null);
+    ok(Math.abs(evaluate(scheduleColumns(flattenCircuit(c)), 1).getRe(0) - Math.SQRT1_2) < 1e-12);
+  }
+});
+
+test('Flatten: nesting of 32 levels expands, 33 levels throws the depth error', () => {
+  // def(k) holds k nested boxes: def(k) = [box L(k-1)] with L(k-1) = def(k-1), def(0) = [H].
+  const def = (levels) => {
+    let current = new Circuit({ numQubits: 1, columns: [col(H(0))] });
+    for (let i = 0; i < levels; i++) {
+      current = new Circuit({
+        numQubits: 1,
+        columns: [col(box(`L${i}`, 0, 1))],
+        subcircuits: { ...current.subcircuits, [`L${i}`]: current },
+      });
+    }
+    return current;
+  };
+  const ok32 = flattenCircuit(def(32));
+  strictEqual(ok32.length, 1);
+  strictEqual(ok32[0].gateId, 'H');
+  strictEqual(ok32[0].subcircuit.split('/').length, 32);
+  throws(() => flattenCircuit(def(33)), /Subcircuit nesting deeper than 32 levels/);
+});
+
+test('Flatten: an empty circuit flattens to no instructions and an empty schedule', () => {
+  const empty = new Circuit({ numQubits: 3, columns: [] });
+  strictEqual(flattenCircuit(empty).length, 0);
+  strictEqual(scheduleColumns(flattenCircuit(empty)).length, 0);
+  strictEqual(flattenCircuit(new Circuit({ numQubits: 2, columns: [col(), col()] })).length, 0);
 });
 
 test('Circuit: table survives withRows, withColumnAt and withColumns and joins equality', () => {

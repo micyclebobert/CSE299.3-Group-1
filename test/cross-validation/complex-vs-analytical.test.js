@@ -16,23 +16,18 @@ import { strictEqual, ok, throws } from 'assert';
 import { spawnSync } from 'child_process';
 import { resolvePythonEnv } from './pythonEnv.js';
 import { Complex } from '../../src/core/Complex.js';
+import { mulberry32 } from '../helpers/mulberry32.js';
 
 const REF_SCRIPT = new URL('./cmath_ref.py', import.meta.url).pathname;
 const TOL = 1e-12;
 
 /* ------------------------------------------------------------------ */
-/*  Deterministic seeded PRNG (mulberry32)                            */
+/*  Deterministic seeded PRNG (shared helper)                            */
 /* ------------------------------------------------------------------ */
 
-let rngSeed = 0x243f6a88;
+const rng = mulberry32(0x243f6a88);
 function randUint32() {
-  rngSeed = (rngSeed + 0x9e3779b9) | 0;
-  let z = rngSeed;
-  z = (z ^ (z >>> 16)) >>> 0;
-  z = Math.imul(z, 0x21f0aa8d) >>> 0;
-  z = (z ^ (z >>> 15)) >>> 0;
-  z = Math.imul(z, 0x735a2d97) >>> 0;
-  return (z ^ (z >>> 15)) >>> 0;
+  return Math.floor(rng() * 4294967296);
 }
 
 function randFloat(min, max) {

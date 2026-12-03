@@ -6,7 +6,7 @@
 // =============================================================================
 
 import { test } from 'node:test';
-import { ok, strictEqual, doesNotThrow } from 'assert';
+import { ok, strictEqual, throws } from 'assert';
 import { StateVector } from '../../src/core/StateVector.js';
 import * as Kernel from '../../src/sim/kernel.js';
 import { H, X } from '../../src/gates/basis.js';
@@ -195,10 +195,44 @@ test('apply1QubitOp anti-control blocks rows where anti-controlled qubit is 1 (b
   strictEqual(re[1], 0);
 });
 
-test('apply1QubitOp control row equal to target row does not throw (existing behavior; L-19 source gap: kernel.js has no disjointness assertion)', () => {
+test('apply1QubitOp rejects control row equal to target row', () => {
   const state = fresh(2);
   const re = state.getRawRe();
   const im = state.getRawIm();
   re[0] = 1.0;
-  doesNotThrow(() => Kernel.apply1QubitOp(re, im, 2, 0, H, 1 << 0, 0));
+  throws(() => Kernel.apply1QubitOp(re, im, 2, 0, H, 1 << 0, 0), /disjoint/);
+  throws(() => Kernel.apply1QubitOp(re, im, 2, 0, H, 0, 1 << 0), /disjoint/);
+});
+
+test('apply1QubitOp rejects out-of-range target/control and overlapping masks without touching state', () => {
+  const state = fresh(2);
+  const re = state.getRawRe();
+  const im = state.getRawIm();
+  re[0] = 1.0;
+  throws(() => Kernel.apply1QubitOp(re, im, 2, 5, H, 0, 0), RangeError);
+  throws(() => Kernel.apply1QubitOp(re, im, 2, -1, H, 0, 0), RangeError);
+  throws(() => Kernel.apply1QubitOp(re, im, 2, 0, H, 1 << 4, 0), RangeError);
+  throws(() => Kernel.apply1QubitOp(re, im, 2, 0, H, 0, 1 << 4), RangeError);
+  throws(() => Kernel.apply1QubitOp(re, im, 3, 0, H, 1 << 1, 1 << 1), Error);
+  strictEqual(re[0], 1.0);
+  ok(Array.from(re).every((v) => !Number.isNaN(v)));
+});
+
+test('two-qubit and Toffoli kernels reject out-of-range and coincident rows', () => {
+  const re = new Float64Array(8);
+  const im = new Float64Array(8);
+  re[0] = 1;
+  throws(() => Kernel.applyCnot(re, im, 3, 3, 0), RangeError);
+  throws(() => Kernel.applyCnot(re, im, 3, 0, 7), RangeError);
+  throws(() => Kernel.applyCnot(re, im, 3, -1, 0), RangeError);
+  throws(() => Kernel.applyCnot(re, im, 3, 1, 1), /disjoint/);
+  throws(() => Kernel.applyCz(re, im, 3, 0, 3), RangeError);
+  throws(() => Kernel.applyCz(re, im, 3, 2, 2), /disjoint/);
+  throws(() => Kernel.applyToffoli(re, im, 3, 0, 1, 3), RangeError);
+  throws(() => Kernel.applyToffoli(re, im, 3, 0, 0, 2), /disjoint/);
+  throws(() => Kernel.applyToffoli(re, im, 3, 0, 1, 1), /disjoint/);
+  throws(() => Kernel.applySwap(re, im, 3, 0, 3), RangeError);
+  throws(() => Kernel.applySwap(re, im, 3, 2, 2), /distinct/);
+  strictEqual(re[0], 1);
+  ok(Array.from(re).every((v) => !Number.isNaN(v)));
 });

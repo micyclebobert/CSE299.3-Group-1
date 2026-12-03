@@ -223,3 +223,137 @@ test('untouched amplitudes stay bit-identical under controlled Cu1(pi)', () => {
   ok(Object.is(after.getRe(2), before.getRe(2)), 're[2] must be bit-identical');
   ok(Object.is(after.getIm(2), before.getIm(2)), 'im[2] must be bit-identical');
 });
+
+// ---- Unitarity, identities and input validation (2x2 matrices from flat tuples) ----
+
+import { Complex } from '../../src/core/Complex.js';
+import { Matrix } from '../../src/core/Matrix.js';
+import { X as XT, Y as YT, Z as ZT } from '../../src/gates/basis.js';
+import { mulberry32 } from '../helpers/mulberry32.js';
+
+const TIGHT = 1e-12;
+
+function fromTuple(t) {
+  return new Matrix([
+    [new Complex(t[0], t[1]), new Complex(t[2], t[3])],
+    [new Complex(t[4], t[5]), new Complex(t[6], t[7])],
+  ]);
+}
+
+function close(a, b, tol = TIGHT) {
+  const norm = Math.sqrt(a.sub(b).frobeniusNormSquared());
+  ok(norm <= tol, `||A-B||_F = ${norm} > ${tol}`);
+}
+
+function scaled(tuple, re, im) {
+  return fromTuple(tuple).scalar(new Complex(re, im));
+}
+
+function thetas() {
+  const rng = mulberry32(0x5eed);
+  const list = [0, -0, Math.PI, -Math.PI, 2 * Math.PI, 4 * Math.PI, 7, -7, 100];
+  for (let i = 0; i < 20; i++) list.push((rng() - 0.5) * 8 * Math.PI);
+  return list;
+}
+
+const ROTATIONS = { Rx, Ry, Rz, Cu1 };
+
+test('Rx, Ry, Rz, Cu1 are unitary for seeded theta incl. negative, zero and > 2pi', () => {
+  for (const [name, gate] of Object.entries(ROTATIONS)) {
+    for (const theta of thetas()) {
+      ok(Matrix.isUnitary(fromTuple(gate(theta))), `${name}(${theta}) not unitary`);
+    }
+  }
+});
+
+test('rotations return 8-tuples of finite numbers', () => {
+  for (const gate of Object.values(ROTATIONS)) {
+    const t = gate(0.3);
+    strictEqual(t.length, 8);
+    ok(t.every(Number.isFinite));
+  }
+});
+
+test('R(0) = I', () => {
+  for (const name of ['Rx', 'Ry', 'Rz']) {
+    close(fromTuple(ROTATIONS[name](0)), Matrix.identity(2));
+  }
+  close(fromTuple(Cu1(0)), Matrix.identity(2));
+});
+
+test('Rx(pi) = -iX, Ry(pi) = -iY, Rz(pi) = -iZ with Rz = diag(e^-i t/2, e^i t/2)', () => {
+  close(fromTuple(Rx(Math.PI)), scaled(XT, 0, -1));
+  close(fromTuple(Ry(Math.PI)), scaled(YT, 0, -1));
+  close(fromTuple(Rz(Math.PI)), scaled(ZT, 0, -1));
+});
+
+test('Rz matches closed-form diag(e^{-i t/2}, e^{i t/2}) for seeded theta', () => {
+  for (const theta of thetas()) {
+    const t = Rz(theta);
+    approxEq(t[0], Math.cos(theta / 2));
+    approxEq(t[1], -Math.sin(theta / 2));
+    approxEq(t[6], Math.cos(theta / 2));
+    approxEq(t[7], Math.sin(theta / 2));
+    strictEqual(t[2] + t[3] + t[4] + t[5], 0);
+  }
+});
+
+function approxEq(a, b) {
+  ok(Math.abs(a - b) <= TIGHT, `expected ${a} ~ ${b}`);
+}
+
+test('4pi periodicity R(t + 4pi) = R(t); 2pi shift gives -R(t) for Rx/Ry/Rz', () => {
+  for (const name of ['Rx', 'Ry', 'Rz']) {
+    const gate = ROTATIONS[name];
+    for (const theta of thetas()) {
+      close(fromTuple(gate(theta + 4 * Math.PI)), fromTuple(gate(theta)));
+      close(fromTuple(gate(theta + 2 * Math.PI)), fromTuple(gate(theta)).scalar(new Complex(-1)));
+    }
+  }
+});
+
+test('Cu1 has period 2pi', () => {
+  for (const theta of thetas()) {
+    close(fromTuple(Cu1(theta + 2 * Math.PI)), fromTuple(Cu1(theta)));
+  }
+});
+
+test('additivity R(a) R(b) = R(a + b)', () => {
+  const rng = mulberry32(42);
+  for (const gate of Object.values(ROTATIONS)) {
+    for (let i = 0; i < 20; i++) {
+      const a = (rng() - 0.5) * 10;
+      const b = (rng() - 0.5) * 10;
+      close(fromTuple(gate(a)).multiply(fromTuple(gate(b))), fromTuple(gate(a + b)));
+    }
+  }
+});
+
+test('R(-t) is the conjugate transpose of R(t)', () => {
+  for (const gate of Object.values(ROTATIONS)) {
+    for (const theta of thetas()) {
+      close(fromTuple(gate(-theta)), fromTuple(gate(theta)).conjugateTranspose());
+    }
+  }
+});
+
+test('Cu1(pi) = Z and Cu1(pi/2) = S', () => {
+  close(fromTuple(Cu1(Math.PI)), fromTuple(ZT));
+  close(fromTuple(Cu1(Math.PI / 2)), fromTuple([1, 0, 0, 0, 0, 0, 0, 1]));
+});
+
+test('NaN and Infinity theta are rejected with RangeError for every rotation', () => {
+  for (const [name, gate] of Object.entries(ROTATIONS)) {
+    for (const bad of [NaN, Infinity, -Infinity]) {
+      throws(() => gate(bad), RangeError, `${name}(${bad})`);
+    }
+  }
+});
+
+test('non-number theta is rejected with TypeError for every rotation', () => {
+  for (const gate of Object.values(ROTATIONS)) {
+    for (const bad of ['1', null, undefined, {}, [1]]) {
+      throws(() => gate(bad), TypeError);
+    }
+  }
+});

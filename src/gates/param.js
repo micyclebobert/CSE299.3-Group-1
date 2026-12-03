@@ -21,10 +21,17 @@
  * @param {number} theta - rotation angle in radians
  * @returns {number[]} flat 8-tuple
  */
-export function Rx(theta) {
+function assertTheta(name, theta) {
     if (typeof theta !== 'number') {
-        throw new TypeError(`Rx expects a number theta (radians), got: ${String(theta)}`);
+        throw new TypeError(`${name} expects a number theta (radians), got: ${String(theta)}`);
     }
+    if (!Number.isFinite(theta)) {
+        throw new RangeError(`${name} expects a finite theta (radians), got: ${String(theta)}`);
+    }
+}
+
+export function Rx(theta) {
+    assertTheta('Rx', theta);
     const c = Math.cos(theta / 2);
     const s = Math.sin(theta / 2);
     return [c, 0, 0, -s, 0, -s, c, 0];
@@ -37,9 +44,7 @@ export function Rx(theta) {
  * @returns {number[]} flat 8-tuple
  */
 export function Ry(theta) {
-    if (typeof theta !== 'number') {
-        throw new TypeError(`Ry expects a number theta (radians), got: ${String(theta)}`);
-    }
+    assertTheta('Ry', theta);
     const c = Math.cos(theta / 2);
     const s = Math.sin(theta / 2);
     return [c, 0, -s, 0, s, 0, c, 0];
@@ -52,9 +57,7 @@ export function Ry(theta) {
  * @returns {number[]} flat 8-tuple
  */
 export function Rz(theta) {
-    if (typeof theta !== 'number') {
-        throw new TypeError(`Rz expects a number theta (radians), got: ${String(theta)}`);
-    }
+    assertTheta('Rz', theta);
     const c = Math.cos(theta / 2);
     const s = Math.sin(theta / 2);
     return [c, -s, 0, 0, 0, 0, c, s];
@@ -69,6 +72,7 @@ export function Rz(theta) {
  * @returns {number[]} flat 8-tuple
  */
 export function Cu1(theta) {
+    assertTheta('Cu1', theta);
     const c = Math.cos(theta);
     const s = Math.sin(theta);
     return [1, 0, 0, 0, 0, 0, c, s];

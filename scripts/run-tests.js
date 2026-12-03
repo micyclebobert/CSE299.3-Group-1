@@ -42,10 +42,30 @@ function glob(pattern) {
 }
 
 const rawArgs = process.argv.slice(2).filter((a) => a !== 'shortout');
+
+// Recursive walk for every test file; dot-directories and helper modules are skipped.
+function walkTests(dir) {
+  const out = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (e.name.startsWith('.')) continue;
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) out.push(...walkTests(full));
+    else if (e.name.endsWith('.test.js')) out.push(full);
+  }
+  return out.sort();
+}
+
 const files = [];
-for (const arg of rawArgs) {
-  for (const g of glob(arg)) {
-    files.push(g);
+if (rawArgs.length === 0) {
+  files.push(...walkTests(path.join(root, 'test')).map((f) => path.relative(root, f)));
+} else {
+  for (const arg of rawArgs) {
+    const matched = glob(arg);
+    if (matched.length === 0) {
+      process.stderr.write(`run-tests: no test files matched: ${arg}\n`);
+      process.exit(1);
+    }
+    files.push(...matched);
   }
 }
 

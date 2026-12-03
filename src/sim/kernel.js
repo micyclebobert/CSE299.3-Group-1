@@ -15,10 +15,32 @@
 // nothing external (pure functions operating on Float64Array buffers).
 // =============================================================================
 
+function checkRow(name, row, n) {
+  if (!Number.isInteger(row) || row < 0 || row >= n) {
+    throw new RangeError(`${name} row ${String(row)} out of range for ${n} qubits`);
+  }
+}
+
+function checkDisjoint(a, b) {
+  if (a === b) {
+    throw new Error("control and target qubit rows must be disjoint");
+  }
+}
+
 export function apply1QubitOp(re, im, n, target, gateFlat, controlMask, antiControlMask) {
+  checkRow("target", target, n);
+  const size = 1 << n;
+  if (((controlMask | antiControlMask) & ~(size - 1)) !== 0) {
+    throw new RangeError(`control mask out of range for ${n} qubits`);
+  }
+  if ((controlMask & antiControlMask) !== 0) {
+    throw new Error("a row cannot be both control and anti-control");
+  }
+  if (((controlMask | antiControlMask) & (1 << target)) !== 0) {
+    throw new Error("control and target qubit rows must be disjoint");
+  }
   const halfBlock = 1 << target;
   const fullBlock = 2 << target;
-  const size = 1 << n;
   const g00re = gateFlat[0];
   const g00im = gateFlat[1];
   const g01re = gateFlat[2];
@@ -46,6 +68,9 @@ export function apply1QubitOp(re, im, n, target, gateFlat, controlMask, antiCont
 }
 
 export function applyCnot(re, im, n, control, target) {
+  checkRow("control", control, n);
+  checkRow("target", target, n);
+  checkDisjoint(control, target);
   const size = 1 << n;
   const maskC = 1 << control;
   const maskT = 1 << target;
@@ -68,6 +93,9 @@ export function applyCnot(re, im, n, control, target) {
 }
 
 export function applyCz(re, im, n, control, target) {
+  checkRow("control", control, n);
+  checkRow("target", target, n);
+  checkDisjoint(control, target);
   const size = 1 << n;
   const maskC = 1 << control;
   const maskT = 1 << target;
@@ -83,6 +111,12 @@ export function applyCz(re, im, n, control, target) {
 }
 
 export function applyToffoli(re, im, n, c0, c1, target) {
+  checkRow("control", c0, n);
+  checkRow("control", c1, n);
+  checkRow("target", target, n);
+  checkDisjoint(c0, c1);
+  checkDisjoint(c0, target);
+  checkDisjoint(c1, target);
   const size = 1 << n;
   const maskC0 = 1 << c0;
   const maskC1 = 1 << c1;
@@ -106,6 +140,11 @@ export function applyToffoli(re, im, n, c0, c1, target) {
 }
 
 export function applySwap(re, im, n, q0, q1) {
+  checkRow("target", q0, n);
+  checkRow("target", q1, n);
+  if (q0 === q1) {
+    throw new Error("swap qubit rows must be distinct");
+  }
   const size = 1 << n;
   const mask0 = 1 << q0;
   const mask1 = 1 << q1;

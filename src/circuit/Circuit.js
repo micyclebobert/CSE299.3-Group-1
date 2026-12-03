@@ -21,7 +21,14 @@ import { GateColumn } from './GateColumn.js';
 function checkSubcircuits(numQubits, columns, table, where) {
   for (const column of columns) {
     for (const gate of column.gates) {
-      if (gate.subcircuit === undefined) continue;
+      if (gate.subcircuit === undefined) {
+        for (const row of gate.rows) {
+          if (row >= numQubits) {
+            throw new RangeError(`${where}: gate '${gate.name}' uses row ${row} but the circuit has only ${numQubits} rows`);
+          }
+        }
+        continue;
+      }
       const def = table[gate.subcircuit];
       if (!def) throw new Error(`${where}: subcircuit '${gate.subcircuit}' is not defined`);
       if (gate.rowSpan !== def.numQubits) {
@@ -88,7 +95,7 @@ export class Circuit {
     if (!subcircuits || typeof subcircuits !== 'object') {
       throw new TypeError('Circuit subcircuits must be an object mapping names to Circuits');
     }
-    const table = {};
+    const table = Object.create(null); // null prototype: names like '__proto__' or 'toString' are plain keys
     for (const name of Object.keys(subcircuits).sort()) {
       if (!(subcircuits[name] instanceof Circuit)) {
         throw new TypeError(`Subcircuit '${name}' must be a Circuit instance`);

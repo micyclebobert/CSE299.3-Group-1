@@ -5,7 +5,7 @@
 // =============================================================================
 
 import { test } from 'node:test';
-import { ok, strictEqual, deepEqual } from 'assert';
+import { ok, strictEqual, deepEqual, throws } from 'assert';
 import {
   I, X, Y, Z, H, S, T,
   I_MATRIX, X_MATRIX, Y_MATRIX, Z_MATRIX, H_MATRIX, S_MATRIX, T_MATRIX,
@@ -133,4 +133,77 @@ test('untouched amplitudes stay bit-identical under CNOT(0->1)', () => {
   ok(Object.is(after.getIm(0), before.getIm(0)), 'im[0] must be bit-identical');
   ok(Object.is(after.getRe(2), before.getRe(2)), 're[2] must be bit-identical');
   ok(Object.is(after.getIm(2), before.getIm(2)), 'im[2] must be bit-identical');
+});
+
+// ---- Unitarity and algebraic identities (2x2 matrices built from flat tuples) ----
+
+import { Complex } from '../../src/core/Complex.js';
+import { assertUnitaryMatrices } from '../../src/gates/basis.js';
+import * as Basis from '../../src/gates/basis.js';
+
+function fromTuple(t) {
+  return new Matrix([
+    [new Complex(t[0], t[1]), new Complex(t[2], t[3])],
+    [new Complex(t[4], t[5]), new Complex(t[6], t[7])],
+  ]);
+}
+
+function matClose(a, b, tol = 1e-12) {
+  const norm = Math.sqrt(a.sub(b).frobeniusNormSquared());
+  ok(norm <= tol, `||A-B||_F = ${norm} > ${tol}`);
+}
+
+const FIXED = { I, X, Y, Z, H, S, T };
+const M = Object.fromEntries(Object.entries(FIXED).map(([k, v]) => [k, fromTuple(v)]));
+
+test('every fixed basis gate tuple is unitary (norm-based)', () => {
+  for (const [name, m] of Object.entries(M)) {
+    ok(Matrix.isUnitary(m), `${name} not unitary`);
+  }
+});
+
+test('every exported matrix form equals its flat tuple', () => {
+  const forms = { I: I_MATRIX, X: X_MATRIX, Y: Y_MATRIX, Z: Z_MATRIX, H: H_MATRIX, S: S_MATRIX, T: T_MATRIX };
+  for (const [name, m] of Object.entries(forms)) {
+    matClose(m, M[name]);
+  }
+});
+
+test('squares of H, X, Y, Z equal identity', () => {
+  for (const name of ['H', 'X', 'Y', 'Z']) {
+    matClose(M[name].multiply(M[name]), Matrix.identity(2));
+  }
+});
+
+test('HXH = Z and HZH = X', () => {
+  matClose(M.H.multiply(M.X).multiply(M.H), M.Z);
+  matClose(M.H.multiply(M.Z).multiply(M.H), M.X);
+});
+
+test('S^2 = Z and T^2 = S', () => {
+  matClose(M.S.multiply(M.S), M.Z);
+  matClose(M.T.multiply(M.T), M.S);
+});
+
+test('XY = iZ (Pauli algebra)', () => {
+  matClose(M.X.multiply(M.Y), M.Z.scalar(new Complex(0, 1)));
+});
+
+test('S times its conjugate transpose is identity (no dedicated Sdg export)', () => {
+  strictEqual(Basis.Sdg, undefined);
+  matClose(M.S.multiply(M.S.conjugateTranspose()), Matrix.identity(2));
+});
+
+test('assertUnitaryMatrices throws on a non-unitary definition and accepts unitary ones', () => {
+  const bad = new Matrix([
+    [new Complex(1), new Complex(1)],
+    [new Complex(0), new Complex(1)],
+  ]);
+  throws(() => assertUnitaryMatrices([bad]), /not unitary/);
+  const slightlyOff = new Matrix([
+    [new Complex(1 + 5e-8), new Complex(0)],
+    [new Complex(0), new Complex(1)],
+  ]);
+  throws(() => assertUnitaryMatrices([slightlyOff]), /not unitary/);
+  assertUnitaryMatrices([M.H, M.T]);
 });

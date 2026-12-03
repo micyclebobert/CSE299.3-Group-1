@@ -18,7 +18,7 @@ const REQUIRED_METHODS = [
   'hasColumnBreakpoint', 'getColumnBreakpoints',
   'addPredicateBreakpoint', 'removePredicateBreakpoint', 'togglePredicateBreakpoint',
   'hasPredicateBreakpoint', 'getPredicateBreakpointIds', 'setBreakpointsEnabled',
-  'areBreakpointsEnabled',
+  'areBreakpointsEnabled', 'clearAllBreakpoints',
 ];
 
 function validateDebugger(dbg) {

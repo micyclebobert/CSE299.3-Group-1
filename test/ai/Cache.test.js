@@ -78,4 +78,22 @@ describe('Cache store', () => {
     cache2.clear();
     assert.equal(cache2.has("k1"), false, "clear on empty cache is safe");
   });
+
+  it('clearByPrefix removes only keys with the prefix', () => {
+    const cache = new Cache();
+    cache.set('io:1', 'a');
+    cache.set('io:2', 'b');
+    cache.set('build:1', 'c');
+    cache.set('io', 'bare');
+    cache.clearByPrefix('io:');
+    assert.equal(cache.has('io:1'), false);
+    assert.equal(cache.has('io:2'), false);
+    assert.equal(cache.get('build:1'), 'c');
+    assert.equal(cache.get('io'), 'bare', 'a key shorter than the prefix is kept');
+    cache.clearByPrefix('no-such-prefix');
+    assert.equal(cache.get('build:1'), 'c');
+    cache.clearByPrefix('');
+    assert.equal(cache.has('build:1'), false, 'empty prefix matches every key');
+    assert.equal(cache.has('io'), false);
+  });
 });

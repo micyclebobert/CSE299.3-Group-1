@@ -7,6 +7,9 @@
 import { test } from 'node:test';
 import { ok, strictEqual, throws, deepStrictEqual } from 'assert';
 import { Debugger } from '../../src/debugger/Debugger.js';
+// Explicit mixin registration: do not rely on main.js side effects.
+import '../../src/debugger/DebuggerPlayback.js';
+import '../../src/debugger/DebuggerBreakpoints.js';
 import { StepTrace } from '../../src/sim/StepTrace.js';
 import { flattenCircuit } from '../../src/circuit/Flatten.js';
 import { scheduleColumns } from '../../src/circuit/Flatten.js';

@@ -15,6 +15,33 @@ const DEFAULT_NUM_CTX = 4096;
 const OLLAMA_CHAT_ENDPOINT = 'http://localhost:11434/api/chat';
 
 const OLLAMA_TIMEOUT_MS = 120000;
+const DEFAULT_RETRIES = 3;
+
+// Gate string IDs the model may emit (the AI never injects raw matrices).
+const ALLOWED_GATES = new Set(['I', 'H', 'X', 'Y', 'Z', 'S', 'T', 'Rx', 'Ry', 'Rz', 'Cu1', 'CNOT', 'CZ', 'SWAP', 'Toffoli']);
+
+/**
+ * Reject gate ids the catalog does not know and rows outside [0, numQubits).
+ * @param {object} parsed - parsed model JSON
+ * @param {number} numQubits - requested row count
+ */
+function checkGateEntries(parsed, numQubits) {
+  const inRange = (row) => Number.isInteger(row) && row >= 0 && row < numQubits;
+  for (const column of Array.isArray(parsed.columns) ? parsed.columns : []) {
+    for (const g of Array.isArray(column) ? column : []) {
+      if (!g || typeof g !== 'object' || g.gate === undefined) continue;
+      if (!ALLOWED_GATES.has(g.gate)) {
+        throw new Error(`unknown gate '${g.gate}'`);
+      }
+      const rows = [g.target, g.target2, ...(Array.isArray(g.controls) ? g.controls.map((c) => c && c.row) : [])];
+      for (const row of rows) {
+        if (row !== undefined && !inRange(row)) {
+          throw new Error(`row ${row} is out of range for ${numQubits} qubit rows`);
+        }
+      }
+    }
+  }
+}
 
 /**
  * Call Ollama chat API and return the assistant's message content.
@@ -55,7 +82,7 @@ async function callOllama(prompt, options = {}) {
  * @param {number} [retries=3]
  * @returns {Promise<string>}
  */
-async function callOllamaWithRetry(prompt, options = {}, retries = 3) {
+async function callOllamaWithRetry(prompt, options = {}, retries = DEFAULT_RETRIES) {
   let lastErr;
   for (let attempt = 0; attempt < retries; attempt += 1) {
     try {
@@ -185,7 +212,7 @@ async function build(prompt, numQubits, options = {}) {
 
   let raw;
   try {
-    raw = await callOllamaWithRetry(jsonPrompt, { model }, options.retries || 1);
+    raw = await callOllamaWithRetry(jsonPrompt, { model }, Number.isInteger(options.retries) && options.retries >= 1 ? options.retries : DEFAULT_RETRIES);
   } catch (err) {
     return { ok: false, error: `Ollama unavailable after retries: ${err.message}`, model };
   }
@@ -199,9 +226,19 @@ async function build(prompt, numQubits, options = {}) {
 
   let circuit;
   try {
+    checkGateEntries(parsed, numQubits);
     circuit = Serializer.fromJson(JSON.stringify(parsed));
   } catch (err) {
     return { ok: false, error: `Circuit JSON failed validation: ${err.message}`, json: JSON.stringify(parsed), model };
+  }
+
+  if (circuit.numQubits !== numQubits) {
+    return {
+      ok: false,
+      error: `Circuit JSON failed validation: model returned ${circuit.numQubits} qubit rows, expected ${numQubits}`,
+      json: JSON.stringify(parsed),
+      model,
+    };
   }
 
   return { ok: true, circuit, json: JSON.stringify(parsed), model };

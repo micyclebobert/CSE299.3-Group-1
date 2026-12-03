@@ -133,11 +133,15 @@ const UNITARY_MATRICES = [
     T_MATRIX,
 ];
 
-for (const matrix of UNITARY_MATRICES) {
-    if (!Matrix.isUnitary(matrix)) {
-        throw new Error(`Gate matrix is not unitary: ${matrix}`);
+function assertUnitaryMatrices(matrices) {
+    for (const matrix of matrices) {
+        if (!Matrix.isUnitary(matrix)) {
+            throw new Error(`Gate matrix is not unitary: ${JSON.stringify(matrix.data)}`);
+        }
     }
 }
+
+assertUnitaryMatrices(UNITARY_MATRICES);
 
 export const basis = Object.freeze({
     I,
@@ -156,6 +160,7 @@ export const basis = Object.freeze({
     S_MATRIX,
     T_MATRIX,
     matrixToFloat8,
+    assertUnitaryMatrices,
 });
 
 export {
@@ -175,4 +180,5 @@ export {
     S_MATRIX,
     T_MATRIX,
     matrixToFloat8,
+    assertUnitaryMatrices,
 };

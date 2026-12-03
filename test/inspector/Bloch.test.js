@@ -131,3 +131,43 @@ test('Bloch: vector writes x, y, z into outBuffer at offset', () => {
   ok(Math.abs(buf[4]) < TOL, 'outBuffer y ≈ 0');
   ok(Math.abs(buf[5] - 1.0) < TOL, 'outBuffer z ≈ +1');
 });
+
+// ---- Complex rho01 and bit-order checks ----
+
+test('Bloch: S.H|0> = (|0> + i|1>)/sqrt2 gives (0, 1, 0)', () => {
+  const R = 1 / Math.sqrt(2);
+  const b = new Bloch(stepTrace(new Float64Array([R, 0]), new Float64Array([0, R]), 1));
+  const v = b.vector(0);
+  ok(Math.abs(v.x) < 1e-12 && Math.abs(v.y - 1) < 1e-12 && Math.abs(v.z) < 1e-12, JSON.stringify(v));
+});
+
+test('Bloch: general Ry(t) then Rz(p) state matches (sin t cos p, sin t sin p, cos t) on row 2 of a product', () => {
+  const t = 1.1;
+  const p = -2.3;
+  const c = Math.cos(t / 2);
+  const s = Math.sin(t / 2);
+  // Row 0 = |1>, row 1 = |0>, row 2 = Rz(p) Ry(t) |0> (global phase e^{-ip/2} dropped).
+  const re = new Float64Array(8);
+  const im = new Float64Array(8);
+  re[0b001] = c;
+  re[0b101] = s * Math.cos(p);
+  im[0b101] = s * Math.sin(p);
+  const b = new Bloch(stepTrace(re, im, 3));
+  const v = b.vector(2);
+  ok(Math.abs(v.x - Math.sin(t) * Math.cos(p)) < 1e-12);
+  ok(Math.abs(v.y - Math.sin(t) * Math.sin(p)) < 1e-12);
+  ok(Math.abs(v.z - Math.cos(t)) < 1e-12);
+  ok(Math.abs(b.vector(0).z + 1) < 1e-12, 'row 0 is |1> (south pole)');
+  ok(Math.abs(b.vector(1).z - 1) < 1e-12, 'row 1 is |0> (north pole)');
+});
+
+test('Bloch: entangled Ry(t) + CNOT state shrinks the vector to |r| = |cos t| along z', () => {
+  const t = 0.8;
+  const re = new Float64Array([Math.cos(t / 2), 0, 0, Math.sin(t / 2)]);
+  const b = new Bloch(stepTrace(re, zeroIm(4), 2));
+  for (const q of [0, 1]) {
+    const v = b.vector(q);
+    ok(Math.abs(v.x) < 1e-12 && Math.abs(v.y) < 1e-12);
+    ok(Math.abs(v.z - Math.cos(t)) < 1e-12);
+  }
+});
