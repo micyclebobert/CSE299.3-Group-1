@@ -295,4 +295,14 @@ describe('AIExplainer', () => {
     assert.equal(kets.length, 16);
     assert.ok(prompt.length < 4000, `prompt length ${prompt.length} must be far below a 2^n-term dump (>${size * 20})`);
   });
+
+  // P2 #6: streaming mode forwards stream: true to Ollama
+  it('forwards stream: true to Ollama when options.stream is set', async () => {
+    const fetchMock = mockFetch(okResponse('streamed explanation'));
+    const explainer = new AIExplainer();
+    const result = await explainer.explain(instructions, summaries, 2, { stream: true });
+    assert.equal(result, 'streamed explanation');
+    const body = JSON.parse(fetchMock.callArgs().init.body);
+    assert.equal(body.stream, true);
+  });
 });

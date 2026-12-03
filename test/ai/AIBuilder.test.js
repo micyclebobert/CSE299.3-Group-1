@@ -10,6 +10,7 @@ import assert from 'node:assert';
 import { describe, it, afterEach } from 'node:test';
 import { AIBuilder } from '../../src/ai/AIBuilder.js';
 import { Serializer } from '../../src/circuit/Serializer.js';
+import { HARD_CLI_CAP } from '../../src/sim/limits.js';
 
 const realFetch = globalThis.fetch;
 
@@ -194,6 +195,31 @@ describe('AIBuilder', () => {
     const result = await AIBuilder.build('Bell state on 2 qubits', 2);
     assert.equal(result.ok, false);
     assert.match(result.error, /3 qubit rows, expected 2/);
+  });
+
+  // P2 #7: max-qubit guard at the builder layer
+  it('rejects numQubits above HARD_CLI_CAP without calling Ollama', async () => {
+    const fetchMock = mockFetch(okResponse(JSON.stringify(bellJson)));
+    const result = await AIBuilder.build('Bell state', HARD_CLI_CAP + 1);
+    assert.equal(result.ok, false);
+    assert.ok(result.error.includes(`exceeds builder max-qubit limit of ${HARD_CLI_CAP}`));
+    assert.equal(fetchMock.callArgs(), null, 'fetch must not be called when numQubits exceeds the limit');
+  });
+
+  it('accepts numQubits equal to HARD_CLI_CAP', async () => {
+    const bell3 = { ...bellJson, numQubits: HARD_CLI_CAP };
+    mockFetch(okResponse(JSON.stringify(bell3)));
+    const result = await AIBuilder.build('Bell state', HARD_CLI_CAP);
+    assert.equal(result.ok, true);
+    assert.equal(result.circuit.numQubits, HARD_CLI_CAP);
+  });
+
+  // P2 #6: streaming mode forwards stream: true to Ollama
+  it('forwards stream: true to Ollama when options.stream is set', async () => {
+    const fetchMock = mockFetch(okResponse(JSON.stringify(bellJson)));
+    await AIBuilder.build('Bell state', 2, { stream: true });
+    const body = JSON.parse(fetchMock.callArgs().init.body);
+    assert.equal(body.stream, true);
   });
 });
 
