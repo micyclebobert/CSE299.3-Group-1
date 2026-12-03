@@ -15,6 +15,10 @@ import {
   registerFixedGate,
   registerParameterizedGate,
   seal,
+  listGates,
+  getGate,
+  getFixedGate,
+  getParameterizedGate,
 } from './circuit/GateRegistry.js';
 
 import { URLCodec } from './circuit/URLCodec.js';
@@ -130,8 +134,7 @@ const cache = Cache ? new Cache() : null;
 // Application entry point (browser / CLI wiring would go here).
 // ---------------------------------------------------------------------------
 
-export { registerFixedGate, registerParameterizedGate, seal };
-export { listGates, getGate, getFixedGate, getParameterizedGate } from './circuit/GateRegistry.js';
+export { registerFixedGate, registerParameterizedGate, seal, listGates, getGate, getFixedGate, getParameterizedGate };
 
 // ---------------------------------------------------------------------------
 // UI shell exports (browser entry point consumes these).
@@ -141,8 +144,7 @@ export { panelModel, history, interaction, catalog, cache };
 export { URLCodec };
 export { theme, themeCssVariables, CATEGORY_CORE, CATEGORY_EXTENSIONS, CATEGORY_SUBCIRCUITS };
 export { gateArity, gateControlCount, gateNeedsTarget2 };
-export { PHASE_IDLE, PHASE_PICKED, PHASE_DRAGGING } from './editor/Interaction.js';
-export { snapCell } from './editor/Interaction.js';
+export { PHASE_IDLE, PHASE_PICKED, PHASE_DRAGGING, snapCell } from './editor/Interaction.js';
 
 // ---------------------------------------------------------------------------
 // Discardable feature leaf exports (browser controller consumes these).

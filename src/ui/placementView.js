@@ -1,4 +1,4 @@
-import { snapCell } from '../../src/editor/Interaction.js';
+import { snapCell } from '../editor/Interaction.js';
 
 const GEOMETRY = { colPitch: 80, rowPitch: 48, colOffset: 80, rowOffset: 20 };
 
