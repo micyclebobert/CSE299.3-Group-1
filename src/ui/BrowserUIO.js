@@ -5,11 +5,9 @@
 // DOM-only; imported exclusively by browserApp.js.
 // =============================================================================
 
-import { initIOAnalyzerView } from './ioAnalyzerView.js';
+import { ioAnalyzerView } from './ioAnalyzerView.js';
 
-export function initIOAnalyzer(app, ioInputRowsEl, ioOutputRowsEl, ioOutputEl) {
-  initIOAnalyzerView(app, ioInputRowsEl, ioOutputRowsEl, ioOutputEl);
+export function BrowserUIO(app, ioInputRowsEl, ioOutputRowsEl, ioOutputEl) {
+  ioAnalyzerView(app, ioInputRowsEl, ioOutputRowsEl, ioOutputEl);
 }
 
-export { initIOAnalyzer as browserUiIo };
-export { initIOAnalyzer as BrowserUIO };

@@ -55,20 +55,20 @@ globalThis.document = {
   }
 };
 
-import { initTabStrips } from '../../src/ui/BrowserUITabs.js';
+import { BrowserUITabs } from '../../src/ui/BrowserUITabs.js';
 
 test('initTabStrips is a function', () => {
-  strictEqual(typeof initTabStrips, 'function');
+  strictEqual(typeof BrowserUITabs, 'function');
 });
 
 test('initTabStrips with valid strip IDs does not throw', () => {
   requestedIds.clear();
-  initTabStrips(['tab-strip-code', 'tab-strip-inspector'], () => {});
+  BrowserUITabs(['tab-strip-code', 'tab-strip-inspector'], () => {});
   ok(true, 'initTabStrips did not throw');
 });
 
 test('initTabStrips returns activateTab', () => {
-  const result = initTabStrips(['tab-strip-code'], () => {});
+  const result = BrowserUITabs(['tab-strip-code'], () => {});
   ok(result);
   strictEqual(typeof result.activateTab, 'function');
 });

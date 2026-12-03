@@ -8,7 +8,7 @@
 // clearPredicateBreakpoints/clearAllBreakpoints).
 // =============================================================================
 
-export function initDebuggerPredicates(app, containerEl) {
+export function BrowserUIDebuggerPredicates(app, containerEl) {
   // Scope to the container so a not-yet-attached panel still wires up.
   const find = (id) => (containerEl && typeof containerEl.querySelector === 'function'
     ? containerEl.querySelector('#' + id)
@@ -129,5 +129,3 @@ export function initDebuggerPredicates(app, containerEl) {
   return { refresh: render };
 }
 
-export { initDebuggerPredicates as debuggerPredicates };
-export { initDebuggerPredicates as BrowserUIDebuggerPredicates };

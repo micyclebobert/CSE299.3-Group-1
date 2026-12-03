@@ -7,7 +7,7 @@
 // DOM-only; imported exclusively by browserApp.js.
 // =============================================================================
 
-export function initAIViews(app, aiOutputEl, aiPromptEl, builderOutputEl, builderConfirmEl, codeEl, renderInspector, AIExplainer, SparseSummary, cache, setExportCode) {
+export function BrowserUIAI(app, aiOutputEl, aiPromptEl, builderOutputEl, builderConfirmEl, codeEl, renderInspector, AIExplainer, SparseSummary, cache, setExportCode) {
   // ---------------------------------------------------------------------------
   // AI Explainer
   // ---------------------------------------------------------------------------
@@ -143,5 +143,3 @@ export function initAIViews(app, aiOutputEl, aiPromptEl, builderOutputEl, builde
   }
 }
 
-export { initAIViews as browserUiAi };
-export { initAIViews as BrowserUIAI };

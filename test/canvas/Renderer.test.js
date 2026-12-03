@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { strictEqual, ok } from 'node:assert';
 import { Circuit } from '../../src/circuit/Circuit.js';
 import { GateColumn, Gate } from '../../src/circuit/GateColumn.js';
-import { renderCircuit } from '../../src/canvas/Renderer.js';
+import { Renderer } from '../../src/canvas/Renderer.js';
 import { columnX, rowY } from '../../src/editor/Layout.js';
 import { theme } from '../../src/ui/theme.js';
 
@@ -21,7 +21,7 @@ test('renderCircuit returns rows, columns, and gate descriptor array', () => {
     ],
   });
 
-  const result = renderCircuit(circuit, theme, { colWidth, colGap, rowHeight, rowGap, labelGutter });
+  const result = Renderer(circuit, theme, { colWidth, colGap, rowHeight, rowGap, labelGutter });
 
   strictEqual(result.rows, 2);
   strictEqual(result.columns, 2);
@@ -103,7 +103,7 @@ test('renderCircuit returns rows, columns, and gate descriptor array', () => {
 
 test('renderCircuit uses default layout dims when omitted', () => {
   const circuit = new Circuit({ numQubits: 1, columns: [new GateColumn({ gates: [new Gate({ name: 'X', target: 0 })] })] });
-  const result = renderCircuit(circuit, theme);
+  const result = Renderer(circuit, theme);
   const gate = result.gates.find((d) => d.kind === 'gate');
   ok(gate);
   strictEqual(gate.x, result.labelGutter);
@@ -117,7 +117,7 @@ test('renderCircuit uses default layout dims when omitted', () => {
 test('renderCircuit emits rowGlow when purity linear entropy is present', () => {
   const circuit = new Circuit({ numQubits: 2, columns: [] });
   const purity = new Float64Array([0, 0.5]); // row 1 maximally entangled
-  const result = renderCircuit(circuit, theme, { purity });
+  const result = Renderer(circuit, theme, { purity });
   const glow = result.gates.find((d) => d.kind === 'rowGlow' && d.alpha > 0);
   ok(glow);
   strictEqual(glow.y, rowY(1, 40, 8));
@@ -140,7 +140,7 @@ function boxCircuit() {
 }
 
 test('renderCircuit emits one box across the covered rows and a pin per row per side', () => {
-  const out = renderCircuit(boxCircuit(), theme, { rowHeight: 40, rowGap: 8 });
+  const out = Renderer(boxCircuit(), theme, { rowHeight: 40, rowGap: 8 });
   const boxes = out.gates.filter((g) => g.kind === 'subcircuitBox');
   const pins = out.gates.filter((g) => g.kind === 'subcircuitPin');
   strictEqual(boxes.length, 1);
@@ -154,11 +154,11 @@ test('renderCircuit emits one box across the covered rows and a pin per row per 
 });
 
 test('selection and conflicts cover the whole box', () => {
-  const selected = renderCircuit(boxCircuit(), theme, { selectedCell: { column: 0, row: 2 } });
+  const selected = Renderer(boxCircuit(), theme, { selectedCell: { column: 0, row: 2 } });
   strictEqual(selected.gates.find((g) => g.kind === 'subcircuitBox').selected, true);
-  const clear = renderCircuit(boxCircuit(), theme, { selectedCell: { column: 0, row: 3 } });
+  const clear = Renderer(boxCircuit(), theme, { selectedCell: { column: 0, row: 3 } });
   strictEqual(clear.gates.find((g) => g.kind === 'subcircuitBox').selected, false);
-  const conflict = renderCircuit(boxCircuit(), theme, { conflictCells: [{ column: 0, row: 1 }] });
+  const conflict = Renderer(boxCircuit(), theme, { conflictCells: [{ column: 0, row: 1 }] });
   strictEqual(conflict.gates.find((g) => g.kind === 'subcircuitBox').conflict, true);
 });
 
@@ -167,7 +167,7 @@ const GRID = { colWidth: 64, colGap: 16, rowHeight: 40, rowGap: 8, labelGutter: 
 const centreY = (row) => rowY(row, GRID.rowHeight, GRID.rowGap) + GRID.rowHeight / 2;
 
 test('SWAP draws a connector between its two targets', () => {
-  const result = renderCircuit(oneColumn(4, new Gate({ name: 'SWAP', target: 0, target2: 3 })), theme, GRID);
+  const result = Renderer(oneColumn(4, new Gate({ name: 'SWAP', target: 0, target2: 3 })), theme, GRID);
   const line = result.gates.find((d) => d.kind === 'swapLine');
   ok(line, 'a swapLine is emitted');
   strictEqual(line.x1, line.x2);
@@ -177,15 +177,15 @@ test('SWAP draws a connector between its two targets', () => {
 });
 
 test('a control line to a boxed gate stops at the box edge, not the label centre', () => {
-  const below = renderCircuit(oneColumn(3, new Gate({ name: 'Cu1', target: 2, thetaRad: 1, controls: [{ row: 0, on: true }] })), theme, GRID);
+  const below = Renderer(oneColumn(3, new Gate({ name: 'Cu1', target: 2, thetaRad: 1, controls: [{ row: 0, on: true }] })), theme, GRID);
   strictEqual(below.gates.find((d) => d.kind === 'controlLine').y2, rowY(2, GRID.rowHeight, GRID.rowGap));
-  const above = renderCircuit(oneColumn(3, new Gate({ name: 'Cu1', target: 0, thetaRad: 1, controls: [{ row: 2, on: true }] })), theme, GRID);
+  const above = Renderer(oneColumn(3, new Gate({ name: 'Cu1', target: 0, thetaRad: 1, controls: [{ row: 2, on: true }] })), theme, GRID);
   strictEqual(above.gates.find((d) => d.kind === 'controlLine').y2, rowY(0, GRID.rowHeight, GRID.rowGap) + GRID.rowHeight);
 });
 
 test('breakpoint and current-column markers are emitted after gates and centred on the column', () => {
   const circuit = oneColumn(2, new Gate({ name: 'H', target: 0 }));
-  const result = renderCircuit(circuit, theme, { ...GRID, breakpoints: [0], currentVirtualColumn: 0 });
+  const result = Renderer(circuit, theme, { ...GRID, breakpoints: [0], currentVirtualColumn: 0 });
   const lastGate = result.gates.map((d) => d.kind).lastIndexOf('gate');
   const bpIndex = result.gates.findIndex((d) => d.kind === 'breakpointMarker');
   const curIndex = result.gates.findIndex((d) => d.kind === 'currentColumnMarker');
@@ -197,7 +197,7 @@ test('breakpoint and current-column markers are emitted after gates and centred 
 test('renderCircuit caps row glow opacity so gate glyphs stay readable', () => {
   const circuit = new Circuit({ numQubits: 2, columns: [] });
   const purity = new Float64Array([0, 0.5]);
-  const result = renderCircuit(circuit, theme, { purity });
+  const result = Renderer(circuit, theme, { purity });
   const glow = result.gates.find((d) => d.kind === 'rowGlow' && d.alpha > 0);
   ok(glow.alpha <= 0.3, `glow alpha ${glow.alpha} must stay translucent`);
 });

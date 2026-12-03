@@ -16,7 +16,7 @@ const CONTROL_ROW_TEMPLATE = (controlRow, on) => ({
   on,
 });
 
-export function initGateControls(app, propsEl) {
+export function BrowserUIGateControls(app, propsEl) {
   const targetEl = document.getElementById('gate-props-target');
   const controlCountEl = document.getElementById('prop-control-count');
   const btnSetControls = document.getElementById('prop-set-controls');
@@ -276,5 +276,3 @@ export function initGateControls(app, propsEl) {
   return { refresh, hide };
 }
 
-export { initGateControls as gateControls };
-export { initGateControls as BrowserUIGateControls };

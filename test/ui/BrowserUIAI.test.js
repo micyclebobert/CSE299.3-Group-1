@@ -22,10 +22,10 @@ globalThis.document = {
 };
 globalThis.location = { hash: '', origin: 'http://localhost/', pathname: '/' };
 
-import { initAIViews } from '../../src/ui/BrowserUIAI.js';
+import { BrowserUIAI } from '../../src/ui/BrowserUIAI.js';
 
 test('initAIViews is a function', () => {
-  strictEqual(typeof initAIViews, 'function');
+  strictEqual(typeof BrowserUIAI, 'function');
 });
 
 test('initAIViews with unavailable aiBuilder disables the button', () => {
@@ -39,7 +39,7 @@ test('initAIViews with unavailable aiBuilder disables the button', () => {
     if (id === 'btn-build') return btn;
     return original.call(globalThis.document, id);
   };
-  initAIViews(app, null, { value: '' }, builderOutputEl, { textContent: '' }, { value: '' }, () => {}, undefined, undefined, undefined);
+  BrowserUIAI(app, null, { value: '' }, builderOutputEl, { textContent: '' }, { value: '' }, () => {}, undefined, undefined, undefined);
   globalThis.document.getElementById = original;
   strictEqual(capturedId, 'btn-build');
   strictEqual(btn.disabled, true);
@@ -79,7 +79,7 @@ test('AI Builder applies the circuit when the build snapshot has status ok', asy
   const out = { textContent: '' };
   const confirmEl = { textContent: '' };
   try {
-    initAIViews(app, null, { value: 'bell' }, out, confirmEl, { value: '' }, () => {}, undefined, undefined, undefined, () => {});
+    BrowserUIAI(app, null, { value: 'bell' }, out, confirmEl, { value: '' }, () => {}, undefined, undefined, undefined, () => {});
     await handlers.click();
   } finally {
     globalThis.document.getElementById = realGet;

@@ -1,23 +1,23 @@
 import { AppController } from './AppController.js';
 import { theme, themeCssVariables, createShell, Inspector, Debugger, DebuggerUI, AIBuilderUI, IOAnalyzerUI, AIExplainer, SparseSummary } from '../main.js';
-import { initLayout } from './layout.js';
+import { layout } from './layout.js';
 import { isEditableTarget } from './isEditableTarget.js';
-import { initCanvasRenderer } from './canvasRenderer.js';
+import { canvasRenderer } from './canvasRenderer.js';
 import { initInspectorTabsView } from './inspectorTabsView.js';
 import { initInspectorStateView } from './inspectorStateView.js';
 import { initInspectorBlochView } from './inspectorBlochView.js';
 import { initInspectorHistogramView } from './inspectorHistogramView.js';
 import { initInspectorDebuggerView } from './inspectorDebuggerView.js';
 import { initPlacementView } from './placementView.js';
-import { initPanelView } from './panelView.js';
-import { initTabStrips } from './BrowserUITabs.js';
-import { initCanvasInteraction } from './BrowserUICanvas.js';
-import { initIOAnalyzer } from './BrowserUIO.js';
-import { initAIViews } from './BrowserUIAI.js';
-import { initStorageAndHash } from './BrowserUIStorage.js';
-import { initGateControls } from './BrowserUIGateControls.js';
-import { initCircuitLibrary } from './BrowserUICircuitLibrary.js';
-import { appControllerShots } from './AppControllerShots.js';
+import { panelView } from './panelView.js';
+import { BrowserUITabs } from './BrowserUITabs.js';
+import { BrowserUICanvas } from './BrowserUICanvas.js';
+import { BrowserUIO } from './BrowserUIO.js';
+import { BrowserUIAI } from './BrowserUIAI.js';
+import { BrowserUIStorage } from './BrowserUIStorage.js';
+import { BrowserUIGateControls } from './BrowserUIGateControls.js';
+import { BrowserUICircuitLibrary } from './BrowserUICircuitLibrary.js';
+import { AppControllerShots } from './AppControllerShots.js';
 
 // ---------------------------------------------------------------------------
 // browserApp — slim DOM orchestrator for the SimQC browser shell.
@@ -69,20 +69,20 @@ export function browserApp() {
     viewRefs.renderInspector = tabsView.renderInspector;
   }
 
-  const layout = initLayout({ app, panelModel, renderInspector: viewRefs.renderInspector });
+  const layoutInstance = layout({ app, panelModel, renderInspector: viewRefs.renderInspector });
 
   const gatePropsEl = document.getElementById('gate-properties');
-  const gateControls = initGateControls(app, gatePropsEl);
+  const gateControls = BrowserUIGateControls(app, gatePropsEl);
 
   app.onInspector(() => { if (viewRefs.histogramView) { viewRefs.histogramView.setBoundary({ step: app.getCurrentStep() }); } viewRefs.renderInspector(); });
 
   if (canvas && ctx) {
-    initCanvasRenderer(app, canvas, ctx);
+    canvasRenderer(app, canvas, ctx);
   }
 
   const codeEl = document.getElementById('code-view');
 
-  const storage = initStorageAndHash(app, codeEl);
+  const storage = BrowserUIStorage(app, codeEl);
 
   if (codeEl) {
     // Unapplied edits in the focused editor are never clobbered by an unrelated refresh.
@@ -129,12 +129,12 @@ export function browserApp() {
   const aiPromptEl = document.getElementById('ai-prompt');
   const builderOutputEl = document.getElementById('builder-output');
   const builderConfirmEl = document.getElementById('builder-confirm');
-  initAIViews(app, aiOutputEl, aiPromptEl, builderOutputEl, builderConfirmEl, codeEl, viewRefs.renderInspector, AIExplainer, SparseSummary, cache, storage.setExportCode);
+  BrowserUIAI(app, aiOutputEl, aiPromptEl, builderOutputEl, builderConfirmEl, codeEl, viewRefs.renderInspector, AIExplainer, SparseSummary, cache, storage.setExportCode);
 
   const ioInputRowEl = document.getElementById('io-input-row');
   const ioOutputRowEl = document.getElementById('io-output-row');
   const ioOutputEl = document.getElementById('io-output');
-  initIOAnalyzer(app, ioInputRowEl, ioOutputRowEl, ioOutputEl);
+  BrowserUIO(app, ioInputRowEl, ioOutputRowEl, ioOutputEl);
 
   function updatePaletteSelection() {
     const paletteEl = document.getElementById('gate-palette');
@@ -156,14 +156,14 @@ export function browserApp() {
 
   initPlacementView(app, canvas, interaction, { onPlace });
 
-  initPanelView(panelModel);
+  panelView(panelModel);
 
-  initTabStrips(['code-ai-tab-strip', 'tab-strip'], (target) => {
+  BrowserUITabs(['code-ai-tab-strip', 'tab-strip'], (target) => {
     if (target === 'share-url') storage.setShareUrl(app);
     if (target === 'exported-code') storage.setExportCode(app);
   });
 
-  const canvasUi = initCanvasInteraction(app, canvas, interaction);
+  const canvasUi = BrowserUICanvas(app, canvas, interaction);
 
   const btnSimulate = document.getElementById('btn-simulate');
   const btnReset = document.getElementById('btn-reset');
@@ -241,7 +241,7 @@ export function browserApp() {
   if (btnClear) {
     btnClear.addEventListener('click', () => { app.clearCircuit(); refresh(); });
   }
-  viewRefs.library = initCircuitLibrary(app, { refresh, clearSelection: () => clearPaletteSelection() });
+  viewRefs.library = BrowserUICircuitLibrary(app, { refresh, clearSelection: () => clearPaletteSelection() });
 
   const shotsInput = document.getElementById('shots-input');
   if (shotsInput) {
@@ -256,8 +256,8 @@ export function browserApp() {
         app.setStatus(`Invalid shots value "${ev.target.value}". Keeping ${app.shots}.`);
         return;
       }
-      if (floored > appControllerShots.MAX_SHOTS) {
-        app.setStatus(`Shots value ${floored} exceeds upper bound ${appControllerShots.MAX_SHOTS}. Keeping ${app.shots}.`);
+      if (floored > AppControllerShots.MAX_SHOTS) {
+        app.setStatus(`Shots value ${floored} exceeds upper bound ${AppControllerShots.MAX_SHOTS}. Keeping ${app.shots}.`);
         return;
       }
       app.setShots(floored);
@@ -301,7 +301,7 @@ export function browserApp() {
 
   for (const btn of document.querySelectorAll('.panel-toggle')) {
     btn.addEventListener('click', () => {
-      setTimeout(() => { layout.applyLayout(); updatePaletteSelection(); }, 0);
+      setTimeout(() => { layoutInstance.applyLayout(); updatePaletteSelection(); }, 0);
     });
   }
 
@@ -325,7 +325,7 @@ export function browserApp() {
         const raw = localStorage.getItem('simqc-layout-v1');
         if (!raw) { app.setStatus('No saved layout in localStorage.'); return; }
         panelModel.loadLayout(JSON.parse(raw));
-        layout.applyLayout();
+        layoutInstance.applyLayout();
         app.setStatus('Layout loaded from localStorage.');
       } catch (err) {
         app.setStatus('Layout load failed: ' + err.message);
@@ -344,7 +344,7 @@ export function browserApp() {
   if (codeEl) { codeEl.value = app.serialize(); }
   storage.setShareUrl(app);
   storage.setExportCode(app);
-  layout.applyLayout();
+  layoutInstance.applyLayout();
   updatePaletteSelection();
   updateHistoryButtons();
 }

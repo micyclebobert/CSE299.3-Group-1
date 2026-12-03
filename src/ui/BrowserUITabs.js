@@ -7,7 +7,7 @@
 // DOM-only; imported exclusively by browserApp.js.
 // =============================================================================
 
-export function initTabStrips(stripIds, onTabShow) {
+export function BrowserUITabs(stripIds, onTabShow) {
   const strips = stripIds.map((id) => document.getElementById(id)).filter(Boolean);
 
   function activateTab(stripId, target) {
@@ -209,5 +209,3 @@ export function initTabStrips(stripIds, onTabShow) {
   return { activateTab };
 }
 
-export { initTabStrips as browserUiTabs };
-export { initTabStrips as BrowserUITabs };

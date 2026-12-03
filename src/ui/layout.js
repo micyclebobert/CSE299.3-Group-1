@@ -4,7 +4,7 @@ const BREAKPOINT_MAX = 900;
 const COLLAPSED_SIZE = 28;
 const COLLAPSIBLE = new Set([PANEL_LEFT, PANEL_RIGHT, PANEL_BOTTOM]);
 
-export function initLayout({ app, panelModel, renderInspector }) {
+export function layout({ app, panelModel, renderInspector }) {
   const narrowMQ = typeof window.matchMedia === 'function'
     ? window.matchMedia(`(max-width: ${BREAKPOINT_MAX}px)`)
     : { matches: false, addEventListener() {}, removeEventListener() {} };
@@ -127,4 +127,3 @@ export function initLayout({ app, panelModel, renderInspector }) {
 
   return { applyLayout };
 }
-export { initLayout as layout };

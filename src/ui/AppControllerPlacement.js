@@ -8,7 +8,7 @@ import { Gate, GateColumn } from '../circuit/GateColumn.js';
 import { gridGeometry } from '../editor/gridGeometry.js';
 import { gateControlCount, gateNeedsTarget2, isSubcircuit } from '../editor/gatePalette.js';
 
-export const appControllerPlacement = {
+export const AppControllerPlacement = {
   placeGateAt(column, row, gateName) {
     const limitStatus = this.getQubitLimitStatus(this.numQubits);
     if (!limitStatus.allowed) {
@@ -213,5 +213,3 @@ export const appControllerPlacement = {
     return { conflict: false };
   },
 };
-export { appControllerPlacement as placementMethods };
-export { appControllerPlacement as AppControllerPlacement };

@@ -11,7 +11,7 @@ const MAX_LINEAR_ENTROPY = 0.5;
 // Peak glow opacity: keeps gates and target glyphs readable on maximally entangled rows.
 const GLOW_MAX_ALPHA = 0.22;
 
-export function renderCircuit(circuit, theme, {
+export function Renderer(circuit, theme, {
   colWidth,
   colGap,
   rowHeight,
@@ -354,4 +354,3 @@ function emitSubcircuitBox(out, gate, k) {
     out.push({ kind: 'subcircuitPin', side: 'right', row, x1: txfX(x + cw), y1: py, x2: txfX(x + cw + PIN_LENGTH), y2: py, color: stroke });
   }
 }
-export { renderCircuit as Renderer };

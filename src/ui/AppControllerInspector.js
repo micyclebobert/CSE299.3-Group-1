@@ -7,7 +7,7 @@
 // Per-qubit readouts are automatic up to 12 qubits (spec); above that they wait for a click.
 const HEAVY_AUTO_QUBITS = 12;
 
-export const appControllerInspector = {
+export const AppControllerInspector = {
   probabilities() { return this._inspector ? this._inspector.probabilities() : new Float64Array(0); },
   amplitudes() { return this._inspector ? this._inspector.amplitudes() : []; },
   ketLabels() { return this._inspector ? this._inspector.ketLabels() : []; },
@@ -60,5 +60,3 @@ export const appControllerInspector = {
     for (const cb of this._renderCbs) cb(payload);
   },
 };
-export { appControllerInspector as inspectorMethods };
-export { appControllerInspector as AppControllerInspector };

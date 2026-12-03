@@ -1,9 +1,9 @@
-import { renderCircuit } from '../canvas/Renderer.js';
+import { Renderer } from '../canvas/Renderer.js';
 import { theme } from './theme.js';
 import { gridGeometry } from '../editor/gridGeometry.js';
 import { gateSymbol } from '../canvas/gateSymbols.js';
 
-export function initCanvasRenderer(app, canvas, ctx) {
+export function canvasRenderer(app, canvas, ctx) {
   app.onRender(({
     circuit,
     purity,
@@ -19,7 +19,7 @@ export function initCanvasRenderer(app, canvas, ctx) {
     const options = { labelGutter: gridGeometry.labelGutter, purity, selectedCell, hoverCell, conflictCells, currentVirtualColumn, breakpoints, scale };
     // Lay the circuit out first: when it outgrows the panel the canvas grows (min size) and the
     // panel scrolls, instead of clipping columns/rows that could then never be reached.
-    const drawing = renderCircuit(circuit, theme, options);
+    const drawing = Renderer(circuit, theme, options);
     canvas.style.minWidth = Math.ceil(drawing.rects.totalWidth + 24) + 'px';
     canvas.style.minHeight = Math.ceil(drawing.rects.totalHeight + 24) + 'px';
     const rect = canvas.getBoundingClientRect();
@@ -93,4 +93,3 @@ export function initCanvasRenderer(app, canvas, ctx) {
   });
 }
 
-export { initCanvasRenderer as canvasRenderer };

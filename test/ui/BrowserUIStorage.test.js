@@ -68,10 +68,10 @@ globalThis.setTimeout = (fn) => {
   return 0;
 };
 
-import { initStorageAndHash } from '../../src/ui/BrowserUIStorage.js';
+import { BrowserUIStorage } from '../../src/ui/BrowserUIStorage.js';
 
 test('initStorageAndHash is a function', () => {
-  strictEqual(typeof initStorageAndHash, 'function');
+  strictEqual(typeof BrowserUIStorage, 'function');
 });
 
 test('initStorageAndHash with mock app does not throw and returns API object', () => {
@@ -101,7 +101,7 @@ test('initStorageAndHash with mock app does not throw and returns API object', (
     },
   };
   const codeEl = { value: '' };
-  const result = initStorageAndHash(app, codeEl);
+  const result = BrowserUIStorage(app, codeEl);
   ok(result);
   strictEqual(typeof result.saveToLocalStorage, 'function');
   strictEqual(typeof result.loadFromLocalStorage, 'function');

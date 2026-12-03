@@ -4,7 +4,7 @@
 // Debugger control methods mixed into AppController.
 // =============================================================================
 
-export const appControllerDebugger = {
+export const AppControllerDebugger = {
   simulate() {
     if (!this._stepTrace) return;
     this._batched(() => {
@@ -184,5 +184,3 @@ export const appControllerDebugger = {
   isAtStart() { return this._stepTrace ? this._stepTrace.step === 0 : true; },
   isAtEnd() { return this._stepTrace ? this._stepTrace.step >= this._stepTrace.scheduleLength : true; },
 };
-export { appControllerDebugger as debuggerMethods };
-export { appControllerDebugger as AppControllerDebugger };

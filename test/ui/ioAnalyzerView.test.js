@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
-import { initIOAnalyzerView } from '../../src/ui/ioAnalyzerView.js';
+import { ioAnalyzerView } from '../../src/ui/ioAnalyzerView.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
 
 function makeElement() {
@@ -70,7 +70,7 @@ test('initIOAnalyzerView wires analyzer when ioAnalyzer is present', () => {
   const ioOutputRow = makeElement();
   ioInputRow.value = '0';
   ioOutputRow.value = '0';
-  initIOAnalyzerView(app, ioInputRow, ioOutputRow, ioOutput);
+  ioAnalyzerView(app, ioInputRow, ioOutputRow, ioOutput);
   strictEqual(ioOutput.style.whiteSpace, 'pre-wrap', 'whiteSpace set to pre-wrap');
   ok(onChangeCb, 'onChange callback registered');
   const btnAnalyze = globalThis.document.getElementById('btn-analyze');
@@ -83,7 +83,7 @@ test('initIOAnalyzerView disables analyzer when ioAnalyzer is absent', () => {
   const ioOutput = makeElement();
   const ioInputRow = makeElement();
   const ioOutputRow = makeElement();
-  initIOAnalyzerView(app, ioInputRow, ioOutputRow, ioOutput);
+  ioAnalyzerView(app, ioInputRow, ioOutputRow, ioOutput);
   const btnAnalyze = globalThis.document.getElementById('btn-analyze');
   strictEqual(btnAnalyze.disabled, true, 'btn-analyze disabled when no ioAnalyzer');
   strictEqual(ioOutput.textContent, 'I/O Analyzer unavailable.', 'unavailable message shown');
@@ -104,7 +104,7 @@ test('analyze click passes boundary and step options to ioAnalyzer', () => {
   const ioOutputRow = makeElement();
   ioInputRow.value = '0';
   ioOutputRow.value = '0';
-  initIOAnalyzerView(app, ioInputRow, ioOutputRow, ioOutput);
+  ioAnalyzerView(app, ioInputRow, ioOutputRow, ioOutput);
   const btn = globalThis.document.getElementById('btn-analyze');
   btn.listeners.get('click')[0]();
   strictEqual(capturedOptions.numQubits, 2, 'numQubits forwarded');
@@ -124,7 +124,7 @@ test('analysis output renders gate ids as text, never as markup', () => {
   };
   const hostile = '<img src=x onerror=alert(1)>';
   const ioOutput = makeElement();
-  initIOAnalyzerView(buildApp({ ioAnalyzer }), makeElement(), makeElement(), ioOutput);
+  ioAnalyzerView(buildApp({ ioAnalyzer }), makeElement(), makeElement(), ioOutput);
   onChangeCb({ status: 'ok', analysis: { causalChain: [hostile], summary: hostile } });
   strictEqual(ioOutput.innerHTML, '', 'innerHTML must never be written');
   ok(ioOutput.textContent.includes(hostile), 'the raw id is shown as plain text');

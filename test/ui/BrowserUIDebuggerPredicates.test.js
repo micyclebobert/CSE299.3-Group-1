@@ -2,7 +2,7 @@
 // Mirrors src/ui/browser-ui-debugger-predicates.js 1:1 per CONVENTIONS.md #224
 import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
-import { initDebuggerPredicates } from '../../src/ui/BrowserUIDebuggerPredicates.js';
+import { BrowserUIDebuggerPredicates } from '../../src/ui/BrowserUIDebuggerPredicates.js';
 
 function makeElement() {
   const listeners = new Map();
@@ -66,7 +66,7 @@ function buildApp() {
 test('initDebuggerPredicates returns { refresh }', () => {
   elements.clear();
   const app = buildApp();
-  const result = initDebuggerPredicates(app, document.getElementById('bp-predicates'));
+  const result = BrowserUIDebuggerPredicates(app, document.getElementById('bp-predicates'));
   ok(result !== undefined);
   ok(typeof result.refresh === 'function');
 });
@@ -74,7 +74,7 @@ test('initDebuggerPredicates returns { refresh }', () => {
 test('initDebuggerPredicates returns { refresh: () => {} } when container missing', () => {
   elements.clear();
   const app = buildApp();
-  const result = initDebuggerPredicates(app, null);
+  const result = BrowserUIDebuggerPredicates(app, null);
   ok(result !== undefined);
   ok(typeof result.refresh === 'function');
 });
@@ -92,7 +92,7 @@ test('Add Predicate click calls addPredicateBreakpoint', () => {
   idEl.value = 'my-pred';
   typeEl.value = 'prob-gt';
   thresholdEl.value = '0.7';
-  initDebuggerPredicates(app, document.getElementById('bp-predicates'));
+  BrowserUIDebuggerPredicates(app, document.getElementById('bp-predicates'));
   btnAdd.listeners.get('click')[0]();
   strictEqual(addedId, 'my-pred');
   ok(typeof addedPred === 'function');
@@ -103,7 +103,7 @@ test('Add Predicate click calls addPredicateBreakpoint', () => {
 test('Enable Predicate disabled when no selection', () => {
   elements.clear();
   const app = buildApp();
-  initDebuggerPredicates(app, document.getElementById('bp-predicates'));
+  BrowserUIDebuggerPredicates(app, document.getElementById('bp-predicates'));
   const btnEnable = document.getElementById('bp-enable-predicate');
   strictEqual(btnEnable.disabled, true);
   const btnDisable = document.getElementById('bp-disable-predicate');
@@ -124,7 +124,7 @@ test('predicate prob-gt returns true when any amplitude exceeds threshold', () =
   idEl.value = 'p1';
   typeEl.value = 'prob-gt';
   thresholdEl.value = '0.5';
-  initDebuggerPredicates(app, document.getElementById('bp-predicates'));
+  BrowserUIDebuggerPredicates(app, document.getElementById('bp-predicates'));
   btnAdd.listeners.get('click')[0]();
   const re = new Float64Array([0.9, 0.1]);
   const im = new Float64Array([0, 0]);
@@ -146,7 +146,7 @@ test('predicate step-eq matches exact step', () => {
   idEl.value = 'p2';
   typeEl.value = 'step-eq';
   thresholdEl.value = '3';
-  initDebuggerPredicates(app, document.getElementById('bp-predicates'));
+  BrowserUIDebuggerPredicates(app, document.getElementById('bp-predicates'));
   btnAdd.listeners.get('click')[0]();
   ok(addedPred(new Float64Array([0]), new Float64Array([0]), 3) === true);
   ok(addedPred(new Float64Array([0]), new Float64Array([0]), 2) === false);
@@ -165,7 +165,7 @@ test('initDebuggerPredicates wires controls found inside a detached container', 
   inner.get('bp-predicate-id').value = 'detached';
   inner.get('bp-predicate-type').value = 'step-eq';
   inner.get('bp-predicate-threshold').value = '1';
-  initDebuggerPredicates(app, container);
+  BrowserUIDebuggerPredicates(app, container);
   inner.get('bp-add-predicate').listeners.get('click')[0]();
   strictEqual(added, 'detached');
 });

@@ -3,7 +3,7 @@ import { strictEqual, ok, deepStrictEqual } from 'assert';
 import { Circuit } from '../../src/circuit/Circuit.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
 import { Serializer } from '../../src/circuit/Serializer.js';
-import { initCircuitLibrary } from '../../src/ui/BrowserUICircuitLibrary.js';
+import { BrowserUICircuitLibrary } from '../../src/ui/BrowserUICircuitLibrary.js';
 
 const env = { elements: new Map(), storage: new Map(), confirms: [], prompts: [] };
 
@@ -73,7 +73,7 @@ beforeEach(() => {
 
 test('save prompts for a name, stores the circuit, and publishes a palette entry', async () => {
   const app = fakeApp(bell());
-  const lib = initCircuitLibrary(app);
+  const lib = BrowserUICircuitLibrary(app);
   ok(lib.isDirty());
   strictEqual(el('doc-name').textContent, '— Untitled •');
   env.prompts.push('My Bell');
@@ -87,7 +87,7 @@ test('save prompts for a name, stores the circuit, and publishes a palette entry
 
 test('New Circuit on unsaved work saves when the user picks save', async () => {
   const app = fakeApp(bell());
-  const lib = initCircuitLibrary(app);
+  const lib = BrowserUICircuitLibrary(app);
   env.confirms.push(true);
   env.prompts.push('Kept');
   await lib.newCircuit();
@@ -98,7 +98,7 @@ test('New Circuit on unsaved work saves when the user picks save', async () => {
 
 test('New Circuit discards unsaved work when the user picks discard', async () => {
   const app = fakeApp(bell());
-  const lib = initCircuitLibrary(app);
+  const lib = BrowserUICircuitLibrary(app);
   env.confirms.push(false);
   await lib.newCircuit();
   strictEqual(app.circuit.columns.length, 0);
@@ -107,7 +107,7 @@ test('New Circuit discards unsaved work when the user picks discard', async () =
 
 test('New Circuit is cancelled when the name prompt is cancelled', async () => {
   const app = fakeApp(bell());
-  const lib = initCircuitLibrary(app);
+  const lib = BrowserUICircuitLibrary(app);
   env.confirms.push(true);
   env.prompts.push(null);
   await lib.newCircuit();
@@ -116,7 +116,7 @@ test('New Circuit is cancelled when the name prompt is cancelled', async () => {
 
 test('empty circuits never prompt before New Circuit', async () => {
   const app = fakeApp(new Circuit({ numQubits: 2, columns: [] }));
-  const lib = initCircuitLibrary(app);
+  const lib = BrowserUICircuitLibrary(app);
   ok(!lib.isDirty());
   await lib.newCircuit();
   strictEqual(env.confirms.length, 0);
@@ -124,7 +124,7 @@ test('empty circuits never prompt before New Circuit', async () => {
 
 test('double-clicking a saved entry opens it for editing and later saves overwrite it', async () => {
   const app = fakeApp(bell());
-  const lib = initCircuitLibrary(app);
+  const lib = BrowserUICircuitLibrary(app);
   env.prompts.push('Pair');
   await lib.save();
   await lib.newCircuit();
@@ -143,7 +143,7 @@ test('double-clicking a saved entry opens it for editing and later saves overwri
 
 test('right-clicking a saved entry deletes it after confirmation', async () => {
   const app = fakeApp(bell());
-  const lib = initCircuitLibrary(app);
+  const lib = BrowserUICircuitLibrary(app);
   env.prompts.push('Gone');
   await lib.save();
   const target = { dataset: { name: 'user:Gone' } };
@@ -157,7 +157,7 @@ test('right-clicking a saved entry deletes it after confirmation', async () => {
 test('saved library is restored on init', () => {
   env.storage.set('simqc-subcircuits-v1', JSON.stringify([{ name: 'Old', circuit: Serializer.toJson(bell()) }]));
   const app = fakeApp(new Circuit({ numQubits: 2, columns: [] }));
-  initCircuitLibrary(app);
+  BrowserUICircuitLibrary(app);
   deepStrictEqual(app.entries.map((e) => e.label), ['Old']);
 });
 
@@ -178,7 +178,7 @@ function openSaved(app, lib, name) {
 
 test('Ctrl+S after the circuit was replaced from outside asks for a name instead of overwriting', async () => {
   const app = epochApp(bell());
-  const lib = initCircuitLibrary(app);
+  const lib = BrowserUICircuitLibrary(app);
   env.prompts.push('Pair');
   await lib.save();
   await lib.newCircuit();
@@ -199,7 +199,7 @@ test('undoing back past the opened document detaches it from its library name', 
   const app = epochApp(bell());
   app.reach = true;
   app.historyReaches = () => app.reach;
-  const lib = initCircuitLibrary(app);
+  const lib = BrowserUICircuitLibrary(app);
   env.prompts.push('Pair');
   await lib.save();
   await lib.newCircuit();

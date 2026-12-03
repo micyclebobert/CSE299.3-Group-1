@@ -53,3 +53,24 @@ I did not add aliases here, because the modules are collections of functions or 
 
 - src/ui/AppController*.js mixins export a camelCase object (`appControllerX`) plus a second `xMethods` alias, so each has three names for one object.
 - Several src/ui files use `init*` function names (`initCanvasRenderer`, `initPanelView`, ...) with a trailing camelCase alias, for example `canvasRenderer`. The alias matches the filename but the main symbol does not.
+
+## 4. Status after the UI review follow-up (Steps 1-3)
+
+Reviewed against the current code; the alias situation in section 1 is unchanged.
+
+- Still open: all aliases in section 1 are still unused by any importer (verified by grep). Nothing was renamed or deleted in the follow-up.
+- New files added by the UI overhaul, both conforming (primary export matches the filename):
+  - src/editor/gridGeometry.js exports `gridGeometry`.
+  - src/ui/isEditableTarget.js exports `isEditableTarget`.
+- Deleted since this file was first written (no longer a naming concern): the 17 kebab-case `export *` shims in src/ui and src/debugger, and the dead modules aiBuilderView.js, codeView.js and BrowserUISubcircuits.js.
+- Duplicate older aliases (`browserUiStorage`, `debuggerMethods`, `gateControls`, ...) are still present next to the filename-matching ones, so each of these modules still exports two names for one function.
+
+### Decision needed
+
+Pick one and apply it to every row of section 1:
+
+1. Rename the real symbol to the filename (`export function BrowserUICanvas(...)`), update importers and tests, delete both aliases. Cleanest, widest diff (touches `src/ui/browserApp.js`, `src/main.js` and the matching tests).
+2. Delete the unused aliases and relax the convention for `src/ui` view and controller modules (document `init*` and mixin-object names as allowed). Smallest diff, but changes CONVENTIONS.md, which needs an explicit decision.
+3. Keep the aliases as they are and treat this file as the record.
+
+Section 2 modules (toolboxes, registries, mixins, composition root) are not affected by any of these options.

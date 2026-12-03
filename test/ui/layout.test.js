@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strictEqual, ok, deepStrictEqual } from 'assert';
-import { initLayout } from '../../src/ui/layout.js';
+import { layout } from '../../src/ui/layout.js';
 
 function makeElement() {
   const el = {
@@ -48,7 +48,7 @@ test('initLayout returns applyLayout function', () => {
   let renderCount = 0;
   const renderInspector = () => { renderCount += 1; };
 
-  const { applyLayout } = initLayout({ app, panelModel, renderInspector });
+  const { applyLayout } = layout({ app, panelModel, renderInspector });
   strictEqual(typeof applyLayout, 'function');
 
   applyLayout();
@@ -79,7 +79,7 @@ test('applyLayout sets grid styles on app element', () => {
   };
   const renderInspector = () => {};
 
-  const { applyLayout } = initLayout({ app, panelModel, renderInspector });
+  const { applyLayout } = layout({ app, panelModel, renderInspector });
   const appEl = document.getElementById('app');
   applyLayout();
   strictEqual(appEl.style.gridTemplateColumns.includes('200px'), true);
@@ -125,7 +125,7 @@ test('splitter drags resize their region, capture the pointer once, and never th
     applyLayoutRects: () => ({ leftW: 200, rightW: 200, bottomH: 150, mainW: 280, mainH: 510 }),
     resizeRegion: (id, size) => { resizes.push({ id, size }); },
   };
-  initLayout({ app: { draw() {} }, panelModel, renderInspector() {} });
+  layout({ app: { draw() {} }, panelModel, renderInspector() {} });
   const fire = (type, ev) => { for (const fn of windowListeners.get(type) ?? []) fn(ev); };
 
   // A click somewhere else with no drag must be harmless (this used to throw).

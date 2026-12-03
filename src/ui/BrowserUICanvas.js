@@ -16,7 +16,7 @@ const GHOST_SIZE = { w: 76, h: 44 };
 const DROP_SIZE = { w: 76, h: 44 };
 const SNAP = gridGeometry.snap;
 
-export function initCanvasInteraction(app, canvas, interaction, onPlace) {
+export function BrowserUICanvas(app, canvas, interaction, onPlace) {
   const appEl = document.getElementById('app');
   if (!appEl || !canvas) return {};
 
@@ -251,5 +251,3 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
   return { updateDragFeedback, armGhost, applyZoomPan, zoomAt, getScale: () => scale, getPan: () => ({ x: 0, y: 0 }) };
 }
 
-export { initCanvasInteraction as browserUiCanvas };
-export { initCanvasInteraction as BrowserUICanvas };

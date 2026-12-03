@@ -18,7 +18,7 @@ import { findGate } from '../editor/gatePalette.js';
 
 const LS_KEY = 'simqc-subcircuits-v1';
 
-export function initCircuitLibrary(app, { refresh = () => {}, clearSelection = () => {} } = {}) {
+export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelection = () => {} } = {}) {
   const state = { items: readItems(), name: null, saved: null, epoch: 0 };
   const dialog = document.getElementById('save-dialog');
 
@@ -300,4 +300,3 @@ export function initCircuitLibrary(app, { refresh = () => {}, clearSelection = (
   updateLabel();
   return { updateLabel, isDirty, newCircuit, save, open, openBuiltin, remove };
 }
-export { initCircuitLibrary as BrowserUICircuitLibrary };

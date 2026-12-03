@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
-import { initPanelView } from '../../src/ui/panelView.js';
+import { panelView } from '../../src/ui/panelView.js';
 import { PANEL_LEFT } from '../../src/ui/panels.js';
 
 function makeElement() {
@@ -64,7 +64,7 @@ test('initPanelView registers toggle listeners for panel buttons', () => {
     }
     return makeElement();
   };
-  initPanelView(panelModel);
+  panelView(panelModel);
   ok(btn.listeners.get('click'), 'click listener registered on panel toggle');
   btn.listeners.get('click')[0]();
   strictEqual(toggled, PANEL_LEFT, 'toggle called with panel id');

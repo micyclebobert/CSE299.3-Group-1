@@ -10,7 +10,7 @@ import { Serializer } from '../../src/circuit/Serializer.js';
 import { Cache } from '../../src/ai/Cache.js';
 import { SparseSummary } from '../../src/ai/SparseSummary.js';
 import { initAIExplainerView } from '../../src/ui/aiExplainerView.js';
-import { initIOAnalyzerView } from '../../src/ui/ioAnalyzerView.js';
+import { ioAnalyzerView } from '../../src/ui/ioAnalyzerView.js';
 import '../../src/main.js';
 function makeElement() {
   const listeners = new Map();
@@ -165,7 +165,7 @@ test('io analysis: analyze button handler, row selection, analysis result', () =
   const ioOutput = makeElement();
   const btnAnalyze = makeElement();
   globalThis.document.getElementById = (id) => id === 'btn-analyze' ? btnAnalyze : null;
-  initIOAnalyzerView(app, ioInputRow, ioOutputRow, ioOutput);
+  ioAnalyzerView(app, ioInputRow, ioOutputRow, ioOutput);
   ok(btnAnalyze.listeners.get('click'));
   btnAnalyze.listeners.get('click')[0]();
   strictEqual(app.ioAnalyzer.status, 'ok');

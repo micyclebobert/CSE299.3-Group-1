@@ -2,7 +2,7 @@
 // Mirrors src/ui/browser-ui-gate-controls.js 1:1 per CONVENTIONS.md #224
 import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
-import { initGateControls } from '../../src/ui/BrowserUIGateControls.js';
+import { BrowserUIGateControls } from '../../src/ui/BrowserUIGateControls.js';
 
 function makeElement() {
   const listeners = new Map();
@@ -56,7 +56,7 @@ function buildApp() {
 test('initGateControls returns { refresh, hide } when all elements exist', () => {
   elements.clear();
   const { app } = buildApp();
-  const result = initGateControls(app, document.getElementById('gate-properties'));
+  const result = BrowserUIGateControls(app, document.getElementById('gate-properties'));
   ok(result !== undefined, 'returns an object');
   ok(typeof result.refresh === 'function', 'has refresh');
   ok(typeof result.hide === 'function', 'has hide');
@@ -65,7 +65,7 @@ test('initGateControls returns { refresh, hide } when all elements exist', () =>
 test('initGateControls returns undefined when propsEl is missing', () => {
   elements.clear();
   const { app } = buildApp();
-  const result = initGateControls(app, null);
+  const result = BrowserUIGateControls(app, null);
   strictEqual(result, undefined);
 });
 
@@ -74,7 +74,7 @@ test('refresh hides panel when no gate is selected', () => {
   const { app } = buildApp();
   const propsEl = document.getElementById('gate-properties');
   propsEl.style.display = '';
-  const result = initGateControls(app, propsEl);
+  const result = BrowserUIGateControls(app, propsEl);
   result.refresh();
   strictEqual(propsEl.style.display, 'none');
 });
@@ -94,7 +94,7 @@ test('prop-set-controls click calls setControlCount', () => {
     currentCircuit: { columns: [{ gates: [{ name: 'H', target: 0, controls: [] }] }] },
   };
   const propsEl = document.getElementById('gate-properties');
-  const result = initGateControls(app, propsEl);
+  const result = BrowserUIGateControls(app, propsEl);
   const countEl = document.getElementById('prop-control-count');
   countEl.value = '1';
   const btn = document.getElementById('prop-set-controls');
@@ -109,7 +109,7 @@ test('hide sets display none', () => {
   const { app } = buildApp();
   const propsEl = document.getElementById('gate-properties');
   propsEl.style.display = '';
-  const result = initGateControls(app, propsEl);
+  const result = BrowserUIGateControls(app, propsEl);
   result.hide();
   strictEqual(propsEl.style.display, 'none');
 });
@@ -133,7 +133,7 @@ test('Apply in degree mode passes radians once and shows the applied value in de
     getSelectedCell() { return { column: 0, row: 0 }; },
     currentCircuit: { columns: [{ gates: [rx] }] },
   };
-  const result = initGateControls(app, document.getElementById('gate-properties'));
+  const result = BrowserUIGateControls(app, document.getElementById('gate-properties'));
   result.refresh();
   document.getElementById('prop-unit-label').listeners.get('click')[0]();
   const thetaEl = document.getElementById('prop-theta');
@@ -146,4 +146,4 @@ test('Apply in degree mode passes radians once and shows the applied value in de
   ok(Math.abs(Number.parseFloat(thetaEl.value) - 90) < 1e-3, `field should show degrees, got ${thetaEl.value}`);
 });
 
-export { initGateControls as gateControls };
+export { BrowserUIGateControls };

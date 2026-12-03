@@ -7,7 +7,7 @@
 import { StateVector } from '../core/StateVector.js';
 import { sampleHistogram } from '../measurement/measurement.js';
 
-export const appControllerShots = {
+export const AppControllerShots = {
   MAX_SHOTS: 100000,
   setShots(shots) {
     const value = Number(shots);
@@ -49,5 +49,3 @@ export const appControllerShots = {
     return sampleHistogram(state, this._shots);
   },
 };
-export { appControllerShots as shotsMethods };
-export { appControllerShots as AppControllerShots };

@@ -1,4 +1,4 @@
-export function initPanelView(panelModel) {
+export function panelView(panelModel) {
   document.querySelectorAll('.panel-toggle').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.toggle;
@@ -8,4 +8,3 @@ export function initPanelView(panelModel) {
     });
   });
 }
-export { initPanelView as panelView };

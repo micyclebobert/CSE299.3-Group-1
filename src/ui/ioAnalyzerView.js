@@ -19,7 +19,7 @@ function asArray(value) {
   return Array.isArray(value) ? value : [];
 }
 
-export function initIOAnalyzerView(app, ioInputRowsEl, ioOutputRowsEl, ioOutputEl) {
+export function ioAnalyzerView(app, ioInputRowsEl, ioOutputRowsEl, ioOutputEl) {
   function boundaryState(boundary, step, stepTrace) {
     if (!stepTrace) return undefined;
     if (typeof app.getStateAtStep === 'function') {
@@ -152,4 +152,3 @@ export function initIOAnalyzerView(app, ioInputRowsEl, ioOutputRowsEl, ioOutputE
   }
 }
 
-export { initIOAnalyzerView as ioAnalyzerView };

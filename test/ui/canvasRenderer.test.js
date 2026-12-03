@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
-import { initCanvasRenderer } from '../../src/ui/canvasRenderer.js';
+import { canvasRenderer } from '../../src/ui/canvasRenderer.js';
 
 function makeElement() {
   const listeners = new Map();
@@ -81,7 +81,7 @@ test('initCanvasRenderer registers onRender callback and sizes canvas', () => {
   const canvas = makeElement();
   const ctx = canvas.ctx;
   const app = buildApp();
-  initCanvasRenderer(app, canvas, ctx);
+  canvasRenderer(app, canvas, ctx);
   ok(app.last(), 'onRender callback registered');
   app.trigger();
   strictEqual(canvas.width, 680, 'canvas width set from css rect');
@@ -93,7 +93,7 @@ test('initCanvasRenderer renders empty circuit without throwing', () => {
   const canvas = makeElement();
   const ctx = canvas.ctx;
   const app = buildApp();
-  initCanvasRenderer(app, canvas, ctx);
+  canvasRenderer(app, canvas, ctx);
   app.trigger();
   ok(true, 'empty circuit render did not throw');
 });

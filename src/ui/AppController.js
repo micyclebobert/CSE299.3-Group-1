@@ -1,11 +1,11 @@
 import { encode as urlEncode, decode as urlDecode } from '../circuit/URLCodec.js';
 import { evaluate as evaluateLimits, MAX_EPHEMERAL_QUBITS } from '../sim/limits.js';
-import { appControllerPlacement } from './AppControllerPlacement.js';
-import { appControllerGates } from './AppControllerGates.js';
-import { appControllerStructure } from './AppControllerStructure.js';
-import { appControllerDebugger } from './AppControllerDebugger.js';
-import { appControllerInspector } from './AppControllerInspector.js';
-import { appControllerShots } from './AppControllerShots.js';
+import { AppControllerPlacement } from './AppControllerPlacement.js';
+import { AppControllerGates } from './AppControllerGates.js';
+import { AppControllerStructure } from './AppControllerStructure.js';
+import { AppControllerDebugger } from './AppControllerDebugger.js';
+import { AppControllerInspector } from './AppControllerInspector.js';
+import { AppControllerShots } from './AppControllerShots.js';
 export class AppController {
   // Properties prefixed with `_` are private and must not be accessed directly
   // from browser views or tests. Use the public getters below instead.
@@ -387,4 +387,4 @@ export class AppController {
   }
   setStatus(msg) { this._status(msg); }
 }
-Object.assign(AppController.prototype, appControllerPlacement, appControllerGates, appControllerStructure, appControllerDebugger, appControllerInspector, appControllerShots);
+Object.assign(AppController.prototype, AppControllerPlacement, AppControllerGates, AppControllerStructure, AppControllerDebugger, AppControllerInspector, AppControllerShots);

@@ -9,7 +9,7 @@
 
 const LS_KEY = 'simqc-circuit-v1';
 
-export function initStorageAndHash(app, codeEl) {
+export function BrowserUIStorage(app, codeEl) {
   function setShareUrl(appInstance) {
     const shareUrlEl = document.getElementById('share-url');
     if (!shareUrlEl) return;
@@ -252,5 +252,3 @@ export function initStorageAndHash(app, codeEl) {
   return { saveToLocalStorage, loadFromLocalStorage, resetLocalStorage, loadHashCircuit, setShareUrl, setExportCode };
 }
 
-export { initStorageAndHash as browserUiStorage };
-export { initStorageAndHash as BrowserUIStorage };

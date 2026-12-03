@@ -22,10 +22,10 @@ globalThis.document = {
 };
 globalThis.location = { hash: '', origin: 'http://localhost/', pathname: '/' };
 
-import { initIOAnalyzer } from '../../src/ui/BrowserUIO.js';
+import { BrowserUIO } from '../../src/ui/BrowserUIO.js';
 
 test('initIOAnalyzer is a function', () => {
-  strictEqual(typeof initIOAnalyzer, 'function');
+  strictEqual(typeof BrowserUIO, 'function');
 });
 
 test('initIOAnalyzer with unavailable ioAnalyzer disables the button', () => {
@@ -36,7 +36,7 @@ test('initIOAnalyzer with unavailable ioAnalyzer disables the button', () => {
   const btn = { disabled: false };
   const original = globalThis.document.getElementById;
   globalThis.document.getElementById = (id) => (id === 'btn-analyze' ? btn : original.call(globalThis.document, id));
-  initIOAnalyzer(app, ioInputRowsEl, ioOutputRowsEl, ioOutputEl);
+  BrowserUIO(app, ioInputRowsEl, ioOutputRowsEl, ioOutputEl);
   globalThis.document.getElementById = original;
   strictEqual(btn.disabled, true);
   strictEqual(ioOutputEl.textContent, 'I/O Analyzer unavailable.');

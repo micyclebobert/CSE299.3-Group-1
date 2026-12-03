@@ -8,7 +8,7 @@ import { Serializer } from '../circuit/Serializer.js';
 import { Gate, GateColumn } from '../circuit/GateColumn.js';
 import { findGate, isParameterized, gateParameterBounds } from '../editor/gatePalette.js';
 
-export const appControllerGates = {
+export const AppControllerGates = {
   applyCircuit(circuit) {
     const limitStatus = this.getQubitLimitStatus(circuit.numQubits);
     if (!limitStatus.allowed) {
@@ -391,5 +391,3 @@ export const appControllerGates = {
     return { conflict: false };
   },
 };
-export { appControllerGates as gatesMethods };
-export { appControllerGates as AppControllerGates };

@@ -62,14 +62,14 @@ const interaction = {
   cancel() {},
 };
 
-import { initCanvasInteraction } from '../../src/ui/BrowserUICanvas.js';
+import { BrowserUICanvas } from '../../src/ui/BrowserUICanvas.js';
 
 test('initCanvasInteraction is a function', () => {
-  strictEqual(typeof initCanvasInteraction, 'function');
+  strictEqual(typeof BrowserUICanvas, 'function');
 });
 
 test('initCanvasInteraction returns object with expected methods', () => {
-  const result = initCanvasInteraction(app, canvas, interaction, () => {});
+  const result = BrowserUICanvas(app, canvas, interaction, () => {});
   ok(result);
   strictEqual(typeof result.updateDragFeedback, 'function');
   strictEqual(typeof result.applyZoomPan, 'function');
@@ -79,6 +79,6 @@ test('initCanvasInteraction returns object with expected methods', () => {
 });
 
 test('initCanvasInteraction without canvas returns empty object', () => {
-  const noCanvas = initCanvasInteraction(app, undefined, interaction, () => {});
+  const noCanvas = BrowserUICanvas(app, undefined, interaction, () => {});
   strictEqual(Object.keys(noCanvas).length, 0);
 });
