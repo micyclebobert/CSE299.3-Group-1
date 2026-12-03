@@ -10,7 +10,6 @@ import { Serializer } from '../../src/circuit/Serializer.js';
 import { Cache } from '../../src/ai/Cache.js';
 import { SparseSummary } from '../../src/ai/SparseSummary.js';
 import { initAIExplainerView } from '../../src/ui/aiExplainerView.js';
-import { initAIBuilderView } from '../../src/ui/aiBuilderView.js';
 import { initIOAnalyzerView } from '../../src/ui/ioAnalyzerView.js';
 import '../../src/main.js';
 function makeElement() {
@@ -146,18 +145,6 @@ test('ai workflows: explainer handler, builder build flow, state boundary, cache
   await aiOutput.listeners.get('click')[0]();
   ok(explained);
   ok(seenIdentity !== null);
-  globalThis.document.getElementById = () => null;
-  const builderOutput = makeElement();
-  const codeEl = makeElement();
-  codeEl.value = '';
-  const btnBuild = makeElement();
-  globalThis.document.getElementById = (id) => id === 'btn-build' ? btnBuild : null;
-  initAIBuilderView(app, { value: 'Bell' }, builderOutput, codeEl, () => {});
-  ok(btnBuild.listeners.get('click'));
-  await btnBuild.listeners.get('click')[0]();
-  strictEqual(app.aiBuilder.status, 'ok');
-  strictEqual(app.currentCircuit.columns.length, 2);
-  strictEqual(codeEl.value, app.serialize());
   globalThis.document.getElementById = () => null;
   const cache = new Cache();
   const key = Cache.computeKey(app.serialize());

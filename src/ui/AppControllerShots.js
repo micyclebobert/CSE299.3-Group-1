@@ -43,3 +43,4 @@ export const appControllerShots = {
   },
 };
 export { appControllerShots as shotsMethods };
+export { appControllerShots as AppControllerShots };

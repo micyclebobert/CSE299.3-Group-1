@@ -392,3 +392,4 @@ export const appControllerGates = {
   },
 };
 export { appControllerGates as gatesMethods };
+export { appControllerGates as AppControllerGates };

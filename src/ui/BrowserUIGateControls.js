@@ -277,3 +277,4 @@ export function initGateControls(app, propsEl) {
 }
 
 export { initGateControls as gateControls };
+export { initGateControls as BrowserUIGateControls };

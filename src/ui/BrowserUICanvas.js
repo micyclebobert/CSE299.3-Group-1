@@ -252,3 +252,4 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
 }
 
 export { initCanvasInteraction as browserUiCanvas };
+export { initCanvasInteraction as BrowserUICanvas };

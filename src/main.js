@@ -76,15 +76,21 @@ seal();
 // history. All are pure (DOM-free) and constructible in bare Node.js.
 // ---------------------------------------------------------------------------
 
-const panelModel = new PanelModel({ viewport: { x: 0, y: 0, w: 1200, h: 800 } });
-panelModel.addRegion(new PanelRegion({ id: PANEL_LEFT, rect: { x: 0, y: 0, w: 260, h: 800 }, zIndex: 0 }));
-panelModel.addRegion(new PanelRegion({ id: PANEL_MAIN, rect: { x: 260, y: 0, w: 680, h: 660 }, zIndex: 0 }));
-panelModel.addRegion(new PanelRegion({ id: PANEL_RIGHT, rect: { x: 940, y: 0, w: 260, h: 800 }, zIndex: 0 }));
-panelModel.addRegion(new PanelRegion({ id: PANEL_BOTTOM, rect: { x: 0, y: 660, w: 1200, h: 140 }, zIndex: 0 }));
-
-const history = new History();
-const interaction = new Interaction();
-const catalog = gateCatalog();
+// Created per call (no module-level mutable state); the browser entry builds exactly one.
+export function createShell() {
+  const panelModel = new PanelModel({ viewport: { x: 0, y: 0, w: 1200, h: 800 } });
+  panelModel.addRegion(new PanelRegion({ id: PANEL_LEFT, rect: { x: 0, y: 0, w: 260, h: 800 }, zIndex: 0 }));
+  panelModel.addRegion(new PanelRegion({ id: PANEL_MAIN, rect: { x: 260, y: 0, w: 680, h: 660 }, zIndex: 0 }));
+  panelModel.addRegion(new PanelRegion({ id: PANEL_RIGHT, rect: { x: 940, y: 0, w: 260, h: 800 }, zIndex: 0 }));
+  panelModel.addRegion(new PanelRegion({ id: PANEL_BOTTOM, rect: { x: 0, y: 660, w: 1200, h: 140 }, zIndex: 0 }));
+  return {
+    panelModel,
+    history: new History(),
+    interaction: new Interaction(),
+    catalog: gateCatalog(),
+    cache: Cache ? new Cache() : null,
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Discardable feature leaves are loaded dynamically with try/catch so a
@@ -131,8 +137,6 @@ const AIBuilderUI = registry ? await registry.get('AIBuilderUI') : undefined;
 const IOAnalyzerUI = registry ? await registry.get('IOAnalyzerUI') : undefined;
 const Cache = registry ? await registry.get('Cache') : undefined;
 
-const cache = Cache ? new Cache() : null;
-
 // ---------------------------------------------------------------------------
 // Application entry point (browser / CLI wiring would go here).
 // ---------------------------------------------------------------------------
@@ -143,7 +147,6 @@ export { registerFixedGate, registerParameterizedGate, seal, listGates, getGate,
 // UI shell exports (browser entry point consumes these).
 // ---------------------------------------------------------------------------
 
-export { panelModel, history, interaction, catalog, cache };
 export { URLCodec };
 export { theme, themeCssVariables, CATEGORY_CORE, CATEGORY_EXTENSIONS, CATEGORY_SUBCIRCUITS };
 export { gateArity, gateControlCount, gateNeedsTarget2 };

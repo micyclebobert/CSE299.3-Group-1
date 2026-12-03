@@ -8,3 +8,4 @@ export function initPanelView(panelModel) {
     });
   });
 }
+export { initPanelView as panelView };

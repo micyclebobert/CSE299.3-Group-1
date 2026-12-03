@@ -127,3 +127,4 @@ export function initLayout({ app, panelModel, renderInspector }) {
 
   return { applyLayout };
 }
+export { initLayout as layout };

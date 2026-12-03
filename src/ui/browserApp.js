@@ -1,5 +1,5 @@
 import { AppController } from './AppController.js';
-import { theme, themeCssVariables, panelModel, history, interaction, catalog, Inspector, Debugger, DebuggerUI, AIBuilderUI, IOAnalyzerUI, AIExplainer, SparseSummary, cache } from '../main.js';
+import { theme, themeCssVariables, createShell, Inspector, Debugger, DebuggerUI, AIBuilderUI, IOAnalyzerUI, AIExplainer, SparseSummary } from '../main.js';
 import { PANEL_LEFT, PANEL_MAIN, PANEL_RIGHT, PANEL_BOTTOM } from './panels.js';
 import { initLayout } from './layout.js';
 import { isEditableTarget } from './isEditableTarget.js';
@@ -17,7 +17,6 @@ import { initIOAnalyzer } from './BrowserUIO.js';
 import { initAIViews } from './BrowserUIAI.js';
 import { initStorageAndHash } from './BrowserUIStorage.js';
 import { initGateControls } from './BrowserUIGateControls.js';
-import { initSubcircuits } from './BrowserUISubcircuits.js';
 import { initCircuitLibrary } from './BrowserUICircuitLibrary.js';
 import { appControllerShots } from './AppControllerShots.js';
 
@@ -28,6 +27,7 @@ import { appControllerShots } from './AppControllerShots.js';
 // ---------------------------------------------------------------------------
 
 export function browserApp() {
+  const { panelModel, history, interaction, catalog, cache } = createShell();
   for (const [name, value] of Object.entries(themeCssVariables)) {
     document.documentElement.style.setProperty(name, value);
   }
@@ -74,9 +74,6 @@ export function browserApp() {
 
   const gatePropsEl = document.getElementById('gate-properties');
   const gateControls = initGateControls(app, gatePropsEl);
-
-  const paletteEl2 = document.getElementById('gate-palette');
-  initSubcircuits(app, paletteEl2);
 
   app.onInspector(() => { if (viewRefs.histogramView) { viewRefs.histogramView.setBoundary({ step: app.getCurrentStep() }); } viewRefs.renderInspector(); });
 

@@ -185,3 +185,4 @@ export const appControllerDebugger = {
   isAtEnd() { return this._stepTrace ? this._stepTrace.step >= this._stepTrace.scheduleLength : true; },
 };
 export { appControllerDebugger as debuggerMethods };
+export { appControllerDebugger as AppControllerDebugger };

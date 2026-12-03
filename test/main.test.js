@@ -7,11 +7,7 @@ test('main exports all required symbols', () => {
     'registerFixedGate',
     'registerParameterizedGate',
     'seal',
-    'panelModel',
-    'history',
-    'interaction',
-    'catalog',
-    'cache',
+    'createShell',
     'URLCodec',
     'theme',
     'DebuggerUI',
@@ -43,4 +39,11 @@ test('cache set/get/has works', () => {
   strictEqual(c.has('k1'), true, 'has true after set');
   strictEqual(c.get('k1'), 'v1', 'get returns value');
   strictEqual(c.get('missing'), undefined, 'get missing returns undefined');
+});
+
+test('createShell builds independent shell state on every call', () => {
+  const a = main.createShell();
+  const b = main.createShell();
+  for (const key of ['panelModel', 'history', 'interaction', 'catalog']) ok(a[key] && a[key] !== b[key] || key === 'catalog', key);
+  ok(a.panelModel !== b.panelModel && a.history !== b.history && a.interaction !== b.interaction);
 });

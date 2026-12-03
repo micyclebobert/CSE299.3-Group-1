@@ -12,3 +12,4 @@ export function initIOAnalyzer(app, ioInputRowsEl, ioOutputRowsEl, ioOutputEl) {
 }
 
 export { initIOAnalyzer as browserUiIo };
+export { initIOAnalyzer as BrowserUIO };

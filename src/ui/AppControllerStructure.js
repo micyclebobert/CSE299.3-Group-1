@@ -195,3 +195,4 @@ export const appControllerStructure = {
   },
 };
 export { appControllerStructure as structureMethods };
+export { appControllerStructure as AppControllerStructure };

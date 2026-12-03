@@ -210,3 +210,4 @@ export const appControllerPlacement = {
   },
 };
 export { appControllerPlacement as placementMethods };
+export { appControllerPlacement as AppControllerPlacement };

@@ -383,3 +383,16 @@ test('previewPlacementConflict reports occupied rows without changing the circui
   strictEqual(app.previewPlacementConflict(app.findEntry('X'), 0, 5), true);
   strictEqual(app.currentCircuit, before);
 });
+test('placeGateAt rejects invalid coordinates and padding matches the drop path', () => {
+  const { app } = buildApp();
+  const before = app.currentCircuit;
+  for (const [c, r] of [[-1, 0], [NaN, 0], [Infinity, 0], [0.5, 0], [0, NaN], [0, 0.5], [0, -1], [0, app.numQubits]]) {
+    strictEqual(app.placeGateAt(c, r, 'H').conflict, true, `column=${c} row=${r}`);
+  }
+  ok(app.currentCircuit.isEqualTo(before));
+  const [a, b] = [buildApp().app, buildApp().app];
+  a.placeGateAt(4, 0, 'H');
+  b.placeGateFromCell({ column: 4, row: 0 }, b.findEntry('H'));
+  strictEqual(a.currentCircuit.columns.length, 5);
+  ok(a.currentCircuit.isEqualTo(b.currentCircuit));
+});

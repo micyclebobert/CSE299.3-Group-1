@@ -252,3 +252,4 @@ export function initStorageAndHash(app, codeEl) {
 }
 
 export { initStorageAndHash as browserUiStorage };
+export { initStorageAndHash as BrowserUIStorage };

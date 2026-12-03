@@ -59,3 +59,4 @@ export const appControllerInspector = {
   },
 };
 export { appControllerInspector as inspectorMethods };
+export { appControllerInspector as AppControllerInspector };

@@ -126,3 +126,4 @@ export function initDebuggerPredicates(app, containerEl) {
 }
 
 export { initDebuggerPredicates as debuggerPredicates };
+export { initDebuggerPredicates as BrowserUIDebuggerPredicates };

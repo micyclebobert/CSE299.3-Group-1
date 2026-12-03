@@ -210,3 +210,4 @@ export function initTabStrips(stripIds, onTabShow) {
 }
 
 export { initTabStrips as browserUiTabs };
+export { initTabStrips as BrowserUITabs };

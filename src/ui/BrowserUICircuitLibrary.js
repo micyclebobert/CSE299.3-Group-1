@@ -291,3 +291,4 @@ export function initCircuitLibrary(app, { refresh = () => {}, clearSelection = (
   updateLabel();
   return { updateLabel, isDirty, newCircuit, save, open, openBuiltin, remove };
 }
+export { initCircuitLibrary as BrowserUICircuitLibrary };

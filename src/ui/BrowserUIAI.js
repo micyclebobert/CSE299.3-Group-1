@@ -144,3 +144,4 @@ export function initAIViews(app, aiOutputEl, aiPromptEl, builderOutputEl, builde
 }
 
 export { initAIViews as browserUiAi };
+export { initAIViews as BrowserUIAI };
