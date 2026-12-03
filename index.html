@@ -52,7 +52,8 @@
     textarea { width: 100%; height: 140px; background: var(--simqc-panel-raised); border: 1px solid var(--simqc-border); border-radius: 3px; color: var(--simqc-foreground); font: inherit; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; padding: 6px; resize: vertical; }
     .row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
     .small { font-size: 11px; color: var(--simqc-text-muted); }
-    .panel-toggle { font-size: 10px; padding: 2px 6px; }
+    .panel-toggles { display: inline-flex; gap: 2px; margin-right: 8px; }
+    .panel-toggle { font-size: 13px; line-height: 1; padding: 4px 7px; }
     .ai-section { margin-top: 8px; border: 1px solid var(--simqc-border); border-radius: 3px; padding: 6px; background: var(--simqc-panel-raised); }
     .ai-section .panel-title { font-size: 11px; border-bottom: none; padding-bottom: 0; margin-bottom: 4px; }
     .ai-output { margin-top: 4px; font-size: 11px; font-family: ui-monospace, monospace; word-break: break-all; max-height: 120px; overflow-y: auto; }
@@ -74,12 +75,14 @@
     .localstorage-section .panel-title { font-size: 11px; border-bottom: none; padding-bottom: 0; margin-bottom: 4px; }
     .drop-target { outline: 2px solid var(--simqc-accent); outline-offset: -2px; }
     .ghost { opacity: 0.55; pointer-events: none; }
-    .panel.collapsed > *:not(.panel-title) { display: none; }
-    .panel.collapsed { padding: 2px; gap: 0; min-height: 0; overflow: hidden; }
-    .panel.collapsed .panel-title { display: flex; }
-    .panel.collapsed .panel-toggle { visibility: visible; opacity: 1; }
-    .panel.collapsed .panel-toggle::before { content: '▸'; }
-    .panel.collapsed .panel-toggle::after { content: ''; }
+    .doc-name { text-transform: none; letter-spacing: 0; color: var(--simqc-foreground); }
+    .save-dialog { margin: auto; min-width: 340px; max-width: 460px; background: var(--simqc-panel); color: var(--simqc-foreground); border: 1px solid var(--simqc-border-strong); border-radius: 4px; padding: 12px; }
+    .save-dialog::backdrop { background: var(--simqc-background); opacity: 0.6; }
+    .save-dialog p { margin-bottom: 10px; }
+    .save-dialog .field input { width: 100%; }
+    .dialog-actions { justify-content: flex-end; margin: 8px 0 0; }
+    .panel.collapsed > * { display: none; }
+    .panel.collapsed { padding: 0; gap: 0; min-height: 0; overflow: hidden; }
     .resize-handle { position: absolute; z-index: 50; background: var(--simqc-border); }
     .resize-handle:hover { background: var(--simqc-accent); }
     .resize-handle.ew { cursor: ew-resize; width: 4px; top: 0; bottom: 0; }
@@ -109,7 +112,7 @@
 <body>
   <div id="app">
     <aside class="panel left" id="panel-left" aria-label="Gate Palette panel">
-      <div class="panel-title" role="tab" id="tab-left" aria-controls="panel-left" aria-selected="true" tabindex="0">Gate Palette <button class="panel-toggle" data-toggle="left" aria-label="Collapse Gate Palette panel">▾</button></div>
+      <div class="panel-title" role="tab" id="tab-left" aria-controls="panel-left" aria-selected="true" tabindex="0">Gate Palette</div>
       <div id="gate-palette" class="muted" role="region" aria-label="Gate Palette">Loading gates…</div>
       <div id="gate-properties" class="gate-props" style="margin-top:8px;border:1px solid var(--simqc-border);border-radius:3px;padding:6px;background:var(--simqc-panel-raised);display:none;">
         <div class="panel-title">Gate Properties</div>
@@ -131,8 +134,13 @@
     <div class="resize-handle ew" id="resize-main-right"></div>
     <section class="panel main" id="panel-main" aria-label="Circuit Editor panel">
       <div class="panel-title" style="display:flex;justify-content:space-between;align-items:center;" role="tab" id="tab-main" aria-controls="panel-main" aria-selected="true" tabindex="0">
-        Circuit Editor
+        <span>Circuit Editor <span id="doc-name" class="doc-name"></span></span>
     <div class="toolbar" style="margin-left:auto;">
+      <span class="panel-toggles" role="group" aria-label="Toggle panels">
+        <button class="panel-toggle selected" data-toggle="left" title="Toggle Gate Palette" aria-label="Toggle Gate Palette panel">◧</button>
+        <button class="panel-toggle selected" data-toggle="bottom" title="Toggle Inspector" aria-label="Toggle Inspector panel">⬓</button>
+        <button class="panel-toggle selected" data-toggle="right" title="Toggle Code &amp; AI" aria-label="Toggle Code &amp; AI panel">◨</button>
+      </span>
       <button id="btn-simulate">Simulate</button>
       <button id="btn-reset">Reset</button>
       <button id="btn-add-row">+ Row</button>
@@ -140,7 +148,8 @@
       <button id="btn-add-col">+ Col</button>
       <button id="btn-remove-col">− Col</button>
       <button id="btn-clear">Clear Circuit</button>
-      <button id="btn-new-circuit">New Circuit</button>
+      <button id="btn-new-circuit" title="Start a new circuit (prompts to save the current one)">New Circuit</button>
+      <button id="btn-save-circuit" title="Save as a subcircuit (Ctrl+S)">Save</button>
       <button id="btn-undo" title="Undo">↶</button>
       <button id="btn-redo" title="Redo">↷</button>
     </div>
@@ -149,7 +158,7 @@
     </section>
     <aside class="panel right" id="panel-right" aria-label="Code & AI panel">
       <div class="panel-title" style="display:flex;justify-content:space-between;align-items:center;" role="tab" id="tab-right" aria-controls="panel-right" aria-selected="true" tabindex="0">
-        Code & AI <button class="panel-toggle" data-toggle="right" aria-label="Collapse Code & AI panel">▾</button>
+        Code & AI
       </div>
       <div class="tab-strip" id="code-ai-tab-strip" role="tablist" aria-label="Code and AI tabs">
         <button class="tab active" data-tab="canonical" role="tab" aria-selected="true" aria-controls="tab-canonical" tabindex="0">Canonical JSON</button>
@@ -227,14 +236,17 @@
         <button id="btn-layout-save">Save Layout</button>
         <button id="btn-layout-load">Load Layout</button>
         <button id="btn-localstorage-reset">Reset Circuit</button>
-        <div class="small">Persisted data (circuit and layout) remains in browser localStorage only and is not sent to any server.</div>
+        <button id="btn-subcircuits-export">Export Subcircuits</button>
+        <button id="btn-subcircuits-import">Import Subcircuits</button>
+        <input id="subcircuits-file" type="file" accept=".json" hidden aria-label="Import subcircuit library file">
+        <div class="small">Persisted data (circuit, layout and saved subcircuits) remains in browser localStorage only and is not sent to any server.</div>
       </div>
     </aside>
     <div class="resize-handle ns" id="resize-main-bottom"></div>
     <aside class="panel bottom" id="panel-bottom" aria-label="Inspector panel">
       <div class="panel-head">
         <div class="panel-title" role="tab" id="tab-bottom" aria-controls="panel-bottom" aria-selected="true" tabindex="0">
-          Inspector <button class="panel-toggle" data-toggle="bottom" aria-label="Collapse Inspector panel">▾</button>
+          Inspector
         </div>
         <div class="tab-strip" id="tab-strip" role="tablist" aria-label="Inspector tabs">
           <button class="tab active" data-tab="state" role="tab" aria-selected="true" aria-controls="tab-state" tabindex="0">State</button>
@@ -251,6 +263,20 @@
       <div id="status" class="status" role="status" aria-live="polite"></div>
     </aside>
   </div>
+
+  <dialog id="save-dialog" class="save-dialog" aria-labelledby="save-dialog-title">
+    <form method="dialog">
+      <div class="panel-title" id="save-dialog-title">Save circuit</div>
+      <p class="muted" id="save-dialog-message"></p>
+      <div class="field"><label for="save-dialog-name" class="toolbar-label">Name:</label><input id="save-dialog-name" type="text" autocomplete="off" placeholder="e.g. My Oracle"></div>
+      <div id="save-dialog-error" class="copy-feedback" aria-live="polite"></div>
+      <div class="row dialog-actions">
+        <button value="save" id="save-dialog-save" class="selected">Save</button>
+        <button value="discard" id="save-dialog-discard">Discard</button>
+        <button value="cancel" formnovalidate>Cancel</button>
+      </div>
+    </form>
+  </dialog>
 
   <script type="module">
     import { browserApp } from './src/ui/browserApp.js';

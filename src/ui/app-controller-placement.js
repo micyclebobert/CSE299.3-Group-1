@@ -29,7 +29,7 @@ export const appControllerPlacement = {
       this._status(`Invalid placement coordinates column=${column} row=${row}.`);
       return { conflict: true, reason: 'coordinate out of range' };
     }
-    if (isSubcircuit(entry.name)) {
+    if (entry.subcircuit === true || isSubcircuit(entry.name)) {
       return this.placeSubcircuitAt(column, row, entry);
     }
     this._interaction.snap(cell.x, cell.y, { colPitch: 80, rowPitch: 48, colOffset: 80, rowOffset: 20 });

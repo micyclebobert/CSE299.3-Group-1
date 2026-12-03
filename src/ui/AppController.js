@@ -18,6 +18,7 @@ export class AppController {
     this._history = history;
     this._interaction = interaction;
     this._catalog = catalog;
+    this._userEntries = [];
     this._theme = theme;
     this._Inspector = Inspector;
     this._Debugger = Debugger || null;
@@ -170,6 +171,9 @@ export class AppController {
   get numQubits() { return this._currentCircuit ? this._currentCircuit.numQubits : 0; }
   get shots() { return this._shots; }
   get catalog() { return this._catalog; }
+  allEntries() { return [...this._catalog, ...this._userEntries]; }
+  findEntry(name) { return this.allEntries().find((e) => e.name === name) ?? null; }
+  setUserEntries(entries) { this._userEntries = [...entries]; this._renderPalette(); }
   get canUndo() { return this._history.canUndo(); }
   get canRedo() { return this._history.canRedo(); }
   // aiBuilder/ioAnalyzer/cache are feature instances with their own controlled APIs.
@@ -226,7 +230,7 @@ export class AppController {
   _renderPalette() {
     this._paletteEl.textContent = '';
     const byCat = new Map();
-    for (const entry of this._catalog) {
+    for (const entry of this.allEntries()) {
       if (!byCat.has(entry.category)) byCat.set(entry.category, []);
       byCat.get(entry.category).push(entry);
     }
@@ -246,6 +250,7 @@ export class AppController {
           entry.parameterized ? ` \u2022 \u03b8=${entry.defaultTheta.toFixed(2)}rad` : ''
         }`;
         btn.dataset.name = entry.name;
+        if (entry.user) btn.title = `${entry.label} \u2022 ${entry.arity} rows \u2022 double-click to edit, right-click to delete`;
         row.appendChild(btn);
       }
       this._paletteEl.appendChild(row);
@@ -256,7 +261,7 @@ export class AppController {
       const btn = ev.target.closest('button[data-name]');
       if (!btn) return;
       const name = btn.dataset.name;
-      const entry = this._catalog.find((e) => e.name === name);
+      const entry = this.findEntry(name);
       if (!entry) return;
       this._selectedEntry = entry;
     });

@@ -16,6 +16,7 @@ import { initAIViews } from './browser-ui-ai.js';
 import { initStorageAndHash } from './browser-ui-storage.js';
 import { initGateControls } from './browser-ui-gate-controls.js';
 import { initSubcircuits } from './browser-ui-subcircuits.js';
+import { initCircuitLibrary } from './browser-ui-circuit-library.js';
 import { appControllerShots } from './app-controller-shots.js';
 
 // ---------------------------------------------------------------------------
@@ -84,7 +85,7 @@ export function browserApp() {
   const storage = initStorageAndHash(app, codeEl);
 
   if (codeEl) {
-    app.onCode(() => { codeEl.value = app.serialize(); });
+    app.onCode(() => { codeEl.value = app.serialize(); if (viewRefs.library) viewRefs.library.updateLabel(); });
 
     codeEl.addEventListener('keydown', (ev) => {
       if (ev.key === 'Enter' && !ev.shiftKey) {
@@ -176,6 +177,7 @@ export function browserApp() {
         } else {
           panel.classList.add('collapsed');
         }
+        for (const btn of document.querySelectorAll('button[data-toggle="' + id + '"]')) btn.classList.toggle('selected', region.visible);
       }
     }
     app.draw();
@@ -263,7 +265,6 @@ export function browserApp() {
   const btnAddCol = document.getElementById('btn-add-col');
   const btnRemoveCol = document.getElementById('btn-remove-col');
   const btnClear = document.getElementById('btn-clear');
-  const btnNewCircuit = document.getElementById('btn-new-circuit');
 
   if (btnAddRow) {
     btnAddRow.addEventListener('click', () => { const r = app.addQubitRow(); if (!r.conflict) refresh(); });
@@ -290,13 +291,7 @@ export function browserApp() {
   if (btnClear) {
     btnClear.addEventListener('click', () => { app.clearCircuit(); refresh(); });
   }
-  if (btnNewCircuit) {
-    btnNewCircuit.addEventListener('click', () => {
-      const n = app.numQubits || 2;
-      app.newCircuit(n);
-      refresh();
-    });
-  }
+  viewRefs.library = initCircuitLibrary(app, { refresh, clearSelection: () => clearPaletteSelection() });
 
   const shotsInput = document.getElementById('shots-input');
   if (shotsInput) {
