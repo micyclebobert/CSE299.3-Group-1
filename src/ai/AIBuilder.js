@@ -190,42 +190,55 @@ function extractJson(text) {
     if (genericFence) candidate = genericFence[1];
   }
 
-  const start = candidate.indexOf('{');
-  if (start === -1) {
-    throw new SyntaxError('no JSON object found in model output');
-  }
-
-  let depth = 0;
-  let inString = false;
-  let escape = false;
-  for (let i = start; i < candidate.length; i += 1) {
-    const ch = candidate[i];
-    if (escape) {
-      escape = false;
-      continue;
+  let searchFrom = 0;
+  while (true) {
+    const openIdx = candidate.indexOf('{', searchFrom);
+    if (openIdx === -1) {
+      throw new SyntaxError('no JSON object found in model output');
     }
-    if (inString) {
-      if (ch === '\\') {
-        escape = true;
-      } else if (ch === '"') {
-        inString = false;
+    let depth = 0;
+    let inString = false;
+    let escape = false;
+    let endIdx = -1;
+    for (let i = openIdx; i < candidate.length; i += 1) {
+      const ch = candidate[i];
+      if (escape) {
+        escape = false;
+        continue;
       }
-      continue;
-    }
-    if (ch === '"') {
-      inString = true;
-      continue;
-    }
-    if (ch === '{') {
-      depth += 1;
-      continue;
-    }
-    if (ch === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        return JSON.parse(candidate.slice(start, i + 1));
+      if (inString) {
+        if (ch === '\\') {
+          escape = true;
+        } else if (ch === '"') {
+          inString = false;
+        }
+        continue;
+      }
+      if (ch === '"') {
+        inString = true;
+        continue;
+      }
+      if (ch === '{') {
+        depth += 1;
+        continue;
+      }
+      if (ch === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          endIdx = i;
+          break;
+        }
       }
     }
+    if (endIdx !== -1) {
+      try {
+        return JSON.parse(candidate.slice(openIdx, endIdx + 1));
+      } catch {
+        searchFrom = openIdx + 1;
+        continue;
+      }
+    }
+    break;
   }
   throw new SyntaxError('unbalanced braces in model output');
 }

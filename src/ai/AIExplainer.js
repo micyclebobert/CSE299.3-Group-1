@@ -341,7 +341,7 @@ export class AIExplainer {
       }
       for (const m of models) {
         try {
-          const result = await callOllami(prompt, { model: m });
+          const result = await callOllami(prompt, { model: m, num_ctx: options.num_ctx });
           if (cacheKey !== null) {
             cache.set(cacheKey, result);
           }
