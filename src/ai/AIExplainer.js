@@ -93,6 +93,8 @@ function buildPrompt(instructions, summaries, numQubits) {
   return lines.join('\n');
 }
 
+const OLLAMA_TIMEOUT_MS = 120000;
+
 /**
  * Call Ollama chat API and return the assistant's message content.
  * Throws on network or parse failure so the caller can fall back.
@@ -106,6 +108,7 @@ async function callOllama(prompt, options = {}) {
   const model = options.model || DEFAULT_MODEL;
   const res = await fetch(OLLAMA_CHAT_ENDPOINT, {
     method: 'POST',
+    signal: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(OLLAMA_TIMEOUT_MS) : undefined,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model,

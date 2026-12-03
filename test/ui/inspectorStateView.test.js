@@ -87,3 +87,18 @@ test('renderState renders amplitudes table, probabilities table and chart', () =
   ok(container.innerHTML.includes('<canvas'), 'chart canvas present');
   ok(container.innerHTML.includes('Phase'), 'phase column present');
 });
+
+test('state tables list at most 16 rows ranked by probability and note the remainder', () => {
+  const count = 40;
+  const amps = Array.from({ length: count }, (_, i) => ({ index: i, re: 0, im: 0, prob: (i + 1) / 820 }));
+  const app = {
+    amplitudes: () => amps,
+    ketLabels: () => amps.map((_, i) => `|${i}>`),
+  };
+  const view = initInspectorStateView(app, { innerHTML: '' });
+  const html = view.renderAmplitudes();
+  strictEqual((html.match(/★/g) || []).length, 16);
+  ok(html.indexOf('★|39>') < html.indexOf('★|38>'), 'highest probability first');
+  ok(html.includes('24 more'), 'remainder noted');
+  ok(!html.includes('</th></th>'), 'no stray closing tag');
+});

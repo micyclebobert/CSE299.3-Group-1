@@ -19,14 +19,18 @@ export const appControllerStructure = {
     const circuit = new Circuit({ numQubits, columns: [] });
     this._setCircuit(circuit);
     this._bumpDocumentEpoch();
-    if (this._AIBuilderUI) this._aiBuilder = new this._AIBuilderUI({ numQubits, cache: this._cache });
-    if (this._IOAnalyzerUI) this._ioAnalyzer = new this._IOAnalyzerUI({ numQubits, cache: this._cache });
-    this._syncAuxQubitCounts(circuit);
+    this._ensureAuxFeatures(numQubits);
     if (limitStatus.advisory) {
       this._status(limitStatus.advisory);
     } else {
       this._status('');
     }
+  },
+  // Created once; later circuit changes resize them (views keep their references).
+  _ensureAuxFeatures(numQubits) {
+    if (this._AIBuilderUI && !this._aiBuilder) this._aiBuilder = new this._AIBuilderUI({ numQubits, cache: this._cache });
+    if (this._IOAnalyzerUI && !this._ioAnalyzer) this._ioAnalyzer = new this._IOAnalyzerUI({ numQubits, cache: this._cache });
+    this._syncAuxQubitCounts(this._currentCircuit);
   },
   _setCircuit(circuit, { record = true } = {}) {
     if (!(circuit instanceof Circuit)) {
@@ -38,9 +42,12 @@ export const appControllerStructure = {
     // A running playback belongs to the old circuit.
     if (this._playInterval) { clearInterval(this._playInterval); this._playInterval = null; }
     this._currentCircuit = circuit;
+    this._heavyReadouts = false;
     const instructions = flattenCircuit(circuit);
     const schedule = scheduleColumns(instructions);
     this._stepTrace = new StepTrace(schedule, circuit.numQubits);
+    // Show the final state after every edit (up to 14 qubits); larger circuits wait for Simulate.
+    if (circuit.numQubits <= 14) this._stepTrace.seek(this._stepTrace.scheduleLength);
     this._columnOfStep = schedule.map((exec) => exec.instructions[0].column);
     if (this._Inspector) {
       this._inspector = new this._Inspector(this._stepTrace);
@@ -178,9 +185,7 @@ export const appControllerStructure = {
     const circuit = new Circuit({ numQubits, columns: [] });
     this._setCircuit(circuit);
     this._bumpDocumentEpoch();
-    if (this._AIBuilderUI) this._aiBuilder = new this._AIBuilderUI({ numQubits, cache: this._cache });
-    if (this._IOAnalyzerUI) this._ioAnalyzer = new this._IOAnalyzerUI({ numQubits, cache: this._cache });
-    this._syncAuxQubitCounts(circuit);
+    this._ensureAuxFeatures(numQubits);
     if (limitStatus.advisory) {
       this._status(limitStatus.advisory);
     } else {

@@ -85,3 +85,28 @@ test('Inspector: amplitudes includes correct probability for superposition', () 
   strictEqual(amps[0].re, SQRT2_INV, '|+> re[0] = 1/sqrt(2)');
   strictEqual(amps[0].im, 0, '|+> im[0] = 0');
 });
+
+test('topAmplitudes returns the k most probable states, ordered, with the populated total', () => {
+  const size = 8;
+  const re = new Float64Array(size);
+  const im = new Float64Array(size);
+  const weights = [0.1, 0, 0.4, 0.2, 0, 0.2, 0.05, 0.05];
+  weights.forEach((w, i) => { re[i] = Math.sqrt(w); });
+  const state = makeMockState(re, im, 3);
+  const inspector = new Inspector({ currentState: state });
+  const top = inspector.topAmplitudes(3);
+  deepStrictEqual(top.entries.map((e) => e.index), [2, 3, 5]);
+  strictEqual(top.total, 6);
+  strictEqual(top.size, size);
+  strictEqual(top.entries[0].label, '|010>');
+  ok(Math.abs(top.entries[0].prob - 0.4) < 1e-12);
+});
+
+test('densityMatrix gives populations and coherence of a single qubit in |+>', () => {
+  const re = new Float64Array([SQRT2_INV, SQRT2_INV]);
+  const im = new Float64Array(2);
+  const inspector = new Inspector({ currentState: makeMockState(re, im, 1) });
+  const rho = inspector.densityMatrix(0);
+  ok(Math.abs(rho.rho00 - 0.5) < 1e-12 && Math.abs(rho.rho11 - 0.5) < 1e-12);
+  ok(Math.abs(rho.re01 - 0.5) < 1e-12 && Math.abs(rho.im01) < 1e-12);
+});

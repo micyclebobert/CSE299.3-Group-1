@@ -25,13 +25,21 @@ export function initInspectorTabsView(app, tabStripEl, inspectorContentEl, { ren
   }
   tabStripEl.addEventListener('click', (ev) => {
     const tab = ev.target.closest('.tab[data-tab]');
-    if (!tab) return;
-    tabStripEl.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
+    if (!tab || tab.classList.contains('tab-more')) return;
+    tabStripEl.querySelectorAll('.tab:not(.tab-more)').forEach((t) => t.classList.remove('active'));
     tab.classList.add('active');
     activeTab = tab.dataset.tab;
     renderInspector();
   });
   app.onInspector(() => { renderInspector(); });
+  // Charts size themselves from the panel, so redraw when it is resized or first shown.
+  if (typeof ResizeObserver !== 'undefined' && inspectorContentEl && typeof inspectorContentEl.getBoundingClientRect === 'function') {
+    let lastWidth = 0;
+    new ResizeObserver(() => {
+      const width = Math.round(inspectorContentEl.getBoundingClientRect().width);
+      if (width > 0 && width !== lastWidth) { lastWidth = width; renderInspector(); }
+    }).observe(inspectorContentEl);
+  }
   return { renderInspector, getActiveTab: () => activeTab, setActiveTab: (v) => { activeTab = v; } };
 }
 

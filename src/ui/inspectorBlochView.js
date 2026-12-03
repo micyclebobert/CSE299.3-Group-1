@@ -6,6 +6,8 @@ export function initInspectorBlochView(app, defaultEl) {
   function renderBloch(targetEl = defaultEl) {
     const inspectorEl = targetEl;
     const n = app.numQubits;
+    // A removed row can leave the selected subtab pointing past the end.
+    if (blochSubtab !== 'register' && Number(blochSubtab) >= n) blochSubtab = 'register';
     inspectorEl.innerHTML = '';
 
     const head = document.createElement('div');
@@ -46,8 +48,12 @@ export function initInspectorBlochView(app, defaultEl) {
     container.style.textAlign = 'center';
     container.style.margin = '8px auto';
     const canvas = document.createElement('canvas');
-    canvas.width = 260;
-    canvas.height = 260;
+    const SIZE = 260;
+    const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+    canvas.width = SIZE * dpr;
+    canvas.height = SIZE * dpr;
+    canvas.style.width = SIZE + 'px';
+    canvas.style.height = SIZE + 'px';
     canvas.style.display = 'block';
     canvas.style.margin = '0 auto';
     container.appendChild(canvas);
@@ -83,8 +89,18 @@ export function initInspectorBlochView(app, defaultEl) {
       ctx.fillStyle = theme.textMuted;
       ctx.font = '10px system-ui';
       ctx.textAlign = 'center';
-      ctx.fillText('x', cx + R + 8, cy + 5);
-      ctx.fillText('z', cx - 8, cy - R - 8);
+      ctx.fillText('+x', cx + R + 10, cy + 4);
+      ctx.fillText('+z', cx - 10, cy - R - 6);
+      ctx.fillText('\u2212z', cx - 12, cy + R + 14);
+      const yd = R * depthScale;
+      ctx.beginPath();
+      ctx.moveTo(cx - yd, cy - yd);
+      ctx.lineTo(cx + yd, cy + yd);
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+      ctx.stroke();
+      ctx.fillStyle = theme.textMuted;
+      ctx.fillText('+y', cx + yd + 10, cy + yd + 10);
+      ctx.fillText('\u2212y', cx - yd - 10, cy - yd - 4);
 
       const len = Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
       if (drawArrow && len > 0.02) {
@@ -126,8 +142,9 @@ export function initInspectorBlochView(app, defaultEl) {
 
     function draw() {
       const ctx = canvas.getContext('2d');
-      const w = canvas.width;
-      const h = canvas.height;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const w = SIZE;
+      const h = SIZE;
       const cx = w / 2;
       const cy = h / 2;
       const R = Math.min(cx, cy) * 0.78;
@@ -137,25 +154,30 @@ export function initInspectorBlochView(app, defaultEl) {
         ctx.fillStyle = theme.foreground;
         ctx.font = '11px system-ui';
         ctx.textAlign = 'center';
-        ctx.fillText(`Register Overview — ${n} qubit row(s)`, cx, 24);
-        let yy = 46;
-        const step = 230 / Math.max(n, 1);
+        ctx.fillText(`Register Overview \u2014 ${n} qubit row(s)`, cx, 16);
+        // Grid of per-qubit cells so every row fits however many there are.
+        const cols = Math.max(1, Math.min(n, 4));
+        const rows = Math.ceil(n / cols);
+        const cw = w / cols;
+        const ch = Math.min(56, (h - 28) / Math.max(rows, 1));
         for (let q = 0; q < n; q += 1) {
           const v = app.bloch(q);
           const sL = app.linearEntropy(q);
+          const gamma = typeof app.purityGamma === 'function' ? app.purityGamma(q) : 1 - sL;
           const len = Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
-          const color = entropyColor(sL);
-          const dx = 26 + q * step;
+          const x = (q % cols) * cw + cw / 2;
+          const y = 28 + Math.floor(q / cols) * ch;
           ctx.beginPath();
-          ctx.arc(dx, yy + 8, 6, 0, 2 * Math.PI);
-          ctx.fillStyle = color;
+          ctx.arc(x, y + 8, 6, 0, 2 * Math.PI);
+          ctx.fillStyle = entropyColor(sL);
           ctx.fill();
           ctx.fillStyle = theme.textMuted;
-          ctx.fillText(`q${q}`, dx, yy + 26);
+          ctx.font = '10px system-ui';
+          ctx.fillText(`q${q}  |r|=${fmt(len)}`, x, y + 26, cw - 4);
           ctx.fillStyle = theme.foreground;
-          ctx.fillText(`|r|=${fmt(len)}  S_L=${fmt(sL)}`, dx, yy + 42);
+          ctx.fillText(`S_L=${fmt(sL)} \u03b3=${fmt(gamma)}`, x, y + 38, cw - 4);
         }
-        readout.textContent = 'Register: colored dot = linear entropy (green pure → yellow entangled). |r|=1 surface, |r|=0 origin.';
+        readout.textContent = 'Register: colored dot = linear entropy (green pure \u2192 yellow entangled). |r|=1 surface, |r|=0 origin.';
       } else {
         const q = Number(blochSubtab);
         const v = app.bloch(q);
@@ -183,7 +205,7 @@ const depthScale = 0.35;
 
 export function projectBloch(v, cx, cy, R) {
   const tx = cx + v.x * R + v.y * R * depthScale;
-  const ty = cy - v.z * R;
+  const ty = cy - v.z * R + v.y * R * depthScale;
   return { tx, ty };
 }
 

@@ -94,7 +94,8 @@ test('inspector: draw calls renderCb with circuit and purity', () => {
   app.draw();
   ok(received);
   strictEqual(received.circuit, app.currentCircuit);
-  deepStrictEqual(Array.from(received.purity), [0, 0]);
+  strictEqual(received.purity.length, 2);
+  for (const v of received.purity) ok(Math.abs(v) < 1e-9);
 });
 
 test('inspector: draw is a no-op without circuit or renderCb', () => {

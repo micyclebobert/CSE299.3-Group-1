@@ -57,6 +57,9 @@ function buildApp() {
   let seeked = null;
   let toggled = null;
   const app = {
+    isDebuggerAtStart() { return true; },
+    isDebuggerAtEnd() { return false; },
+    setStatus() {},
     getTimelineMax() {
       return 3;
     },
@@ -154,6 +157,21 @@ test('bp-step breakpoint input is present', () => {
   view.renderDebugger();
   const bpInput = globalThis.document.getElementById('bp-step');
   strictEqual(String(bpInput.id), 'bp-step', 'bp-step input present');
+});
+
+test('renderDebugger builds once, reuses the DOM and disables transport at the ends', () => {
+  elements.clear();
+  const inspectorEl = makeElement();
+  const app = buildApp();
+  const view = initInspectorDebuggerView(app, inspectorEl);
+  view.renderDebugger();
+  const scrub = globalThis.document.getElementById('timeline-scrub');
+  view.renderDebugger();
+  strictEqual(globalThis.document.getElementById('timeline-scrub'), scrub, 'same slider element after re-render');
+  const prev = inspectorEl.children[0].children[1].children.find((c) => c.textContent === 'Prev');
+  const step = inspectorEl.children[0].children[1].children.find((c) => c.textContent === 'Step');
+  strictEqual(prev.disabled, true, 'Prev disabled at start');
+  strictEqual(step.disabled, false, 'Step enabled before the end');
 });
 
 export { initInspectorDebuggerView as inspectorDebuggerView };

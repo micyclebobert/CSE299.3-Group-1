@@ -75,7 +75,13 @@ export class AppController {
     if (this._editSubcircuitCb) this._editSubcircuitCb(name);
     else this._status(`Editing subcircuits is unavailable.`);
   }
+  // Run fn with notifications suppressed, then notify once (simulate / run-to-breakpoint).
+  _batched(fn) {
+    this._batchDepth = (this._batchDepth || 0) + 1;
+    try { return fn(); } finally { this._batchDepth -= 1; }
+  }
   notify() {
+    if (this._batchDepth > 0) return;
     const payload = {
       circuit: this._currentCircuit,
       purity: this._inspector ? this.purityGammas() : null,

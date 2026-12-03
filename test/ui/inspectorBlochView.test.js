@@ -30,13 +30,13 @@ const DEPTH_OFFSET = R * 0.35;
 test('bloch projection includes y depth offset for |i> state', () => {
   const { tx, ty } = projectBloch({ x: 0, y: 1, z: 0 }, CX, CY, R);
   strictEqual(tx - CX, DEPTH_OFFSET, '|i> tx includes positive y depth offset');
-  strictEqual(ty, CY, '|i> ty unaffected by y (z == 0)');
+  strictEqual(ty - CY, DEPTH_OFFSET, '|i> ty is shifted down by the oblique y axis');
 });
 
 test('bloch projection uses opposite y depth offset for |-i> state', () => {
   const { tx, ty } = projectBloch({ x: 0, y: -1, z: 0 }, CX, CY, R);
   strictEqual(tx - CX, -DEPTH_OFFSET, '|-i> tx includes negative y depth offset');
-  strictEqual(ty, CY, '|-i> ty unaffected by y (z == 0)');
+  strictEqual(ty - CY, -DEPTH_OFFSET, '|-i> ty is shifted up by the oblique y axis');
 });
 
 test('bloch projection depth offsets are symmetric for |i> vs |-i>', () => {

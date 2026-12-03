@@ -20,6 +20,16 @@ function asArray(value) {
 }
 
 export function initIOAnalyzerView(app, ioInputRowsEl, ioOutputRowsEl, ioOutputEl) {
+  function boundaryState(boundary, step, stepTrace) {
+    if (!stepTrace) return undefined;
+    if (typeof app.getStateAtStep === 'function') {
+      const at = boundary === 'step' ? step : stepTrace.scheduleLength;
+      const state = app.getStateAtStep(at);
+      if (state) return state;
+    }
+    return stepTrace.currentState;
+  }
+
   ioOutputEl.style.whiteSpace = 'pre-wrap';
   const ioAnalyzer = app.ioAnalyzer;
   const section = ioOutputEl.parentElement;
@@ -119,7 +129,8 @@ export function initIOAnalyzerView(app, ioInputRowsEl, ioOutputRowsEl, ioOutputE
       flattenCircuit(app.currentCircuit),
       stepTrace,
       {
-        state: stepTrace ? stepTrace.currentState : undefined,
+        // Top-k and the readout describe the selected boundary, not wherever the debugger sits.
+        state: boundaryState(stateBoundary, selectedStep, stepTrace),
         numQubits: app.numQubits,
         stateBoundary,
         selectedStep,

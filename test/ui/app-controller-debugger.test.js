@@ -64,6 +64,7 @@ test('debugger: reset() returns to step 0', () => {
 test('debugger: stepDebugger() advances by 1', () => {
   const { app } = buildApp();
   app.placeGateAt(0, 0, 'H');
+  app.reset();
   strictEqual(app.getDebuggerStep(), 0);
   app.stepDebugger();
   strictEqual(app.getDebuggerStep(), 1);
@@ -73,6 +74,7 @@ test('debugger: stepDebugger() advances by 1', () => {
 test('debugger: step() delegates to stepDebugger()', () => {
   const { app } = buildApp();
   app.placeGateAt(0, 0, 'H');
+  app.reset();
   app.step();
   strictEqual(app.getDebuggerStep(), 1);
 });
@@ -121,6 +123,7 @@ test('debugger: getBreakpointsWithStatus active flag', () => {
   app.placeGateAt(0, 0, 'H');
   app.addBreakpoint(0);
   app.addBreakpoint(1);
+  app.reset();
   deepStrictEqual(app.getBreakpointsWithStatus(), [
     { column: 0, active: true }, { column: 1, active: false },
   ]);
@@ -159,6 +162,7 @@ test('debugger: runToBreakpoint stops at the breakpoint and then passes it', () 
   app.placeGateAt(0, 0, 'H');
   app.placeGateAt(1, 0, 'X');
   app.addBreakpoint(1);
+  app.reset();
   app.runToBreakpoint();
   strictEqual(app.getDebuggerStep(), 1);
   app.runToBreakpoint();

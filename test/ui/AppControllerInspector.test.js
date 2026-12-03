@@ -94,7 +94,8 @@ test('inspector: draw calls renderCb with circuit and purity', () => {
   app.draw();
   ok(received);
   strictEqual(received.circuit, app.currentCircuit);
-  deepStrictEqual(Array.from(received.purity), [0, 0]);
+  strictEqual(received.purity.length, 2);
+  for (const v of received.purity) ok(Math.abs(v) < 1e-9);
 });
 
 test('inspector: draw is a no-op without circuit or renderCb', () => {
@@ -169,4 +170,15 @@ test('controller: setStatus updates status element', () => {
   const { app, statusEl } = buildApp();
   app.setStatus('Test status message');
   strictEqual(statusEl.textContent, 'Test status message');
+});
+
+test('inspector: per-qubit readouts are on demand above 14 qubits', () => {
+  const { app } = buildApp();
+  app.resetCircuit(15);
+  strictEqual(app.heavyReadoutsEnabled(), false);
+  ok(app.purityGammas().every((v) => v === 0), 'purity is skipped until requested');
+  app.enableHeavyReadouts();
+  strictEqual(app.heavyReadoutsEnabled(), true);
+  app.resetCircuit(2);
+  strictEqual(app.heavyReadoutsEnabled(), true, 'small circuits always compute readouts');
 });

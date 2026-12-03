@@ -83,6 +83,9 @@ export function initTabStrips(stripIds, onTabShow) {
     let used = 0;
     let overflowStart = null;
     const tabs = getTabs(strip);
+    // Hidden tabs measure 0 wide, so un-hide everything before measuring; otherwise a tab that
+    // once overflowed could never come back after the panel grows.
+    for (const t of tabs) { t.style.display = ''; }
     for (let i = 0; i < tabs.length; i += 1) {
       const t = tabs[i];
       const w = t.offsetWidth || t.getBoundingClientRect().width || 0;
@@ -123,7 +126,8 @@ export function initTabStrips(stripIds, onTabShow) {
           item.onclick = (e) => {
             e.stopPropagation();
             dd.style.display = 'none';
-            activateTab(strip.id, item.dataset.tab);
+            // Click the real tab so every listener on the strip (not just activation) runs.
+            t.click();
           };
           item.onmouseenter = () => { item.style.background = 'var(--simqc-selection)'; };
           item.onmouseleave = () => { item.style.background = 'none'; };
@@ -188,6 +192,10 @@ export function initTabStrips(stripIds, onTabShow) {
     checkOverflow(strip);
   }
 
+  if (typeof ResizeObserver !== 'undefined') {
+    const observer = new ResizeObserver(() => { for (const strip of strips) { checkOverflow(strip); } });
+    for (const strip of strips) observer.observe(strip);
+  }
   if (typeof window !== 'undefined' && window.addEventListener) {
     window.addEventListener('resize', () => {
       hideDropdown();

@@ -72,12 +72,33 @@ export function initAIViews(app, aiOutputEl, aiPromptEl, builderOutputEl, builde
     });
   }
 
+  // Keep the field in step with circuit changes (rows added/removed, imports, new circuit).
+  if (qubitsEl && typeof app.onChange === 'function') {
+    app.onChange(() => {
+      const value = String(aiBuilder.numQubits);
+      if (qubitsEl.value !== value && (typeof document === 'undefined' || document.activeElement !== qubitsEl)) qubitsEl.value = value;
+    });
+  }
+
   const modelEl = document.getElementById('builder-model');
   if (modelEl) {
     modelEl.value = aiBuilder.getModel ? aiBuilder.getModel() : 'qwen2.5:3b';
   }
 
-  document.getElementById('btn-build').addEventListener('click', async () => {
+  const buildBtn = document.getElementById('btn-build');
+  let requestId = 0;
+  buildBtn.addEventListener('click', async () => {
+    if (buildBtn.disabled) return;
+    const myRequest = ++requestId;
+    buildBtn.disabled = true;
+    try {
+      await runBuild(myRequest);
+    } finally {
+      buildBtn.disabled = false;
+    }
+  });
+
+  async function runBuild(myRequest) {
     builderOutputEl.textContent = 'Building…';
     builderConfirmEl.textContent = '';
     const retryBtn = document.getElementById('btn-builder-retry');
@@ -86,7 +107,13 @@ export function initAIViews(app, aiOutputEl, aiPromptEl, builderOutputEl, builde
     const model = modelEl2 ? modelEl2.value.trim() : undefined;
     aiBuilder.setPrompt(aiPromptEl.value);
     if (model && typeof aiBuilder.setModel === 'function') aiBuilder.setModel(model);
+    const startedEpoch = app.documentEpoch;
     const result = await aiBuilder.build();
+    // A newer click or an edit of the document while waiting makes this answer stale.
+    if (myRequest !== requestId || app.documentEpoch !== startedEpoch) {
+      builderOutputEl.textContent = 'Build discarded: the circuit changed while the AI was working.';
+      return;
+    }
     const modelName = aiBuilder.model || model || 'default';
     if (result.status === 'ok' && result.circuit) {
       const limitStatus = app.getQubitLimitStatus(result.circuit.numQubits);
@@ -113,7 +140,7 @@ export function initAIViews(app, aiOutputEl, aiPromptEl, builderOutputEl, builde
       const retryBtn2 = document.getElementById('btn-builder-retry');
       if (retryBtn2) retryBtn2.style.display = 'inline-block';
     }
-  });
+  }
 }
 
 export { initAIViews as browserUiAi };

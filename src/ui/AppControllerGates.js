@@ -26,8 +26,10 @@ export const appControllerGates = {
     return { conflict: false };
   },
   _syncAuxQubitCounts(circuit) {
-    if (this._aiBuilder) this._aiBuilder.setNumQubits(circuit.numQubits);
-    if (this._ioAnalyzer) this._ioAnalyzer.setNumQubits(circuit.numQubits);
+    // Only on a real change: setNumQubits discards the builder's/analyzer's current result.
+    const n = circuit.numQubits;
+    if (this._aiBuilder && this._aiBuilder.numQubits !== n) this._aiBuilder.setNumQubits(n);
+    if (this._ioAnalyzer && this._ioAnalyzer.numQubits !== n) this._ioAnalyzer.setNumQubits(n);
   },
   serialize() { return this._currentCircuit ? Serializer.toJson(this._currentCircuit) : ''; },
   deserialize(json) {

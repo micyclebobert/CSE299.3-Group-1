@@ -17,10 +17,20 @@ export const appControllerShots = {
       return;
     }
     this._shots = value;
+    this._shotCache = null;
+    this.notify();
   },
+  // Samples are cached per (trace, step, shots) so re-rendering a tab does not resample.
   sampleShots() {
     if (!this._stepTrace) return null;
     const trace = this._stepTrace;
+    const c = this._shotCache;
+    if (c && c.trace === trace && c.step === trace.step && c.shots === this._shots) return c.hist;
+    const hist = this._sampleShotsUncached(trace);
+    this._shotCache = { trace, step: trace.step, shots: this._shots, hist };
+    return hist;
+  },
+  _sampleShotsUncached(trace) {
     const state = new StateVector(trace.numQubits);
     const size = trace.size;
     const re = state.getRawRe();

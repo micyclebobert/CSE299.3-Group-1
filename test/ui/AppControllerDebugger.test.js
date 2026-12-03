@@ -64,6 +64,8 @@ test('debugger: reset() returns to step 0', () => {
 test('debugger: stepDebugger() advances by 1', () => {
   const { app } = buildApp();
   app.placeGateAt(0, 0, 'H');
+  strictEqual(app.getDebuggerStep(), app.getDebuggerTotal());
+  app.reset();
   strictEqual(app.getDebuggerStep(), 0);
   app.stepDebugger();
   strictEqual(app.getDebuggerStep(), 1);
@@ -73,6 +75,7 @@ test('debugger: stepDebugger() advances by 1', () => {
 test('debugger: step() delegates to stepDebugger()', () => {
   const { app } = buildApp();
   app.placeGateAt(0, 0, 'H');
+  app.reset();
   app.step();
   strictEqual(app.getDebuggerStep(), 1);
 });
@@ -121,6 +124,7 @@ test('debugger: getBreakpointsWithStatus active flag', () => {
   app.placeGateAt(0, 0, 'H');
   app.addBreakpoint(0);
   app.addBreakpoint(1);
+  app.reset();
   deepStrictEqual(app.getBreakpointsWithStatus(), [
     { column: 0, active: true }, { column: 1, active: false },
   ]);
@@ -159,6 +163,7 @@ test('debugger: runToBreakpoint stops at the breakpoint and then passes it', () 
   app.placeGateAt(0, 0, 'H');
   app.placeGateAt(1, 0, 'X');
   app.addBreakpoint(1);
+  app.reset();
   app.runToBreakpoint();
   strictEqual(app.getDebuggerStep(), 1);
   app.runToBreakpoint();
@@ -199,4 +204,30 @@ test('breakpoint columns follow editor columns, not step indices', () => {
   app.placeGateAt(2, 1, 'X'); // column 1 is an empty gap column: step 1 runs editor column 2
   app.addBreakpoint(1);
   deepStrictEqual(app.getBreakpointColumns(), [2]);
+});
+
+test('debugger: an edit leaves the trace at its final step and notifies once per simulate', () => {
+  const { app } = buildApp();
+  app.placeGateAt(0, 0, 'H');
+  app.placeGateAt(1, 0, 'X');
+  strictEqual(app.getDebuggerStep(), app.getDebuggerTotal());
+  app.reset();
+  let calls = 0;
+  app.onInspector(() => { calls += 1; });
+  app.simulate();
+  strictEqual(calls, 1);
+  strictEqual(app.getDebuggerStep(), app.getDebuggerTotal());
+});
+
+test('debugger: Play stops when a breakpoint is reached', async () => {
+  const { app } = buildApp();
+  app.placeGateAt(0, 0, 'H');
+  app.placeGateAt(1, 0, 'X');
+  app.placeGateAt(2, 0, 'H');
+  app.addBreakpoint(2);
+  app.reset();
+  app.playPause();
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  strictEqual(app.getDebuggerStep(), 2);
+  strictEqual(app._playInterval, null);
 });

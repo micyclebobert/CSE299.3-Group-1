@@ -89,24 +89,33 @@ export function browserApp() {
   const storage = initStorageAndHash(app, codeEl);
 
   if (codeEl) {
-    app.onCode(() => { codeEl.value = app.serialize(); if (viewRefs.library) viewRefs.library.updateLabel(); });
+    // Unapplied edits in the focused editor are never clobbered by an unrelated refresh.
+    let codeDirty = false;
+    app.onCode(() => {
+      if (codeDirty && document.activeElement === codeEl) return;
+      codeDirty = false;
+      codeEl.value = app.serialize();
+      if (viewRefs.library) viewRefs.library.updateLabel();
+    });
 
     codeEl.addEventListener('keydown', (ev) => {
       if (ev.key === 'Enter' && !ev.shiftKey) {
         ev.preventDefault();
         const result = app.deserialize(codeEl.value);
         if (result.ok) {
+          codeDirty = false;
           app.draw();
           app.notify();
           storage.setShareUrl(app);
           storage.setExportCode(app);
         } else {
-          app.setStatus('Invalid JSON: ' + result.error);
+          app.setStatus((result.error === 'qubit limit exceeded' ? 'Import failed: ' : 'Invalid JSON: ') + result.error);
         }
       }
     });
 
     codeEl.addEventListener('input', () => {
+      codeDirty = true;
       try {
         JSON.parse(codeEl.value);
         app.setStatus('Valid JSON.');

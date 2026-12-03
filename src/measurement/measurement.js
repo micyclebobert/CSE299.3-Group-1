@@ -81,13 +81,14 @@ export function sampleHistogram(state, shots) {
 
   for (let s = 0; s < shots; s++) {
     const r = Math.random();
-    let chosen = size - 1;
-    for (let i = 0; i < size; i++) {
-      if (r < cdf[i]) {
-        chosen = i;
-        break;
-      }
+    // First index with r < cdf[i] (binary search keeps large registers tractable).
+    let lo = 0;
+    let hi = size - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (r < cdf[mid]) hi = mid; else lo = mid + 1;
     }
+    const chosen = lo;
     hist.set(chosen, (hist.get(chosen) || 0) + 1);
   }
   return hist;

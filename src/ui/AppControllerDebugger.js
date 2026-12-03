@@ -7,14 +7,16 @@
 export const appControllerDebugger = {
   simulate() {
     if (!this._stepTrace) return;
-    if (this._debugger) {
-      this._debugger.reset();
-      while (this._debugger.getCurrentStep() < this._debugger.getTotalSteps()) {
-        this._debugger.next();
+    this._batched(() => {
+      if (this._debugger) {
+        this._debugger.reset();
+        while (this._debugger.getCurrentStep() < this._debugger.getTotalSteps()) {
+          this._debugger.next();
+        }
+      } else {
+        while (this._stepTrace.step < this._stepTrace.scheduleLength) this._stepTrace.next();
       }
-    } else {
-      while (this._stepTrace.step < this._stepTrace.scheduleLength) this._stepTrace.next();
-    }
+    });
     this.notify();
     this._status(`Simulated ${this._stepTrace.scheduleLength} virtual column(s).`);
   },
@@ -56,13 +58,19 @@ export const appControllerDebugger = {
         return;
       }
       this._debugger.next();
+      const hit = this._debugger.getBreakpointManager().checkBreakpoints(this._debugger.getCurrentStep());
+      if (hit !== null) {
+        clearInterval(this._playInterval);
+        this._playInterval = null;
+        this._status(`Paused at breakpoint (step ${this._debugger.getCurrentStep()}).`);
+      }
       this.notify();
     }, stepMs);
     this._status('Playing...');
   },
   runToBreakpoint() {
     if (!this._debugger) return;
-    this._debugger.runToBreakpoint();
+    this._batched(() => this._debugger.runToBreakpoint());
     this.notify();
   },
   runToPreviousBreakpoint() {

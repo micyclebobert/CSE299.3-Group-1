@@ -3,6 +3,7 @@ import { StateVector } from '../core/StateVector.js';
 import { sampleHistogram } from '../measurement/measurement.js';
 
 const MAX_BARS = 256;
+const DENSE_LIMIT = 4096;
 const MIN_BAR_W = 12;
 const BAR_GAP = 6;
 const CSS_H = 220;
@@ -15,6 +16,7 @@ export function initInspectorHistogramView(app, containerEl) {
   containerEl.appendChild(histEl);
 
   let boundary = null;
+  let sampleCache = null;
 
   function setBoundary(boundary_) {
     boundary = boundary_;
@@ -45,7 +47,14 @@ export function initInspectorHistogramView(app, containerEl) {
         return;
       }
       shots = Number.isFinite(app.shots) ? Math.floor(app.shots) : 1024;
-      hist = sampleFrom(state, shots);
+      // Cached per (circuit, step, shots): layout-driven re-renders must not resample.
+      const circuit = app.currentCircuit;
+      if (sampleCache && sampleCache.circuit === circuit && sampleCache.step === boundary.step && sampleCache.shots === shots) {
+        hist = sampleCache.hist;
+      } else {
+        hist = sampleFrom(state, shots);
+        sampleCache = { circuit, step: boundary.step, shots, hist };
+      }
     } else {
       hist = app.sampleShots ? app.sampleShots() : null;
       shots = app.shots;
@@ -55,32 +64,39 @@ export function initInspectorHistogramView(app, containerEl) {
       }
     }
 
-    const labels = app.ketLabels ? app.ketLabels() : [];
-    const size = labels.length;
+    const numQubits = app.numQubits;
+    const labels = Number.isInteger(numQubits) ? null : (app.ketLabels ? app.ketLabels() : []);
+    const size = labels ? labels.length : 2 ** numQubits;
     const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
     const cssW = histEl.clientWidth > 0 ? histEl.clientWidth : 400;
+    const labelOf = (i) => (labels ? (labels[i] || `|${i}>`) : '|' + i.toString(2).padStart(numQubits, '0') + '>');
 
+    // Small registers show every outcome (including zero counts); large ones only the sampled
+    // outcomes, so the view never walks 2^n entries.
     const entries = [];
     let maxCount = 0;
-    for (let i = 0; i < size; i += 1) {
-      const count = hist.get(i) ?? 0;
-      if (count > maxCount) maxCount = count;
-      entries.push({ index: i, count, label: labels[i] || `|${i}>` });
+    if (size <= DENSE_LIMIT) {
+      for (let i = 0; i < size; i += 1) entries.push({ index: i, count: hist.get(i) ?? 0, label: labelOf(i) });
+    } else {
+      for (const [i, count] of hist) entries.push({ index: i, count, label: labelOf(i) });
     }
+    for (const e of entries) if (e.count > maxCount) maxCount = e.count;
 
     let shown = entries;
     let truncated = false;
-    if (size > MAX_BARS) {
+    if (entries.length > MAX_BARS) {
       shown = entries
         .slice()
         .sort((a, b) => b.count - a.count || a.index - b.index)
         .slice(0, MAX_BARS)
         .sort((a, b) => a.index - b.index);
       truncated = true;
+    } else {
+      shown = entries.slice().sort((a, b) => a.index - b.index);
     }
 
     const n = Math.max(shown.length, 1);
-    const barW = Math.max(MIN_BAR_W, Math.floor(cssW / n));
+    const barW = Math.max(MIN_BAR_W, Math.floor((cssW + BAR_GAP) / n) - BAR_GAP);
     const totalW = n * (barW + BAR_GAP) - BAR_GAP;
     const drawW = Math.max(cssW, totalW);
 
@@ -122,7 +138,7 @@ export function initInspectorHistogramView(app, containerEl) {
       cap.style.color = theme.warning;
       cap.style.textAlign = 'center';
       cap.style.marginTop = '4px';
-      cap.textContent = `Showing top ${MAX_BARS} of ${size} outcomes by count; ${size - MAX_BARS} additional outcomes not shown.`;
+      cap.textContent = `Showing top ${MAX_BARS} of ${size} outcomes by count; ${entries.length - MAX_BARS} additional outcomes not shown.`;
       histEl.appendChild(cap);
     }
   }

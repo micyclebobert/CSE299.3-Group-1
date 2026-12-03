@@ -14,6 +14,8 @@ const DEFAULT_MODEL = 'qwen2.5:3b';
 const DEFAULT_NUM_CTX = 4096;
 const OLLAMA_CHAT_ENDPOINT = 'http://localhost:11434/api/chat';
 
+const OLLAMA_TIMEOUT_MS = 120000;
+
 /**
  * Call Ollama chat API and return the assistant's message content.
  * Throws on network or parse failure.
@@ -27,6 +29,7 @@ async function callOllama(prompt, options = {}) {
   const model = options.model || DEFAULT_MODEL;
   const res = await fetch(OLLAMA_CHAT_ENDPOINT, {
     method: 'POST',
+    signal: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(OLLAMA_TIMEOUT_MS) : undefined,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model,

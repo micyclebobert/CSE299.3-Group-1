@@ -13,8 +13,22 @@ export function initInspectorDebuggerView(app, defaultEl) {
   let stepCurrentEl;
   let stepTotalEl;
   let breakpointListEl;
+  let root = null;
+  let bpInputEl;
+  const guarded = { prev: null, step: null, play: null, run: null, prevBp: null, nextBp: null };
+
+  function refreshTransport() {
+    const atStart = app.isDebuggerAtStart();
+    const atEnd = app.isDebuggerAtEnd();
+    if (guarded.prev) guarded.prev.disabled = atStart;
+    if (guarded.prevBp) guarded.prevBp.disabled = atStart;
+    if (guarded.step) guarded.step.disabled = atEnd;
+    if (guarded.run) guarded.run.disabled = atEnd;
+    if (guarded.nextBp) guarded.nextBp.disabled = atEnd;
+  }
 
   function refreshTimeline() {
+    refreshTransport();
     const max = app.getTimelineMax();
     if (timelineEl) {
       timelineEl.max = String(max);
@@ -53,9 +67,15 @@ export function initInspectorDebuggerView(app, defaultEl) {
   }
 
   function renderDebugger(targetEl = defaultEl) {
-    const inspectorEl = targetEl;
-    inspectorEl.innerHTML = '';
-
+    // The DOM is built once and only its values are refreshed, so the slider can be dragged and
+    // typed input survives Play. It is re-attached when another tab has replaced the content.
+    if (root) {
+      if (targetEl.firstChild !== root) { targetEl.innerHTML = ''; targetEl.appendChild(root); }
+      refreshTimeline();
+      return;
+    }
+    root = el('div', { id: 'debugger-root' });
+    const inspectorEl = root;
     inspectorEl.appendChild(el('div', { className: 'panel-title', text: 'Debugger' }));
 
     const toolbar = el('div', { className: 'toolbar' });
@@ -67,18 +87,23 @@ export function initInspectorDebuggerView(app, defaultEl) {
     stepTotalEl = el('span', { id: 'step-total', text: '0' });
     toolbar.appendChild(stepTotalEl);
 
-    toolbar.appendChild(button('Prev', () => { app.stepPrevious(); app.draw(); refreshTimeline(); }));
-    toolbar.appendChild(button('Step', () => { app.stepDebugger(); app.draw(); refreshTimeline(); }));
-    toolbar.appendChild(button('Play/Pause', () => { app.playPause(); app.draw(); refreshTimeline(); }));
-    toolbar.appendChild(button('Run', () => { app.simulate(); app.draw(); refreshTimeline(); }));
-    toolbar.appendChild(button('Run to Prev BP', () => { app.runToPreviousBreakpoint(); app.draw(); refreshTimeline(); }));
-    toolbar.appendChild(button('Run to BP', () => { app.runToBreakpoint(); app.draw(); refreshTimeline(); }));
+    const add = (key, label, action) => {
+      guarded[key] = button(label, () => { action(); app.draw(); refreshTimeline(); });
+      toolbar.appendChild(guarded[key]);
+    };
+    add('prev', 'Prev', () => app.stepPrevious());
+    add('step', 'Step', () => app.stepDebugger());
+    add('play', 'Play/Pause', () => app.playPause());
+    add('run', 'Run', () => app.simulate());
+    add('prevBp', 'Run to Prev BP', () => app.runToPreviousBreakpoint());
+    add('nextBp', 'Run to BP', () => app.runToBreakpoint());
 
     toolbar.appendChild(el('label', { className: 'toolbar-label', text: 'Breakpoint step:' }));
-    const bpInput = el('input', { id: 'bp-step', attrs: { type: 'number', value: '0', min: '0', style: 'width:50px', 'aria-label': 'Breakpoint step index' } });
+    const bpInput = bpInputEl = el('input', { id: 'bp-step', attrs: { type: 'number', value: '0', min: '0', style: 'width:50px', 'aria-label': 'Breakpoint step index' } });
     toolbar.appendChild(bpInput);
     toolbar.appendChild(button('Toggle BP', () => {
-      const col = parseInt(bpInput.value, 10) || 0;
+      const col = Number.parseInt(bpInput.value, 10);
+      if (!Number.isInteger(col) || col < 0) { app.setStatus('Enter a non-negative breakpoint step.'); return; }
       app.toggleBreakpoint(col);
       app.draw();
       refreshTimeline();
@@ -138,6 +163,8 @@ export function initInspectorDebuggerView(app, defaultEl) {
 
     initDebuggerPredicates(app, predicateContainerEl);
 
+    targetEl.innerHTML = '';
+    targetEl.appendChild(root);
     refreshTimeline();
   }
 

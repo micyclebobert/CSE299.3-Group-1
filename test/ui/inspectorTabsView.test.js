@@ -80,3 +80,13 @@ test('returns renderInspector, getActiveTab and setActiveTab', () => {
   ok(/return \{ renderInspector, getActiveTab/.test(src), 'returns renderInspector and getActiveTab');
   ok(/setActiveTab: \(v\) => \{ activeTab = v; \}/.test(src), 'returns setActiveTab');
 });
+
+test('clicking the overflow "…" tab does not change the active inspector tab', () => {
+  const app = { currentCircuit: {}, onInspector() {}, draw() {} };
+  let handler = null;
+  const tabStripEl = { addEventListener(type, fn) { if (type === 'click') handler = fn; }, querySelectorAll() { return []; } };
+  const view = initInspectorTabsView(app, tabStripEl, { textContent: '' }, { renderState() {}, renderBloch() {} });
+  const more = { dataset: { tab: 'more' }, classList: { contains: (c) => c === 'tab-more' } };
+  handler({ target: { closest: () => more } });
+  strictEqual(view.getActiveTab(), 'state');
+});

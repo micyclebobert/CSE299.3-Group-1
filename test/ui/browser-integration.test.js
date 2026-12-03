@@ -236,6 +236,7 @@ test('debugger breakpoint semantics: breakpoint at column k equals step k; inval
   app.placeGateAt(0, 0, 'H');
   app.placeGateAt(1, 1, 'H');
   app.addBreakpoint(1);
+  app.reset();
   deepStrictEqual(app.getBreakpointsWithStatus(), [{ column: 1, active: false }]);
   app.stepDebugger();
   deepStrictEqual(app.getBreakpointsWithStatus(), [{ column: 1, active: true }]);
