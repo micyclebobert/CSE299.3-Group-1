@@ -10,7 +10,8 @@ export function initLayout({ app, panelModel, renderInspector }) {
     : { matches: false, addEventListener() {}, removeEventListener() {} };
 
   function viewportForApp() {
-    const rect = (document.getElementById('app') || {}).getBoundingClientRect || {};
+    const appEl = document.getElementById('app');
+    const rect = appEl && typeof appEl.getBoundingClientRect === 'function' ? appEl.getBoundingClientRect() : {};
     const w = rect.width || 1200;
     const h = rect.height || 800;
     return { x: 0, y: 0, w, h };
@@ -55,7 +56,7 @@ export function initLayout({ app, panelModel, renderInspector }) {
   }
 
   function positionResizeHandles() {
-    const vp = viewportForApp();
+    const isNarrow = narrowMQ.matches;
     const leftRegion = panelModel.getRegion(PANEL_LEFT);
     const rightRegion = panelModel.getRegion(PANEL_RIGHT);
     const bottomRegion = panelModel.getRegion(PANEL_BOTTOM);
@@ -68,21 +69,21 @@ export function initLayout({ app, panelModel, renderInspector }) {
       lh.style.left = (leftW > 0) ? leftW + 'px' : '-4px';
       lh.style.top = '0';
       lh.style.bottom = bottomH + 'px';
-      lh.style.display = (leftW > 0) ? '' : 'none';
+      lh.style.display = (!isNarrow && leftW > COLLAPSED_SIZE) ? '' : 'none';
     }
     const rh = document.getElementById('resize-main-right');
     if (rh) {
       rh.style.right = (rightW > 0) ? rightW + 'px' : '-4px';
       rh.style.top = '0';
       rh.style.bottom = bottomH + 'px';
-      rh.style.display = (rightW > 0) ? '' : 'none';
+      rh.style.display = (!isNarrow && rightW > COLLAPSED_SIZE) ? '' : 'none';
     }
     const bh = document.getElementById('resize-main-bottom');
     if (bh) {
       bh.style.bottom = (bottomH > 0) ? bottomH + 'px' : '-4px';
       bh.style.left = '0';
       bh.style.right = '0';
-      bh.style.display = (bottomH > 0) ? '' : 'none';
+      bh.style.display = (!isNarrow && bottomH > COLLAPSED_SIZE) ? '' : 'none';
     }
   }
 

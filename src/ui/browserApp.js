@@ -325,8 +325,8 @@ export function browserApp() {
   if (btnLayoutSave) {
     btnLayoutSave.addEventListener('click', () => {
       try {
-        const layout = panelModel.saveLayout();
-        localStorage.setItem('simqc-layout-v1', JSON.stringify(layout));
+        const saved = panelModel.saveLayout();
+        localStorage.setItem('simqc-layout-v1', JSON.stringify(saved));
         app.setStatus('Layout saved to localStorage.');
       } catch (err) {
         app.setStatus('Layout save failed: ' + err.message);
@@ -338,14 +338,21 @@ export function browserApp() {
       try {
         const raw = localStorage.getItem('simqc-layout-v1');
         if (!raw) { app.setStatus('No saved layout in localStorage.'); return; }
-        const layout = JSON.parse(raw);
-        panelModel.loadLayout(layout);
+        panelModel.loadLayout(JSON.parse(raw));
+        layout.applyLayout();
         app.setStatus('Layout loaded from localStorage.');
       } catch (err) {
         app.setStatus('Layout load failed: ' + err.message);
       }
     });
   }
+
+  // Export/share tabs follow the circuit while they are visible.
+  app.onChange(() => {
+    const active = (id) => { const el = document.getElementById(id); return el && el.classList && el.classList.contains('active'); };
+    if (active('tab-share-url')) storage.setShareUrl(app);
+    if (active('tab-exported-code')) storage.setExportCode(app);
+  });
 
   app.draw();
   if (codeEl) { codeEl.value = app.serialize(); }

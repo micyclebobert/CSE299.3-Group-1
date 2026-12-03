@@ -102,25 +102,43 @@ export function initStorageAndHash(app, codeEl) {
         app.draw();
         setShareUrl(app);
         setExportCode(app);
+        // Drop the fragment so a reload does not replace later edits with the shared circuit.
+        if (typeof history !== 'undefined' && typeof history.replaceState === 'function') {
+          history.replaceState(null, '', location.pathname + location.search);
+        }
       } else {
         app.setStatus('Failed to load circuit from URL: ' + result.error);
       }
     }
   }
 
-  const btnCopy = document.getElementById('btn-copy');
   const copyFeedback = document.getElementById('copy-feedback');
-  if (btnCopy && codeEl) {
-    btnCopy.addEventListener('click', () => {
-      codeEl.select();
-      try {
-        document.execCommand('copy');
-        if (copyFeedback) copyFeedback.textContent = 'Copied to clipboard.';
-        setTimeout(() => { if (copyFeedback) copyFeedback.textContent = ''; }, 2000);
-      } catch (err) {
-        app.setStatus('Copy failed: ' + err.message);
+  // Reports the real outcome in the status line (always visible) and next to the button.
+  async function copyText(text, inputEl, okMessage) {
+    let copied = false;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        copied = true;
       }
-    });
+    } catch { copied = false; }
+    if (!copied) {
+      try {
+        inputEl.select();
+        copied = document.execCommand('copy') === true;
+      } catch { copied = false; }
+    }
+    const message = copied ? okMessage : 'Copy failed: clipboard unavailable. Select the text and copy it manually.';
+    app.setStatus(message);
+    if (copyFeedback) {
+      copyFeedback.textContent = message;
+      setTimeout(() => { copyFeedback.textContent = ''; }, 2000);
+    }
+  }
+
+  const btnCopy = document.getElementById('btn-copy');
+  if (btnCopy && codeEl) {
+    btnCopy.addEventListener('click', () => copyText(codeEl.value, codeEl, 'Copied to clipboard.'));
   }
 
   const btnImport = document.getElementById('btn-import');
@@ -173,16 +191,7 @@ export function initStorageAndHash(app, codeEl) {
     });
   }
   if (btnCopyShare && shareUrlEl) {
-    btnCopyShare.addEventListener('click', () => {
-      shareUrlEl.select();
-      try {
-        document.execCommand('copy');
-        if (copyFeedback) copyFeedback.textContent = 'Share URL copied to clipboard.';
-        setTimeout(() => { if (copyFeedback) copyFeedback.textContent = ''; }, 2000);
-      } catch (err) {
-        app.setStatus('Copy failed: ' + err.message);
-      }
-    });
+    btnCopyShare.addEventListener('click', () => copyText(shareUrlEl.value, shareUrlEl, 'Share URL copied to clipboard.'));
   }
 
   const filePicker = document.getElementById('file-picker');
@@ -227,13 +236,9 @@ export function initStorageAndHash(app, codeEl) {
   if (btnLsSave) btnLsSave.addEventListener('click', saveToLocalStorage);
   if (btnLsLoad) btnLsLoad.addEventListener('click', loadFromLocalStorage);
   if (btnLsReset) btnLsReset.addEventListener('click', () => {
+    // Clears persisted data only; the circuit being edited is left untouched.
     resetLocalStorage();
-    app.reset();
-    app.draw();
-    if (codeEl) codeEl.value = app.serialize();
-    setShareUrl(app);
-    setExportCode(app);
-    app.setStatus('Circuit reset.');
+    app.setStatus('Saved browser data cleared. The current circuit is unchanged.');
   });
 
   initFromLocalStorage();
