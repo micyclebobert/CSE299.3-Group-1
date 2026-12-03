@@ -75,7 +75,9 @@ export const appControllerInspector = {
       gamma: this.gammas(),
       selectedCell: this.getSelectedCell(),
       currentVirtualColumn: this.getCurrentVirtualColumn(),
-      breakpoints: this.getBreakpoints(),
+      breakpoints: this.getBreakpointColumns(),
+      hoverCell: this._hoverCell,
+      scale: this._viewScale,
       pointer: this._pointer ? { ...this._pointer } : { x: 0, y: 0 },
     });
   },

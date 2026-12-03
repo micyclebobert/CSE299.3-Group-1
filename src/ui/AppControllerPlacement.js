@@ -5,6 +5,7 @@
 // =============================================================================
 
 import { Gate, GateColumn } from '../circuit/GateColumn.js';
+import { gridGeometry } from '../editor/gridGeometry.js';
 import { gateControlCount, gateNeedsTarget2, isSubcircuit } from '../editor/gatePalette.js';
 
 export const appControllerPlacement = {
@@ -38,8 +39,10 @@ export const appControllerPlacement = {
     if (entry.subcircuit === true || isSubcircuit(entry.name)) {
       return this.placeSubcircuitAt(column, row, entry);
     }
-    this._interaction.snap(cell.x, cell.y, { colPitch: 80, rowPitch: 48, colOffset: 80, rowOffset: 20 });
-    const result = this._interaction.drop(circuit, { colPitch: 80, rowPitch: 48, colOffset: 80, rowOffset: 20, column, row });
+    // Keyboard placement has no preceding pointer pick, so pick here (snap/drop need one).
+    if (this._interaction.phase === 'idle') this._interaction.pick(entry, cell.x ?? 0, cell.y ?? 0);
+    this._interaction.snap(cell.x ?? 0, cell.y ?? 0, gridGeometry.snap);
+    const result = this._interaction.drop(circuit, { ...gridGeometry.snap, column, row });
     if (result.conflict) {
       this._status(result.reason);
       return { conflict: true, reason: result.reason };
@@ -120,36 +123,44 @@ export const appControllerPlacement = {
     if (found) return found;
     return { name: gate.name, label: gate.name, category: 'Subcircuits', parameterized: false, arity: gate.rowSpan, controls: 0, antiControls: 0, subcircuit: true, subcircuitName: gate.subcircuit, rowSpan: gate.rowSpan };
   },
+  previewPlacementConflict(entry, column, row) {
+    return this._interaction.previewConflict(this._currentCircuit, entry, column, row);
+  },
+  // Palette entry describing the gate under the selected cell (independent of the armed palette entry).
+  getSelectedGateEntry() {
+    const cell = this.getSelectedCell();
+    if (!cell) return null;
+    const hit = this._interaction.getSelectedGate(this._currentCircuit, cell.column, cell.row);
+    if (hit.conflict) return null;
+    const gate = hit.gate;
+    if (gate.subcircuit !== undefined) return this._entryForBox(gate);
+    return this._catalog.find((e) => e.name === gate.name) ?? null;
+  },
   selectGate(column, row) {
     const circuit = this._currentCircuit;
     const n = circuit.numQubits;
     if (!Number.isInteger(column) || column < 0 || column >= circuit.columns.length) {
       this._status(`Invalid selection coordinates column=${column} row=${row}.`);
-      this._selectedEntry = null;
       this._selectedColumn = null;
       this._selectedRow = null;
+      this._emitChange();
       return { conflict: true, reason: 'coordinate out of range' };
     }
     if (!Number.isInteger(row) || row < 0 || row >= n) {
       this._status(`Invalid selection coordinates column=${column} row=${row}.`);
-      this._selectedEntry = null;
       this._selectedColumn = null;
       this._selectedRow = null;
+      this._emitChange();
       return { conflict: true, reason: 'coordinate out of range' };
     }
     const result = this._interaction.getSelectedGate(circuit, column, row);
     if (result.conflict) {
       this._status(result.reason);
-      this._selectedEntry = null;
       this._selectedColumn = null;
       this._selectedRow = null;
+      this._emitChange();
       return { conflict: true, reason: result.reason };
     }
-    const gate = result.gate;
-    const entry = gate.subcircuit !== undefined
-      ? this._entryForBox(gate)
-      : this._catalog.find((e) => e.name === gate.name);
-    this._selectedEntry = entry ?? null;
     this._selectedColumn = column;
     this._selectedRow = row;
     this.notify();
@@ -176,6 +187,7 @@ export const appControllerPlacement = {
     }
     this._selectedColumn = newColumn;
     this._selectedRow = newRow;
+    this._emitChange();
     return { conflict: false, noop: Boolean(result.noop) };
   },
   deleteGate(column, row) {
@@ -191,9 +203,9 @@ export const appControllerPlacement = {
       return { conflict: true, reason: result.reason };
     }
     this._setCircuit(result.circuit);
+    this.clearSelection();
     this.draw();
     this.notify();
-    this.clearSelection();
     return { conflict: false };
   },
 };

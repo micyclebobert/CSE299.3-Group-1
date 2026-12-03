@@ -2,6 +2,7 @@ import { AppController } from './AppController.js';
 import { theme, themeCssVariables, panelModel, history, interaction, catalog, Inspector, Debugger, DebuggerUI, AIBuilderUI, IOAnalyzerUI, AIExplainer, SparseSummary, cache } from '../main.js';
 import { PANEL_LEFT, PANEL_MAIN, PANEL_RIGHT, PANEL_BOTTOM } from './panels.js';
 import { initLayout } from './layout.js';
+import { isEditableTarget } from './isEditableTarget.js';
 import { initCanvasRenderer } from './canvasRenderer.js';
 import { initInspectorTabsView } from './inspectorTabsView.js';
 import { initInspectorStateView } from './inspectorStateView.js';
@@ -165,7 +166,27 @@ export function browserApp() {
     viewRefs.renderInspector();
     storage.setShareUrl(app);
     storage.setExportCode(app);
+    updateHistoryButtons();
   };
+
+  function updateHistoryButtons() {
+    if (btnUndo) btnUndo.disabled = !app.canUndo;
+    if (btnRedo) btnRedo.disabled = !app.canRedo;
+  }
+  if (typeof app.onChange === 'function') {
+    app.onChange(() => {
+      if (gateControls) gateControls.refresh();
+      updateHistoryButtons();
+    });
+  }
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('keydown', (ev) => {
+      if (!(ev.ctrlKey || ev.metaKey) || ev.altKey || isEditableTarget(ev)) return;
+      const k = String(ev.key).toLowerCase();
+      if (k === 'z' && !ev.shiftKey) { ev.preventDefault(); app.undo(); refresh(); }
+      else if ((k === 'z' && ev.shiftKey) || k === 'y') { ev.preventDefault(); app.redo(); refresh(); }
+    });
+  }
 
   if (btnSimulate) {
     btnSimulate.addEventListener('click', () => { app.simulate(); refresh(); });
@@ -248,9 +269,10 @@ export function browserApp() {
     });
   }
 
+  // Only the armed palette entry is cleared; the selected canvas gate (and its panel) stays.
   function clearPaletteSelection() {
     if (!app.getSelectedEntry()) return;
-    app.clearSelection();
+    app.clearArmedEntry();
     if (canvasUi.armGhost) canvasUi.armGhost(null);
     updatePaletteSelection();
     if (gateControls) gateControls.refresh();
@@ -260,6 +282,7 @@ export function browserApp() {
     document.addEventListener('pointerdown', (ev) => {
       const target = ev.target;
       if (canvas && typeof canvas.contains === 'function' && canvas.contains(target)) return;
+      if (gatePropsEl && typeof gatePropsEl.contains === 'function' && gatePropsEl.contains(target)) return;
       clearPaletteSelection();
     });
     document.addEventListener('keydown', (ev) => {
@@ -321,4 +344,5 @@ export function browserApp() {
   storage.setExportCode(app);
   layout.applyLayout();
   updatePaletteSelection();
+  updateHistoryButtons();
 }

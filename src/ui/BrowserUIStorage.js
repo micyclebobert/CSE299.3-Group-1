@@ -84,6 +84,7 @@ export function initStorageAndHash(app, codeEl) {
         const payload = JSON.parse(raw);
         const result = app.deserialize(payload.circuit);
         if (result.ok) {
+          app.resetHistory();
           if (codeEl) codeEl.value = app.serialize();
           app.setStatus('Circuit restored from localStorage.');
         }
@@ -91,11 +92,12 @@ export function initStorageAndHash(app, codeEl) {
     } catch {}
   }
 
-  function loadHashCircuit() {
+  function loadHashCircuit({ initial = false } = {}) {
     if (location.hash.startsWith('#circuit=')) {
       const encoded = location.hash.slice('#circuit='.length);
       const result = app.decodeURL(encoded);
       if (result.ok) {
+        if (initial) app.resetHistory();
         if (codeEl) codeEl.value = app.serialize();
         app.draw();
         setShareUrl(app);
@@ -151,7 +153,7 @@ export function initStorageAndHash(app, codeEl) {
       a.href = url;
       a.download = 'circuit.simqc.json';
       a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       app.setStatus('Circuit downloaded as circuit.simqc.json.');
     });
   }
@@ -235,7 +237,7 @@ export function initStorageAndHash(app, codeEl) {
   });
 
   initFromLocalStorage();
-  loadHashCircuit();
+  loadHashCircuit({ initial: true });
 
   window.addEventListener('hashchange', () => {
     loadHashCircuit();

@@ -227,7 +227,8 @@ export function initCircuitLibrary(app, { refresh = () => {}, clearSelection = (
     a.href = URL.createObjectURL(blob);
     a.download = 'simqc-subcircuits.json';
     a.click();
-    URL.revokeObjectURL(a.href);
+    const url = a.href;
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   async function importLibrary(file) {
@@ -279,6 +280,7 @@ export function initCircuitLibrary(app, { refresh = () => {}, clearSelection = (
     document.addEventListener('keydown', (ev) => {
       if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && String(ev.key).toLowerCase() === 's') {
         ev.preventDefault();
+        if (dialog && dialog.open) return; // the name prompt is already showing
         save();
       }
     });

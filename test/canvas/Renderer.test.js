@@ -161,3 +161,35 @@ test('selection and conflicts cover the whole box', () => {
   const conflict = renderCircuit(boxCircuit(), theme, { conflictCells: [{ column: 0, row: 1 }] });
   strictEqual(conflict.gates.find((g) => g.kind === 'subcircuitBox').conflict, true);
 });
+
+const oneColumn = (numQubits, gate) => new Circuit({ numQubits, columns: [new GateColumn({ gates: [gate] })] });
+const GRID = { colWidth: 64, colGap: 16, rowHeight: 40, rowGap: 8, labelGutter: 56 };
+const centreY = (row) => rowY(row, GRID.rowHeight, GRID.rowGap) + GRID.rowHeight / 2;
+
+test('SWAP draws a connector between its two targets', () => {
+  const result = renderCircuit(oneColumn(4, new Gate({ name: 'SWAP', target: 0, target2: 3 })), theme, GRID);
+  const line = result.gates.find((d) => d.kind === 'swapLine');
+  ok(line, 'a swapLine is emitted');
+  strictEqual(line.x1, line.x2);
+  strictEqual(Math.min(line.y1, line.y2), centreY(0));
+  strictEqual(Math.max(line.y1, line.y2), centreY(3));
+  strictEqual(result.gates.filter((d) => d.kind === 'swapCross').length, 4);
+});
+
+test('a control line to a boxed gate stops at the box edge, not the label centre', () => {
+  const below = renderCircuit(oneColumn(3, new Gate({ name: 'Cu1', target: 2, thetaRad: 1, controls: [{ row: 0, on: true }] })), theme, GRID);
+  strictEqual(below.gates.find((d) => d.kind === 'controlLine').y2, rowY(2, GRID.rowHeight, GRID.rowGap));
+  const above = renderCircuit(oneColumn(3, new Gate({ name: 'Cu1', target: 0, thetaRad: 1, controls: [{ row: 2, on: true }] })), theme, GRID);
+  strictEqual(above.gates.find((d) => d.kind === 'controlLine').y2, rowY(0, GRID.rowHeight, GRID.rowGap) + GRID.rowHeight);
+});
+
+test('breakpoint and current-column markers are emitted after gates and centred on the column', () => {
+  const circuit = oneColumn(2, new Gate({ name: 'H', target: 0 }));
+  const result = renderCircuit(circuit, theme, { ...GRID, breakpoints: [0], currentVirtualColumn: 0 });
+  const lastGate = result.gates.map((d) => d.kind).lastIndexOf('gate');
+  const bpIndex = result.gates.findIndex((d) => d.kind === 'breakpointMarker');
+  const curIndex = result.gates.findIndex((d) => d.kind === 'currentColumnMarker');
+  ok(bpIndex > lastGate && curIndex > lastGate, 'markers must not be covered by gate boxes');
+  const bp = result.gates[bpIndex];
+  strictEqual(bp.x + bp.w / 2, GRID.labelGutter + columnX(0, GRID.colWidth, GRID.colGap) + GRID.colWidth / 2);
+});

@@ -177,3 +177,26 @@ test('debugger: predicate breakpoint controls work through the controller', () =
   app.clearPredicateBreakpoints();
   deepStrictEqual(app.getPredicateBreakpointIds(), []);
 });
+
+test('debugger: predicate breakpoints and their enabled state survive a circuit edit; playback stops', () => {
+  const { app } = buildApp();
+  app.placeGateAt(0, 0, 'H');
+  app.addPredicateBreakpoint('keep', () => false);
+  app.addPredicateBreakpoint('off', () => false);
+  app.setPredicateBreakpointEnabled('off', false);
+  app.playPause();
+  ok(app._playInterval, 'playback started');
+  app.placeGateAt(1, 0, 'X');
+  strictEqual(app._playInterval, null, 'editing stops playback of the old circuit');
+  deepStrictEqual(app.getPredicateBreakpointIds().sort(), ['keep', 'off']);
+  strictEqual(app.isPredicateBreakpointEnabled('keep'), true);
+  strictEqual(app.isPredicateBreakpointEnabled('off'), false);
+});
+
+test('breakpoint columns follow editor columns, not step indices', () => {
+  const { app } = buildApp();
+  app.placeGateAt(0, 0, 'H');
+  app.placeGateAt(2, 1, 'X'); // column 1 is an empty gap column: step 1 runs editor column 2
+  app.addBreakpoint(1);
+  deepStrictEqual(app.getBreakpointColumns(), [2]);
+});

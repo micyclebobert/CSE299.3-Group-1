@@ -6,7 +6,7 @@ test('gateSymbol returns the special glyph for symbol gates', () => {
   strictEqual(gateSymbol('CNOT'), '\u2295');
   strictEqual(gateSymbol('CZ'), 'Z');
   strictEqual(gateSymbol('SWAP'), '\u00d7');
-  strictEqual(gateSymbol('Toffoli'), '\u2297');
+  strictEqual(gateSymbol('Toffoli'), '\u2295');
 });
 
 test('gateSymbol returns null for regular gates', () => {

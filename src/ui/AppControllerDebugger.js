@@ -148,6 +148,16 @@ export const appControllerDebugger = {
   // Editor column the playhead sits at: the debugger steps through virtual
   // columns, but a subcircuit box (or an empty column) makes those differ from
   // top-level columns, so map the next-to-run step back through instruction.column.
+  // Breakpoints are step indices; the editor draws them on the column that step executes next.
+  getBreakpointColumns() {
+    const map = this._columnOfStep;
+    const out = [];
+    for (const step of this.getBreakpoints()) {
+      const column = map ? map[step] : step;
+      if (Number.isInteger(column) && !out.includes(column)) out.push(column);
+    }
+    return out;
+  },
   getCurrentVirtualColumn() {
     if (!this._stepTrace) return 0;
     const step = this._stepTrace.step;

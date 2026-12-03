@@ -49,6 +49,9 @@ export class AppController {
     this._inspectorCb = null;
     this._codeCb = null;
     this._editSubcircuitCb = null;
+    this._changeCbs = [];
+    this._viewScale = 1;
+    this._hoverCell = null;
     this._renderPalette();
     this._bindPalette();
     this._bindCanvas();
@@ -58,6 +61,14 @@ export class AppController {
   onRender(cb) { this._renderCb = cb; }
   onInspector(cb) { this._inspectorCb = cb; }
   onCode(cb) { this._codeCb = cb; }
+  // Any number of listeners for selection/circuit changes (Gate Properties, undo buttons).
+  onChange(cb) { this._changeCbs.push(cb); }
+  // Zoom is a pure render scale; pointer coordinates map back to unscaled "world" pixels.
+  get viewScale() { return this._viewScale; }
+  setViewScale(scale) { this._viewScale = Number.isFinite(scale) && scale > 0 ? scale : 1; }
+  canvasToWorld(x, y) { return { x: x / this._viewScale, y: y / this._viewScale }; }
+  setHoverCell(cell) { this._hoverCell = cell; }
+  _emitChange() { for (const cb of this._changeCbs) cb(); }
   // The library registers a handler so Gate Properties can open a box's definition.
   onEditSubcircuit(cb) { this._editSubcircuitCb = cb; }
   editSubcircuit(name) {
@@ -70,12 +81,15 @@ export class AppController {
       purity: this._inspector ? this.purityGammas() : null,
       selectedCell: this.getSelectedCell(),
       currentVirtualColumn: this.getCurrentVirtualColumn(),
-      breakpoints: this.getBreakpoints(),
+      breakpoints: this.getBreakpointColumns(),
+      hoverCell: this._hoverCell,
+      scale: this._viewScale,
       pointer: this._pointer ? { ...this._pointer } : { x: 0, y: 0 },
     };
     if (this._renderCb) this._renderCb(payload);
     if (this._inspectorCb) this._inspectorCb(payload);
     if (this._codeCb) this._codeCb(payload);
+    this._emitChange();
   }
   refreshDebuggerTimeline() {
     this.notify();
@@ -217,6 +231,8 @@ export class AppController {
   get documentEpoch() { return this._documentEpoch ?? 0; }
   _bumpDocumentEpoch() { this._documentEpoch = this.documentEpoch + 1; }
   historyReaches(circuit) { return this._history.reaches(circuit); }
+  // Makes the current circuit the undo baseline (used after the startup restore).
+  resetHistory() { this._history.clear(); this._history.push(this._currentCircuit); }
   undo() {
     const prev = this._history.undo();
     if (prev) {
@@ -237,7 +253,15 @@ export class AppController {
   setPointer(x, y) { this._pointer = { x, y }; }
   getSelectedEntry() { return this._selectedEntry; }
   setSelectedEntry(entry) { this._selectedEntry = entry; }
-  clearSelection() { this._selectedEntry = null; this._selectedColumn = null; this._selectedRow = null; }
+  // The armed palette entry and the selected canvas gate are independent.
+  clearArmedEntry() { this._selectedEntry = null; this._emitChange(); }
+  clearSelection() { this._selectedEntry = null; this._selectedColumn = null; this._selectedRow = null; this._emitChange(); }
+  // Drops the cell selection when its gate no longer exists (undo, import, delete elsewhere).
+  _validateSelection() {
+    if (this._selectedColumn === null || this._selectedRow === null) return;
+    const hit = this._interaction.getSelectedGate(this._currentCircuit, this._selectedColumn, this._selectedRow);
+    if (hit.conflict) { this._selectedColumn = null; this._selectedRow = null; }
+  }
   getSelectedCell() { return this._selectedColumn === null || this._selectedRow === null ? null : { column: this._selectedColumn, row: this._selectedRow }; }
   _renderPalette() {
     this._paletteEl.textContent = '';
@@ -253,6 +277,11 @@ export class AppController {
       const collapsed = this._collapsedCategories.has(category);
       const h = document.createElement('div');
       h.className = 'panel-title palette-group-header';
+      if (typeof h.setAttribute === 'function') {
+        h.setAttribute('role', 'button');
+        h.setAttribute('tabindex', '0');
+        h.setAttribute('aria-expanded', String(!collapsed));
+      }
       h.dataset.category = category;
       const label = document.createElement('span');
       label.textContent = category;
@@ -263,6 +292,11 @@ export class AppController {
       h.appendChild(chevron);
       h.addEventListener('click', (ev) => {
         if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        this._toggleCategory(category);
+      });
+      h.addEventListener('keydown', (ev) => {
+        if (ev.key !== 'Enter' && ev.key !== ' ') return;
+        if (typeof ev.preventDefault === 'function') ev.preventDefault();
         this._toggleCategory(category);
       });
       group.appendChild(h);
@@ -279,6 +313,7 @@ export class AppController {
           entry.parameterized ? ` \u2022 \u03b8=${entry.defaultTheta.toFixed(2)}rad` : ''
         }`;
         btn.dataset.name = entry.name;
+        if (this._selectedEntry && this._selectedEntry.name === entry.name && btn.classList) btn.classList.add('selected');
         if (entry.builtin) btn.title = `${entry.label} \u2022 ${entry.arity} rows \u2022 built-in, double-click to edit a copy`;
         if (entry.disabled) {
           btn.disabled = true;

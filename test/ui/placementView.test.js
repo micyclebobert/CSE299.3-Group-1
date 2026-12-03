@@ -36,7 +36,11 @@ globalThis.window = {
 };
 globalThis.document = { createElement: () => makeElement() };
 
-const GEOMETRY = { colPitch: 80, rowPitch: 48, colOffset: 80, rowOffset: 20 };
+import { gridGeometry } from '../../src/editor/gridGeometry.js';
+
+const GEOMETRY = gridGeometry.snap;
+// The tests below were written for a column-0 centre at x=80; shift to the shared geometry.
+const X_SHIFT = gridGeometry.snap.colOffset - 80;
 const ENTRY = { name: 'H', arity: 1 };
 
 function buildApp() {
@@ -66,7 +70,7 @@ function buildApp() {
 
 function fire(canvas, type, offsetX, offsetY) {
   const listeners = canvas.listeners.get(type);
-  if (listeners) listeners[0]({ offsetX, offsetY });
+  if (listeners) listeners[0]({ offsetX: offsetX + X_SHIFT, offsetY });
 }
 
 test('pointerdown + pointerup at gate center (80, 20) places at column 0, row 0', () => {

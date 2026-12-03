@@ -250,6 +250,13 @@ export class Interaction {
     return { circuit: nextCircuit, column, row, gateEntry, conflict: false };
   }
 
+  // Would dropping `gateEntry` at (column, row) conflict? Pure; never mutates or throws on conflicts.
+  previewConflict(circuit, gateEntry, column, row) {
+    if (!(circuit instanceof Circuit) || !gateEntry) return false;
+    if (!Number.isInteger(column) || column < 0 || !Number.isInteger(row) || row < 0 || row >= circuit.numQubits) return true;
+    return this._placeGate(circuit, gateEntry, column, row).conflict;
+  }
+
   getSelectedGate(circuit, column, row) {
     if (!(circuit instanceof Circuit)) {
       throw new TypeError('Interaction.getSelectedGate expects a Circuit instance');

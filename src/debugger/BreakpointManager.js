@@ -132,6 +132,11 @@ export class BreakpointManager {
     return entry ? entry.enabled : false;
   }
 
+  // Snapshot used to carry predicate breakpoints over to a rebuilt debugger.
+  exportPredicateBreakpoints() {
+    return [...this.#predicateBreakpoints].map(([id, entry]) => ({ id, predicate: entry.predicate, enabled: entry.enabled }));
+  }
+
   hasPredicateBreakpoint(id) {
     return this.#predicateBreakpoints.has(id);
   }

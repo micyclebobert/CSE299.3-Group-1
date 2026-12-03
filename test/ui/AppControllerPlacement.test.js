@@ -1,5 +1,5 @@
 import { test } from 'node:test';
-import { strictEqual, ok } from 'assert';
+import { strictEqual, ok, deepStrictEqual } from 'assert';
 import { AppController } from '../../src/ui/AppController.js';
 import { History } from '../../src/state/History.js';
 import { Interaction } from '../../src/editor/Interaction.js';
@@ -279,7 +279,9 @@ test('selecting any covered row selects the whole box; delete removes it as one 
   const sel = app.selectGate(0, 1);
   strictEqual(sel.conflict, false);
   strictEqual(sel.gate.subcircuit, 'Bell');
-  strictEqual(app.getSelectedEntry().subcircuitName, 'Bell');
+  strictEqual(app.getSelectedGateEntry().subcircuitName, 'Bell');
+  strictEqual(app.getSelectedEntry(), null, 'selecting a placed gate must not arm it for placement');
+  deepStrictEqual(app.getSelectedCell(), { column: 0, row: 1 });
   strictEqual(app.deleteGate(0, 1).conflict, false);
   strictEqual(app.currentCircuit.columns[0].gates.length, 0);
 });
@@ -313,4 +315,71 @@ test('the debugger marker follows editor columns, not virtual columns', () => {
   strictEqual(app.getCurrentVirtualColumn(), 1);
   app._stepTrace.seek(3);
   strictEqual(app.getCurrentVirtualColumn(), 2);
+});
+
+test('keyboard placement works with no preceding pointer pick (interaction idle)', () => {
+  const { app } = buildApp();
+  app.resetCircuit(2);
+  const entry = app.findEntry('H');
+  strictEqual(app.placeGateFromCell({ column: 0, row: 1 }, entry).conflict, false);
+  strictEqual(app.currentCircuit.columns[0].gates[0].target, 1);
+});
+
+test('clearArmedEntry keeps the selected cell; clearSelection drops both; both notify listeners', () => {
+  const { app } = buildApp();
+  app.resetCircuit(2);
+  app.placeGateAt(0, 0, 'H');
+  let changes = 0;
+  app.onChange(() => { changes += 1; });
+  app.selectGate(0, 0);
+  app.setSelectedEntry(app.findEntry('X'));
+  app.clearArmedEntry();
+  strictEqual(app.getSelectedEntry(), null);
+  deepStrictEqual(app.getSelectedCell(), { column: 0, row: 0 });
+  app.clearSelection();
+  strictEqual(app.getSelectedCell(), null);
+  ok(changes >= 3, `expected change events, got ${changes}`);
+});
+
+test('a circuit change drops a selection whose gate no longer exists but keeps a valid one', () => {
+  const { app } = buildApp();
+  app.resetCircuit(2);
+  app.placeGateAt(0, 0, 'H');
+  app.selectGate(0, 0);
+  app.placeGateAt(1, 1, 'X');
+  deepStrictEqual(app.getSelectedCell(), { column: 0, row: 0 });
+  app.undo();
+  app.undo();
+  strictEqual(app.getSelectedCell(), null);
+});
+
+test('resetHistory makes the current circuit the undo baseline', () => {
+  const { app } = buildApp();
+  app.resetCircuit(2);
+  app.placeGateAt(0, 0, 'H');
+  app.resetHistory();
+  strictEqual(app.canUndo, false);
+  app.placeGateAt(1, 0, 'X');
+  strictEqual(app.canUndo, true);
+});
+
+test('view scale maps canvas pixels back to world pixels and ignores invalid values', () => {
+  const { app } = buildApp();
+  app.setViewScale(2);
+  deepStrictEqual(app.canvasToWorld(200, 100), { x: 100, y: 50 });
+  app.setViewScale(0);
+  strictEqual(app.viewScale, 1);
+  app.setViewScale(NaN);
+  deepStrictEqual(app.canvasToWorld(30, 40), { x: 30, y: 40 });
+});
+
+test('previewPlacementConflict reports occupied rows without changing the circuit', () => {
+  const { app } = buildApp();
+  app.resetCircuit(2);
+  app.placeGateAt(0, 0, 'H');
+  const before = app.currentCircuit;
+  strictEqual(app.previewPlacementConflict(app.findEntry('X'), 0, 0), true);
+  strictEqual(app.previewPlacementConflict(app.findEntry('X'), 0, 1), false);
+  strictEqual(app.previewPlacementConflict(app.findEntry('X'), 0, 5), true);
+  strictEqual(app.currentCircuit, before);
 });

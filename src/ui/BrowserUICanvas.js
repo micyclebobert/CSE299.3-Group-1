@@ -7,13 +7,14 @@
 
 import { gateSymbol } from '../canvas/gateSymbols.js';
 import { isEditableTarget } from './isEditableTarget.js';
+import { gridGeometry } from '../editor/gridGeometry.js';
 
 const ZOOM_STEP = 0.2;
 const MIN_SCALE = 0.4;
 const MAX_SCALE = 3;
 const GHOST_SIZE = { w: 76, h: 44 };
 const DROP_SIZE = { w: 76, h: 44 };
-const SNAP = { colPitch: 80, rowPitch: 48, colOffset: 80, rowOffset: 20 };
+const SNAP = gridGeometry.snap;
 
 export function initCanvasInteraction(app, canvas, interaction, onPlace) {
   const appEl = document.getElementById('app');
@@ -42,8 +43,6 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
   appEl.appendChild(dropEl);
 
   let scale = 1;
-  let panX = 0;
-  let panY = 0;
   let pointerClient = { x: 0, y: 0 };
   let armedEntry = null;
 
@@ -128,23 +127,22 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
     return armedEntry;
   }
 
+  // Zoom is a render scale owned by the app (no CSS transform), so drawing, hit-testing and the
+  // drop overlay all share one coordinate system. The panel scrolls when the grid outgrows it.
   function applyZoomPan() {
-    canvas.style.transformOrigin = '0 0';
-    canvas.style.transform = `scale(${scale}) translate(${panX}px, ${panY}px)`;
+    app.setViewScale(scale);
   }
 
-  function zoomAt(delta, clientX, clientY) {
-    const next = Math.min(Math.max(scale + delta, MIN_SCALE), MAX_SCALE);
+  function zoomAt(delta) {
+    const next = Math.min(Math.max(Math.round((scale + delta) * 100) / 100, MIN_SCALE), MAX_SCALE);
     if (next === scale) return;
-    const rect = canvas.getBoundingClientRect();
-    const cx = clientX - rect.left;
-    const cy = clientY - rect.top;
-    panX = panX - (cx * (next - scale) / scale);
-    panY = panY - (cy * (next - scale) / scale);
     scale = next;
     applyZoomPan();
     app.draw();
+    updateDragFeedback();
   }
+
+  const toWorld = (ev) => app.canvasToWorld(ev.offsetX, ev.offsetY);
 
   function updateDragFeedback() {
     const PHASE_IDLE = 'idle';
@@ -163,7 +161,7 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
     // A subcircuit box is shown at full height; its top row is the one under the pointer.
     const span = activeEntry && activeEntry.subcircuit === true && Number.isInteger(activeEntry.rowSpan) ? activeEntry.rowSpan : 1;
     const gw = GHOST_SIZE.w * scale;
-    const gh = (GHOST_SIZE.h + (span - 1) * 48) * scale;
+    const gh = (GHOST_SIZE.h + (span - 1) * gridGeometry.rowPitch) * scale;
     const symbol = activeEntry ? gateSymbol(activeEntry.name) : null;
     styleGhost(symbol, gw, gh);
     ghostEl.style.left = (pointerClient.x - gw / 2) + 'px';
@@ -176,9 +174,10 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
       && Number.isInteger(dt.row) && dt.row >= 0
       && circuit && dt.row < circuit.numQubits;
     if (validCell) {
-      const cell = canvasToClient(80 + dt.column * 80, 20 + dt.row * 48);
+      const centre = gridGeometry.cellCenter(dt.column, dt.row);
+      const cell = canvasToClient(centre.x, centre.y);
       const dw = DROP_SIZE.w * scale;
-      const dh = (DROP_SIZE.h + (span - 1) * 48) * scale;
+      const dh = (DROP_SIZE.h + (span - 1) * gridGeometry.rowPitch) * scale;
       styleDrop(symbol, dt.conflict, dw, dh);
       dropEl.style.left = (cell.x - dw / 2) + 'px';
       dropEl.style.top = (cell.y - (DROP_SIZE.h * scale) / 2) + 'px';
@@ -191,7 +190,8 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
     pointerClient = { x: ev.clientX, y: ev.clientY };
     interaction.capturePointer();
     if (interaction.phase !== 'idle') {
-      interaction.snap(ev.offsetX, ev.offsetY, SNAP);
+      const world = toWorld(ev);
+      interaction.snap(world.x, world.y, SNAP);
     }
     updateDragFeedback();
   });
@@ -199,9 +199,12 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
   canvas.addEventListener('pointermove', (ev) => {
     pointerClient = { x: ev.clientX, y: ev.clientY };
     if (interaction.phase !== 'idle') {
-      interaction.drag(ev.offsetX, ev.offsetY);
-      interaction.snap(ev.offsetX, ev.offsetY, SNAP);
-      interaction.setDropTargetConflict(false);
+      const world = toWorld(ev);
+      interaction.drag(world.x, world.y);
+      const cell = interaction.snap(world.x, world.y, SNAP);
+      // Only a palette gate can be pre-checked here; a moved gate's own rows are checked on drop.
+      const fromPalette = armedEntry !== null && interaction.gateEntry === armedEntry;
+      interaction.setDropTargetConflict(fromPalette && app.previewPlacementConflict(armedEntry, cell.column, cell.row));
     }
     updateDragFeedback();
   });
@@ -218,10 +221,11 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
     updateDragFeedback();
   });
 
+  // Ctrl+wheel (also what a trackpad pinch sends) zooms; a plain wheel scrolls the panel.
   canvas.addEventListener('wheel', (ev) => {
+    if (!ev.ctrlKey) return;
     ev.preventDefault();
-    const delta = ev.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP;
-    zoomAt(delta, ev.clientX, ev.clientY);
+    zoomAt(ev.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP);
   }, { passive: false });
 
   window.addEventListener('keydown', (ev) => {
@@ -231,9 +235,9 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
       return;
     }
     if (isEditableTarget(ev, { includeButtons: true }) || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    if (ev.key === '=' || ev.key === '+') { ev.preventDefault(); zoomAt(ZOOM_STEP, 0, 0); }
-    else if (ev.key === '-') { ev.preventDefault(); zoomAt(-ZOOM_STEP, 0, 0); }
-    else if (ev.key === '0') { ev.preventDefault(); scale = 1; panX = 0; panY = 0; applyZoomPan(); app.draw(); }
+    if (ev.key === '=' || ev.key === '+') { ev.preventDefault(); zoomAt(ZOOM_STEP); }
+    else if (ev.key === '-') { ev.preventDefault(); zoomAt(-ZOOM_STEP); }
+    else if (ev.key === '0') { ev.preventDefault(); scale = 1; applyZoomPan(); app.draw(); updateDragFeedback(); }
   });
 
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
@@ -244,7 +248,7 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
     });
   }
 
-  return { updateDragFeedback, armGhost, applyZoomPan, zoomAt, getScale: () => scale, getPan: () => ({ x: panX, y: panY }) };
+  return { updateDragFeedback, armGhost, applyZoomPan, zoomAt, getScale: () => scale, getPan: () => ({ x: 0, y: 0 }) };
 }
 
 export { initCanvasInteraction as browserUiCanvas };

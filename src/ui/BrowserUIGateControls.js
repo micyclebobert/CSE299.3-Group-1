@@ -181,7 +181,7 @@ export function initGateControls(app, propsEl) {
 
   function refresh() {
     selectedCell = app.getSelectedCell();
-    selectedGate = app.getSelectedEntry();
+    selectedGate = typeof app.getSelectedGateEntry === 'function' ? app.getSelectedGateEntry() : app.getSelectedEntry();
     render();
   }
 

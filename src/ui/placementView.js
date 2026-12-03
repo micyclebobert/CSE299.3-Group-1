@@ -1,7 +1,8 @@
 import { snapCell } from '../editor/Interaction.js';
 import { isEditableTarget } from './isEditableTarget.js';
+import { gridGeometry } from '../editor/gridGeometry.js';
 
-const GEOMETRY = { colPitch: 80, rowPitch: 48, colOffset: 80, rowOffset: 20 };
+const GEOMETRY = gridGeometry.snap;
 
 export function initPlacementView(app, canvas, interaction, { onPlace = () => {} } = {}) {
   let pickOrigin = null;
@@ -11,10 +12,16 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
   canvas.addEventListener('focus', () => { canvas.classList.add('focused'); });
   canvas.addEventListener('blur', () => { canvas.classList.remove('focused'); });
 
+  // Pointer offsets are canvas pixels; the grid is laid out in unscaled world pixels.
+  const toWorld = (ev) => (typeof app.canvasToWorld === 'function' ? app.canvasToWorld(ev.offsetX, ev.offsetY) : { x: ev.offsetX, y: ev.offsetY });
+
   canvas.addEventListener('pointerdown', (ev) => {
     if (ev.button !== undefined && ev.button !== 0) return;
+    // A previous drag that never saw its pointerup must not block this pick.
+    if (interaction.phase !== 'idle') { interaction.cancel(); pickOrigin = null; }
     const paletteEntry = app.getSelectedEntry();
-    const cell = snapCell(ev.offsetX, ev.offsetY, GEOMETRY);
+    const world = toWorld(ev);
+    const cell = snapCell(world.x, world.y, GEOMETRY);
     let hasGate = false;
     let pickedGate = null;
     if (typeof interaction.getSelectedGate === 'function' && app.currentCircuit) {
@@ -22,11 +29,14 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
       hasGate = !sel.conflict;
       if (hasGate) pickedGate = sel.gate;
     }
+    if (hasGate || paletteEntry) {
+      try { if (ev.pointerId !== undefined) canvas.setPointerCapture(ev.pointerId); } catch { /* synthetic pointer */ }
+    }
     if (hasGate) {
-      interaction.pick({ name: pickedGate.name }, ev.offsetX, ev.offsetY);
+      interaction.pick({ name: pickedGate.name }, world.x, world.y);
       pickOrigin = { column: cell.column, row: cell.row };
     } else if (paletteEntry) {
-      interaction.pick(paletteEntry, ev.offsetX, ev.offsetY);
+      interaction.pick(paletteEntry, world.x, world.y);
       pickOrigin = null;
     } else {
       clearSelection();
@@ -35,7 +45,8 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
   });
 
   canvas.addEventListener('pointermove', (ev) => {
-    if (interaction.phase !== 'idle') interaction.drag(ev.offsetX, ev.offsetY);
+    const world = toWorld(ev);
+    if (interaction.phase !== 'idle') interaction.drag(world.x, world.y);
     app.setPointer(ev.offsetX, ev.offsetY);
   });
 
@@ -44,7 +55,14 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
       pickOrigin = null;
       return;
     }
-    const cell = interaction.snap(ev.offsetX, ev.offsetY, GEOMETRY);
+    // Released outside the canvas (pointer capture keeps delivering the event): cancel the drag.
+    if (ev.offsetX < 0 || ev.offsetY < 0 || ev.offsetX > canvas.clientWidth || ev.offsetY > canvas.clientHeight) {
+      pickOrigin = null;
+      interaction.cancel();
+      return;
+    }
+    const world = toWorld(ev);
+    const cell = interaction.snap(world.x, world.y, GEOMETRY);
     if (pickOrigin) {
       const result = app.moveGate(pickOrigin.column, pickOrigin.row, cell.column, cell.row);
       if (result.conflict) {
@@ -68,23 +86,32 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
     interaction.cancel();
   });
 
+  const abortDrag = () => {
+    if (interaction.phase !== 'idle') interaction.cancel();
+    pickOrigin = null;
+  };
+  canvas.addEventListener('pointercancel', abortDrag);
+  canvas.addEventListener('lostpointercapture', abortDrag);
+
+  // Keyboard cursor: moves over empty cells too and selects a gate only where one exists.
+  let cursor = { column: 0, row: 0 };
+
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     document.addEventListener('keydown', (ev) => {
       if (isEditableTarget(ev, { includeButtons: true }) || ev.ctrlKey || ev.metaKey || ev.altKey) return;
       const key = ev.key;
       if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight') {
         ev.preventDefault();
-        const cell = app.getSelectedCell() ?? { column: 0, row: 0 };
-        let newColumn = cell.column;
-        let newRow = cell.row;
-        if (key === 'ArrowLeft') newColumn -= 1;
-        if (key === 'ArrowRight') newColumn += 1;
-        if (key === 'ArrowUp') newRow -= 1;
-        if (key === 'ArrowDown') newRow += 1;
-        const result = app.selectGate(newColumn, newRow);
-        if (result.conflict) {
-          app.setStatus(result.reason);
-        }
+        const circuit = app.currentCircuit;
+        if (!circuit || circuit.columns.length === 0) return;
+        const from = app.getSelectedCell() ?? cursor;
+        const newColumn = Math.max(0, Math.min(circuit.columns.length - 1, from.column + (key === 'ArrowRight') - (key === 'ArrowLeft')));
+        const newRow = Math.max(0, Math.min(circuit.numQubits - 1, from.row + (key === 'ArrowDown') - (key === 'ArrowUp')));
+        cursor = { column: newColumn, row: newRow };
+        // An empty cell is a valid cursor position; selectGate then just clears the gate selection.
+        app.selectGate(newColumn, newRow);
+      } else if (key === 'Escape') {
+        abortDrag();
       } else if (key === 'Delete' || key === 'Backspace') {
         ev.preventDefault();
         const cell = app.getSelectedCell();

@@ -10,7 +10,7 @@ export const GATE_SYMBOLS = Object.freeze({
   CNOT: '\u2295',
   CZ: 'Z',
   SWAP: '\u00d7',
-  Toffoli: '\u2297',
+  Toffoli: '\u2295',
 });
 
 export const gateSymbols = GATE_SYMBOLS;

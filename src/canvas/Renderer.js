@@ -1,5 +1,4 @@
 import { columnX, rowY } from '../editor/Layout.js';
-import { theme } from '../ui/theme.js';
 import { hasSpecialSymbol } from './gateSymbols.js';
 
 const DEFAULT_COL_WIDTH = 64;
@@ -117,33 +116,6 @@ export function renderCircuit(circuit, theme, {
     }
   }
 
-  const bpSet = new Set(breakpoints);
-  for (let c = 0; c < columns; c++) {
-    if (bpSet.has(c)) {
-      const bx = lg + columnX(c, cw, cg) + cw / 2;
-      gates.push({
-        kind: 'breakpointMarker',
-        x: txfX(bx),
-        y: txfY(0),
-        w: txfW(10),
-        h: txfH(10),
-        color: theme.warning,
-      });
-    }
-  }
-
-  if (Number.isInteger(currentVirtualColumn) && currentVirtualColumn >= 0 && currentVirtualColumn < columns) {
-    const mx = lg + columnX(currentVirtualColumn, cw, cg);
-    gates.push({
-      kind: 'currentColumnMarker',
-      x1: txfX(mx),
-      y1: txfY(0),
-      x2: txfX(mx),
-      y2: txfY(totalHeight),
-      color: theme.focus,
-    });
-  }
-
   for (let c = 0; c < columns; c++) {
     const x = lg + columnX(c, cw, cg);
     const columnGates = circuit.columns[c].gates;
@@ -208,12 +180,16 @@ export function renderCircuit(circuit, theme, {
         const cx = x + cw / 2;
         for (let k = 0; k < gate.controls.length; k++) {
           const control = gate.controls[k];
+          // Symbol gates (CNOT, CZ, ...) connect to their glyph; boxed gates stop at the box edge
+          // so the line never strikes through the label.
+          const top = rowY(gate.target, rh, rg);
+          const endY = special ? cy : (control.row < gate.target ? top : top + rh);
           gates.push({
             kind: 'controlLine',
             x1: txfX(cx),
             y1: txfY(rowY(control.row, rh, rg) + rh / 2),
             x2: txfX(cx),
-            y2: txfY(cy),
+            y2: txfY(endY),
             color: conflict ? theme.danger : theme.entanglementGlow,
           });
           gates.push({
@@ -255,6 +231,16 @@ export function renderCircuit(circuit, theme, {
       }
 
       if (gate.name === 'SWAP') {
+        if (Number.isInteger(gate.target2)) {
+          gates.push({
+            kind: 'swapLine',
+            x1: txfX(x + cw / 2),
+            y1: txfY(rowY(gate.target, rh, rg) + rh / 2),
+            x2: txfX(x + cw / 2),
+            y2: txfY(rowY(gate.target2, rh, rg) + rh / 2),
+            color: symbolColor,
+          });
+        }
         const swapRows = Number.isInteger(gate.target2) ? [gate.target, gate.target2] : [gate.target];
         for (const swapRow of swapRows) {
           const swapY = rowY(swapRow, rh, rg) + rh / 2;
@@ -277,6 +263,34 @@ export function renderCircuit(circuit, theme, {
         }
       }
     }
+  }
+
+  // Markers are drawn last so gate boxes never cover them.
+  const bpSet = new Set(breakpoints);
+  for (let c = 0; c < columns; c++) {
+    if (bpSet.has(c)) {
+      const bx = lg + columnX(c, cw, cg) + cw / 2 - 5;
+      gates.push({
+        kind: 'breakpointMarker',
+        x: txfX(bx),
+        y: txfY(0),
+        w: txfW(10),
+        h: txfH(10),
+        color: theme.warning,
+      });
+    }
+  }
+
+  if (Number.isInteger(currentVirtualColumn) && currentVirtualColumn >= 0 && currentVirtualColumn < columns) {
+    const mx = lg + columnX(currentVirtualColumn, cw, cg);
+    gates.push({
+      kind: 'currentColumnMarker',
+      x1: txfX(mx),
+      y1: txfY(0),
+      x2: txfX(mx),
+      y2: txfY(totalHeight),
+      color: theme.focus,
+    });
   }
 
   return {
