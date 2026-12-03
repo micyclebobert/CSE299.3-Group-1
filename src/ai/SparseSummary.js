@@ -46,7 +46,25 @@ function ketLabel(index, numQubits) {
  * @returns {Array<{row: number, rho00: number, sl: number}>}
  */
 function computeMarginals(re, im, numQubits) {
-  const size = re.length;
+  let size;
+  let getRe;
+  let getIm;
+  if (typeof re.getRe === 'function') {
+    // `re` is a state facade (getRe/getIm/size/numQubits): zero-allocation path
+    // used by sparseSummary(). `im` is unused in this branch.
+    size = re.size();
+    getRe = (i) => re.getRe(i);
+    getIm = (i) => re.getIm(i);
+    if (numQubits === undefined) {
+      numQubits = re.numQubits();
+    }
+  } else {
+    // Raw Float64Array buffers: used by SparseSummary.marginals() and the
+    // bare marginals() export (cross-validation harness).
+    size = re.length;
+    getRe = (i) => re[i];
+    getIm = (i) => im[i];
+  }
   const marginals = new Array(numQubits);
   for (let q = 0; q < numQubits; q += 1) {
     const halfBlock = 1 << q;
@@ -58,10 +76,10 @@ function computeMarginals(re, im, numQubits) {
       for (let offset = 0; offset < halfBlock; offset += 1) {
         const i0 = blockStart + offset;
         const i1 = i0 | halfBlock;
-        const a0r = re[i0];
-        const a0i = im[i0];
-        const a1r = re[i1];
-        const a1i = im[i1];
+        const a0r = getRe(i0);
+        const a0i = getIm(i0);
+        const a1r = getRe(i1);
+        const a1i = getIm(i1);
         const p0 = a0r * a0r + a0i * a0i;
         rho00 += p0;
         // alpha_i0 * alpha_i1^*
@@ -80,6 +98,10 @@ function computeMarginals(re, im, numQubits) {
 /**
  * Build a Sparse Top-k state summary for AI prompting.
  *
+ * Reads amplitudes directly from the state facade via `getRe(i)`/`getIm(i)`
+ * instead of allocating and copying the full `re`/`im` buffers (O(2^n)),
+ * keeping the summary path zero-allocation per CONVENTIONS.md §7.
+ *
  * @param {{ getRe(i): number, getIm(i): number, size(): number, numQubits(): number }} state
  * @param {number} [k=16] - max number of top terms
  * @param {number} [probThreshold=1e-4] - minimum probability to include
@@ -90,17 +112,11 @@ function sparseSummary(state, k = TOP_K_DEFAULT, probThreshold = PROB_THRESHOLD_
   const size = state.size();
   const clampedK = Math.min(Math.max(Number.isFinite(k) ? Math.floor(k) : TOP_K_DEFAULT, 1), TOP_K_MAX);
   const clampedThreshold = Number.isFinite(probThreshold) && probThreshold > 0 ? Math.max(probThreshold, PROB_THRESHOLD_MIN) : PROB_THRESHOLD_MIN;
-  const re = new Float64Array(size);
-  const im = new Float64Array(size);
-  for (let i = 0; i < size; i += 1) {
-    re[i] = state.getRe(i);
-    im[i] = state.getIm(i);
-  }
 
   const entries = [];
   for (let i = 0; i < size; i += 1) {
-    const r = re[i];
-    const ii = im[i];
+    const r = state.getRe(i);
+    const ii = state.getIm(i);
     const p = r * r + ii * ii;
     if (p > clampedThreshold) {
       entries.push({
@@ -121,7 +137,7 @@ function sparseSummary(state, k = TOP_K_DEFAULT, probThreshold = PROB_THRESHOLD_
     phase: e.phase,
   }));
 
-  const marginals = computeMarginals(re, im, numQubits);
+  const marginals = computeMarginals(state, undefined, numQubits);
 
   return { topK, marginals };
 }

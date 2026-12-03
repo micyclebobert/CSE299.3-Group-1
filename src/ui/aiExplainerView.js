@@ -1,4 +1,5 @@
 import { flattenCircuit } from '../circuit/Flatten.js';
+import { renderMarkdown } from './markdownPreview.js';
 
 function uniqueVirtualColumns(instructions) {
   const columns = [];
@@ -44,6 +45,24 @@ function summarizeAtBoundary(app, sparseSummary, boundary, vcs) {
 export function initAIExplainerView(app, aiOutput, AIExplainer, sparseSummary, cache) {
   aiOutput.style.whiteSpace = 'pre-wrap';
 
+  // Markdown preview container for rendered explainer output.
+  const aiPreview = document.createElement('div');
+  aiPreview.className = 'ai-preview';
+  aiPreview.style.display = 'none';
+
+  function showText(msg) {
+    aiOutput.textContent = msg;
+    aiOutput.style.display = '';
+    aiPreview.style.display = 'none';
+  }
+
+  function showMarkdown(md) {
+    aiPreview.innerHTML = renderMarkdown(md);
+    aiOutput.textContent = md;
+    aiOutput.style.display = 'none';
+    aiPreview.style.display = '';
+  }
+
   // Closure-scoped (not module-level) state boundary selection.
   let stateBoundary = { kind: 'final' };
 
@@ -84,6 +103,7 @@ export function initAIExplainerView(app, aiOutput, AIExplainer, sparseSummary, c
     section.insertBefore(boundarySelect, aiOutput);
     section.insertBefore(stepLabel, aiOutput);
     section.insertBefore(stepInput, aiOutput);
+    section.appendChild(aiPreview);
   }
 
   boundarySelect.addEventListener('change', () => {
@@ -112,11 +132,11 @@ export function initAIExplainerView(app, aiOutput, AIExplainer, sparseSummary, c
     requestId += 1;
     const mine = requestId;
     explainBtn.disabled = true;
-    aiOutput.textContent = 'Explaining…';
+    showText('Explaining…');
     try {
       const instructions = flattenCircuit(app.currentCircuit);
       if (instructions.length === 0) {
-        aiOutput.textContent = 'Empty circuit: no instructions to explain.';
+        showText('Empty circuit: no instructions to explain.');
         return;
       }
       if (!explainer) explainer = new AIExplainer();
@@ -146,9 +166,9 @@ export function initAIExplainerView(app, aiOutput, AIExplainer, sparseSummary, c
           }\n`
         + `  summaries=${vcs.length}\n`
         + `  top-k: ${topKByColumn.join('; ')}\n\n`;
-      if (mine === requestId) aiOutput.textContent = contextBlock + text;
+      if (mine === requestId) showMarkdown(contextBlock + text);
     } catch (err) {
-      if (mine === requestId) aiOutput.textContent = 'AI unavailable: ' + err.message;
+      if (mine === requestId) showText('AI unavailable: ' + err.message);
     } finally {
       explainBtn.disabled = false;
     }

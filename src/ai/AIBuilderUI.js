@@ -181,7 +181,7 @@ export class AIBuilderUI {
     this.#cacheHit = null;
 
     const model = options.model || this.#model;
-    this.#cacheKey = Cache.sha256Hex(
+    this.#cacheKey = Cache.computeKey(
       `${this.#prompt}|${this.#numQubits}|${model}|${BUILD_CACHE_VERSION}`
     );
     this.#callbacks.onBuildStart(this.getStateSnapshot());

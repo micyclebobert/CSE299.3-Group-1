@@ -128,6 +128,46 @@ async function callOllama(prompt, options = {}) {
 }
 
 /**
+ * Explain a raw prompt string via Ollama, with the composed prompt itself as
+ * the deterministic fallback when Ollama is unreachable. Optionally consults
+ * the content-addressed Cache (options.cache) keyed on options.canonicalJson
+ * so repeated explanations skip the LLM.
+ *
+ * @param {string} prompt - fully composed explanation prompt
+ * @param {object} [options]
+ * @param {string} [options.model]
+ * @param {Cache} [options.cache]
+ * @param {string} [options.canonicalJson]
+ * @returns {Promise<string>} explanation text
+ */
+async function explainPrompt(prompt, options = {}) {
+  const cache = options.cache;
+  const canonicalJson = options.canonicalJson;
+  const model = options.model || DEFAULT_MODEL;
+  const cacheKeyInput = canonicalJson ? `${canonicalJson}|${model}` : null;
+  const cacheKey = cache && cacheKeyInput !== null ? Cache.computeKey(cacheKeyInput) : null;
+
+  if (cacheKey !== null && cache.has(cacheKey)) {
+    return cache.get(cacheKey);
+  }
+
+  try {
+    const result = await callOllama(prompt, { model, ...options });
+    if (cacheKey !== null) {
+      cache.set(cacheKey, result);
+    }
+    return result;
+  } catch (err) {
+    if (typeof console !== 'undefined') {
+      console.error(
+        `[AIExplainer] Ollama call failed, returning deterministic prompt: ${err.message}`
+      );
+    }
+    return prompt;
+  }
+}
+
+/**
  * Deterministic template fallback explanation (no LLM required).
  * Describes each gate in order so the explainer flow never depends on Ollama.
  *
@@ -218,5 +258,22 @@ export class AIExplainer {
       }
       return templateFallback(instructions);
     }
+  }
+
+  /**
+   * Explain a raw prompt string via Ollama (delegates to the module-level
+   * `explainPrompt`). Useful for callers that compose their own prompt, e.g.
+   * the I/O Analyzer enrichment path which must feed the computed causal
+   * chain back to the LLM.
+   *
+   * @param {string} prompt - fully composed explanation prompt
+   * @param {object} [options]
+   * @param {string} [options.model]
+   * @param {Cache} [options.cache]
+   * @param {string} [options.canonicalJson]
+   * @returns {Promise<string>} explanation text
+   */
+  async explainPrompt(prompt, options = {}) {
+    return explainPrompt(prompt, options);
   }
 }

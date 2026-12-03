@@ -153,7 +153,8 @@ async function enrichWithLLM(explainer, instructions, analysis, summaries, numQu
   for (const step of analysis.causalChain) {
     lines.push(`- ${step}`);
   }
-  return explainer.explain(instructions, summaries, numQubits);
+  const prompt = lines.join('\n');
+  return explainer.explainPrompt(prompt, { summaries, numQubits });
 }
 
 /**

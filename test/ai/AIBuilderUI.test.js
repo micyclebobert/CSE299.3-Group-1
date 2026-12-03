@@ -108,6 +108,18 @@ describe('AIBuilderUI', () => {
     assert.equal(ui.cacheHit, false);
   });
 
+  it('cache key matches Cache.computeKey for the builder input', async () => {
+    mockFetch(okResponse(JSON.stringify(bellJson)));
+    const ui = new AIBuilderUI({ numQubits: 2, cache: new Cache() });
+    ui.setPrompt('Bell state on 2 qubits');
+    await ui.build();
+    const expected = Cache.computeKey(
+      `Bell state on 2 qubits|2|qwen2.5:3b|builder-v1`
+    );
+    assert.equal(ui.cacheKey, expected);
+    assert.equal(ui.cacheKey.length, 64);
+  });
+
   it('reports error when Ollama is unavailable', async () => {
     mockFetch(new Error('connection refused'));
     const errors = [];

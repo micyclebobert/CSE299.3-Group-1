@@ -62,8 +62,25 @@
     .ai-section { margin-top: 8px; border: 1px solid var(--simqc-border); border-radius: 3px; padding: 6px; background: var(--simqc-panel-raised); }
     .ai-section .panel-title { font-size: 11px; border-bottom: none; padding-bottom: 0; margin-bottom: 4px; }
     .ai-output { margin-top: 4px; font-size: 11px; font-family: ui-monospace, monospace; word-break: break-all; max-height: 120px; overflow-y: auto; }
-    .io-row { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
-    .io-output { margin-top: 4px; font-size: 11px; font-family: ui-monospace, monospace; word-break: break-all; max-height: 100px; overflow-y: auto; }
+    .ai-preview { margin-top: 4px; font-size: 12px; line-height: 1.5; max-height: 300px; overflow-y: auto; }
+    .ai-preview p { margin: 6px 0; }
+    .ai-preview h1 { font-size: 15px; margin: 8px 0 4px; color: var(--simqc-accent); }
+    .ai-preview h2 { font-size: 14px; margin: 8px 0 4px; color: var(--simqc-accent); }
+    .ai-preview h3 { font-size: 13px; margin: 6px 0 4px; color: var(--simqc-accent); }
+    .ai-preview h4, .ai-preview h5, .ai-preview h6 { font-size: 12px; margin: 6px 0 2px; color: var(--simqc-accent); }
+    .ai-preview strong { color: var(--simqc-foreground); }
+    .ai-preview em { color: var(--simqc-text-muted); font-style: italic; }
+    .ai-preview code { background: var(--simqc-control); padding: 1px 4px; border-radius: 3px; font-family: ui-monospace, monospace; font-size: 11px; }
+    .ai-preview pre { background: var(--simqc-panel-raised); border: 1px solid var(--simqc-border); border-radius: 3px; padding: 8px; margin: 6px 0; overflow-x: auto; font-family: ui-monospace, monospace; font-size: 11px; line-height: 1.4; }
+    .ai-preview pre code { background: none; padding: 0; font-size: inherit; }
+    .ai-preview ul, .ai-preview ol { margin: 6px 0; padding-left: 20px; }
+    .ai-preview li { margin: 3px 0; }
+    .ai-preview blockquote { border-left: 3px solid var(--simqc-border); margin: 6px 0; padding-left: 10px; color: var(--simqc-text-muted); }
+    .ai-preview hr { border: none; border-top: 1px solid var(--simqc-border); margin: 8px 0; }
+    .ai-preview a { color: var(--simqc-accent); text-decoration: none; }
+    .ai-preview a:hover { text-decoration: underline; }
+    .io-row { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; flex-wrap: wrap; }
+    .io-output { margin-top: 4px; font-size: 11px; font-family: ui-monospace, monospace; overflow-wrap: anywhere; word-break: break-all; max-height: 100px; overflow-y: auto; }
     .breakpoint-list { margin-top: 6px; border-top: 1px solid var(--simqc-border); padding-top: 6px; font-size: 12px; }
     .breakpoint-row { padding: 2px 6px; color: var(--simqc-text-muted); border-bottom: 1px solid var(--simqc-border); }
     .breakpoint-row:last-child { border-bottom: none; }
@@ -173,6 +190,7 @@
         <button class="tab" data-tab="ai-explainer" id="tabbtn-ai-explainer" role="tab" aria-selected="false" aria-controls="tab-ai-explainer" tabindex="-1">AI Explainer</button>
         <button class="tab" data-tab="ai-builder" id="tabbtn-ai-builder" role="tab" aria-selected="false" aria-controls="tab-ai-builder" tabindex="-1">AI Builder</button>
         <button class="tab" data-tab="io-analyzer" id="tabbtn-io-analyzer" role="tab" aria-selected="false" aria-controls="tab-io-analyzer" tabindex="-1">I/O Analyzer</button>
+        <button class="tab" data-tab="local-storage" id="tabbtn-local-storage" role="tab" aria-selected="false" aria-controls="tab-local-storage" tabindex="-1">Local Storage</button>
       </div>
 
       <div class="tab-content active" id="tab-canonical" role="tabpanel" aria-labelledby="tabbtn-canonical" tabindex="0">
@@ -235,17 +253,19 @@
         </div>
       </div>
 
-      <div class="localstorage-section">
-        <div class="panel-title">Local Storage</div>
-        <button id="btn-localstorage-save">Save Circuit</button>
-        <button id="btn-localstorage-load">Load Circuit</button>
-        <button id="btn-layout-save">Save Layout</button>
-        <button id="btn-layout-load">Load Layout</button>
-        <button id="btn-localstorage-reset" title="Delete the saved circuit from this browser (does not change the open circuit)">Clear Saved Circuit</button>
-        <button id="btn-subcircuits-export">Export Subcircuits</button>
-        <button id="btn-subcircuits-import">Import Subcircuits</button>
-        <input id="subcircuits-file" type="file" accept=".json" hidden aria-label="Import subcircuit library file">
-        <div class="small">Persisted data (circuit, layout and saved subcircuits) remains in browser localStorage only and is not sent to any server.</div>
+      <div class="tab-content" id="tab-local-storage" role="tabpanel" aria-labelledby="tabbtn-local-storage" tabindex="0">
+        <div class="localstorage-section">
+          <div class="panel-title">Local Storage</div>
+          <button id="btn-localstorage-save">Save Circuit</button>
+          <button id="btn-localstorage-load">Load Circuit</button>
+          <button id="btn-layout-save">Save Layout</button>
+          <button id="btn-layout-load">Load Layout</button>
+          <button id="btn-localstorage-reset" title="Delete the saved circuit from this browser (does not change the open circuit)">Clear Saved Circuit</button>
+          <button id="btn-subcircuits-export">Export Subcircuits</button>
+          <button id="btn-subcircuits-import">Import Subcircuits</button>
+          <input id="subcircuits-file" type="file" accept=".json" hidden aria-label="Import subcircuit library file">
+          <div class="small">Persisted data (circuit, layout and saved subcircuits) remains in browser localStorage only and is not sent to any server.</div>
+        </div>
       </div>
     </aside>
     <div class="resize-handle ns" id="resize-main-bottom"></div>
