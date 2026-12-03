@@ -172,6 +172,7 @@
         <button class="tab" data-tab="ai-explainer" role="tab" aria-selected="false" aria-controls="tab-ai-explainer" tabindex="-1">AI Explainer</button>
         <button class="tab" data-tab="ai-builder" role="tab" aria-selected="false" aria-controls="tab-ai-builder" tabindex="-1">AI Builder</button>
         <button class="tab" data-tab="io-analyzer" role="tab" aria-selected="false" aria-controls="tab-io-analyzer" tabindex="-1">I/O Analyzer</button>
+        <button class="tab" data-tab="local-storage" role="tab" aria-selected="false" aria-controls="tab-local-storage" tabindex="-1">Local Storage</button>
       </div>
 
       <div class="tab-content active" id="tab-canonical" role="tabpanel" aria-labelledby="tab-canonical" tabindex="0">
@@ -234,17 +235,19 @@
         </div>
       </div>
 
-      <div class="localstorage-section">
-        <div class="panel-title">Local Storage</div>
-        <button id="btn-localstorage-save">Save Circuit</button>
-        <button id="btn-localstorage-load">Load Circuit</button>
-        <button id="btn-layout-save">Save Layout</button>
-        <button id="btn-layout-load">Load Layout</button>
-        <button id="btn-localstorage-reset">Reset Circuit</button>
-        <button id="btn-subcircuits-export">Export Subcircuits</button>
-        <button id="btn-subcircuits-import">Import Subcircuits</button>
-        <input id="subcircuits-file" type="file" accept=".json" hidden aria-label="Import subcircuit library file">
-        <div class="small">Persisted data (circuit, layout and saved subcircuits) remains in browser localStorage only and is not sent to any server.</div>
+      <div class="tab-content" id="tab-local-storage" role="tabpanel" aria-labelledby="tab-local-storage" tabindex="0">
+        <div class="localstorage-section">
+          <div class="panel-title">Local Storage</div>
+          <button id="btn-localstorage-save">Save Circuit</button>
+          <button id="btn-localstorage-load">Load Circuit</button>
+          <button id="btn-layout-save">Save Layout</button>
+          <button id="btn-layout-load">Load Layout</button>
+          <button id="btn-localstorage-reset">Reset Circuit</button>
+          <button id="btn-subcircuits-export">Export Subcircuits</button>
+          <button id="btn-subcircuits-import">Import Subcircuits</button>
+          <input id="subcircuits-file" type="file" accept=".json" hidden aria-label="Import subcircuit library file">
+          <div class="small">Persisted data (circuit, layout and saved subcircuits) remains in browser localStorage only and is not sent to any server.</div>
+        </div>
       </div>
     </aside>
     <div class="resize-handle ns" id="resize-main-bottom"></div>
