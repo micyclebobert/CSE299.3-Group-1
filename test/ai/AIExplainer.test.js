@@ -17,6 +17,13 @@ function mockFetch(responseOrError) {
   let callArgs = null;
   const fakeFetch = async (input, init) => {
     callArgs = { input, init };
+    // Health check endpoint: /api/tags
+    if (typeof input === 'string' && input.includes('/api/tags')) {
+      return new Response(JSON.stringify({ models: [{ name: 'qwen2.5:3b' }] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
     if (responseOrError instanceof Error) {
       throw responseOrError;
     }
@@ -37,6 +44,13 @@ function okResponse(content) {
 function mockFetchCapturingPrompt() {
   let capturedPrompt = '';
   const fakeFetch = async (input, init) => {
+    // Health check endpoint: /api/tags
+    if (typeof input === 'string' && input.includes('/api/tags')) {
+      return new Response(JSON.stringify({ models: [{ name: 'qwen2.5:3b' }] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
     capturedPrompt = JSON.parse(init.body).messages[0].content;
     return okResponse('ok');
   };

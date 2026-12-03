@@ -7,9 +7,11 @@
 // =============================================================================
 
 const DEFAULT_MODEL = 'qwen2.5:3b';
+const FALLBACK_MODEL = 'qwen2.5:0.5b';
 const DEFAULT_NUM_CTX = 4096;
 const OLLAMA_BASE = 'http://localhost:11434';
 const OLLAMA_CHAT_ENDPOINT = `${OLLAMA_BASE}/api/chat`;
+const OLLAMA_TAGS_ENDPOINT = `${OLLAMA_BASE}/api/tags`;
 
 import { Cache } from './Cache.js';
 
@@ -96,6 +98,73 @@ function buildPrompt(instructions, summaries, numQubits) {
 const OLLAMA_TIMEOUT_MS = 120000;
 
 /**
+ * Check whether Ollama is reachable via the /api/tags endpoint.
+ * Resolves true when Ollama responds OK; false on any failure.
+ * Never throws.
+ *
+ * @param {object} [options]
+ * @param {number} [options.timeoutMs=5000]
+ * @returns {Promise<boolean>}
+ */
+async function checkOllamaHealth(options = {}) {
+  const timeoutMs = options.timeoutMs || 5000;
+  let controller;
+  let signal;
+  if (typeof AbortController !== 'undefined') {
+    controller = new AbortController();
+    signal = controller.signal;
+    setTimeout(() => controller.abort(), timeoutMs);
+  }
+  try {
+    const res = await fetch(OLLAMA_TAGS_ENDPOINT, { signal });
+    return Boolean(res && res.ok);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Return the list of model names currently available in Ollama.
+ * Resolves to an empty array when Ollama is unreachable or the payload is
+ * malformed. Never throws.
+ *
+ * @returns {Promise<string[]>}
+ */
+async function listOllamaModels() {
+  try {
+    const res = await fetch(OLLAMA_TAGS_ENDPOINT);
+    if (!res.ok) return [];
+    const body = await res.json();
+    if (!body || !Array.isArray(body.models)) return [];
+    return body.models
+      .map((m) => m && m.name)
+      .filter((n) => typeof n === 'string' && n.length > 0);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Select the first available model from a preference list against the models
+ * actually reported by Ollama. Falls back to the first preference when Ollama
+ * is unreachable or reports no models.
+ *
+ * @param {string[]} preferences - ordered model name preferences
+ * @param {object} [options]
+ * @param {boolean} [options.healthCheck=true] - whether to probe Ollama first
+ * @returns {Promise<string>} the selected model name
+ */
+async function selectModel(preferences, options = {}) {
+  const doHealthCheck = options.healthCheck !== false;
+  const available = doHealthCheck ? await listOllamaModels() : [];
+  for (const pref of preferences) {
+    if (available.length === 0) return pref;
+    if (available.includes(pref)) return pref;
+  }
+  return preferences[0];
+}
+
+/**
  * Call Ollama chat API and return the assistant's message content.
  * Throws on network or parse failure so the caller can fall back.
  *
@@ -104,7 +173,7 @@ const OLLAMA_TIMEOUT_MS = 120000;
  * @param {string} [options.model]
  * @returns {Promise<string>}
  */
-async function callOllama(prompt, options = {}) {
+async function callOllami(prompt, options = {}) {
   const model = options.model || DEFAULT_MODEL;
   const res = await fetch(OLLAMA_CHAT_ENDPOINT, {
     method: 'POST',
@@ -138,6 +207,7 @@ async function callOllama(prompt, options = {}) {
  * @param {string} [options.model]
  * @param {Cache} [options.cache]
  * @param {string} [options.canonicalJson]
+ * @param {boolean} [options.healthCheck=true] - probe Ollama before calling
  * @returns {Promise<string>} explanation text
  */
 async function explainPrompt(prompt, options = {}) {
@@ -151,20 +221,34 @@ async function explainPrompt(prompt, options = {}) {
     return cache.get(cacheKey);
   }
 
-  try {
-    const result = await callOllama(prompt, { model, ...options });
-    if (cacheKey !== null) {
-      cache.set(cacheKey, result);
+  const healthCheck = options.healthCheck !== false;
+  let lastErr;
+  const models = [model, FALLBACK_MODEL];
+  for (const m of models) {
+    try {
+      if (healthCheck) {
+        const healthy = await checkOllamaHealth({ timeoutMs: 5000 });
+        if (!healthy) {
+          const err = new Error('Ollama unavailable: health check failed. Is Ollama running on localhost:11434?');
+          err.code = 'OLLAMA_UNREACHABLE';
+          throw err;
+        }
+      }
+      const result = await callOllami(prompt, { model: m, ...options });
+      if (cacheKey !== null) {
+        cache.set(cacheKey, result);
+      }
+      return result;
+    } catch (err) {
+      lastErr = err;
     }
-    return result;
-  } catch (err) {
-    if (typeof console !== 'undefined') {
-      console.error(
-        `[AIExplainer] Ollama call failed, returning deterministic prompt: ${err.message}`
-      );
-    }
-    return prompt;
   }
+  if (typeof console !== 'undefined') {
+    console.error(
+      `[AIExplainer] Ollama call failed, returning deterministic prompt: ${lastErr && lastErr.message}`
+    );
+  }
+  return prompt;
 }
 
 /**
@@ -244,20 +328,36 @@ export class AIExplainer {
 
     const prompt = buildPrompt(instructions, summaries, numQubits);
 
+    const healthCheck = options.healthCheck !== false;
+    let lastErr;
+    const models = [model, FALLBACK_MODEL];
     try {
-      const result = await callOllama(prompt, options);
-      if (cacheKey !== null) {
-        cache.set(cacheKey, result);
+      if (healthCheck) {
+        const healthy = await checkOllamaHealth({ timeoutMs: 5000 });
+        if (!healthy) {
+          throw new Error('Ollama unavailable: health check failed. Is Ollama running on localhost:11434?');
+        }
       }
-      return result;
+      for (const m of models) {
+        try {
+          const result = await callOllami(prompt, { model: m });
+          if (cacheKey !== null) {
+            cache.set(cacheKey, result);
+          }
+          return result;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
     } catch (err) {
-      if (typeof console !== 'undefined') {
-        console.error(
-          `[AIExplainer] Ollama call failed, using template fallback: ${err.message}`
-        );
-      }
-      return templateFallback(instructions);
+      lastErr = err;
     }
+    if (typeof console !== 'undefined') {
+      console.error(
+        `[AIExplainer] Ollama call failed, using template fallback: ${lastErr && lastErr.message}`
+      );
+    }
+    return templateFallback(instructions);
   }
 
   /**

@@ -11,10 +11,79 @@
 import { Serializer } from '../circuit/Serializer.js';
 
 const DEFAULT_MODEL = 'qwen2.5:3b';
+const FALLBACK_MODEL = 'qwen2.5:0.5b';
 const DEFAULT_NUM_CTX = 4096;
 const OLLAMA_CHAT_ENDPOINT = 'http://localhost:11434/api/chat';
+const OLLAMA_TAGS_ENDPOINT = 'http://localhost:11434/api/tags';
 
 const OLLAMA_TIMEOUT_MS = 120000;
+
+/**
+ * Check whether Ollama is reachable via the /api/tags endpoint.
+ * Resolves true when Ollama responds OK; false on any failure.
+ * Never throws.
+ *
+ * @param {object} [options]
+ * @param {number} [options.timeoutMs=5000]
+ * @returns {Promise<boolean>}
+ */
+async function checkOllamaHealth(options = {}) {
+  const timeoutMs = options.timeoutMs || 5000;
+  let controller;
+  let signal;
+  if (typeof AbortController !== 'undefined') {
+    controller = new AbortController();
+    signal = controller.signal;
+    setTimeout(() => controller.abort(), timeoutMs);
+  }
+  try {
+    const res = await fetch(OLLAMA_TAGS_ENDPOINT, { signal });
+    return Boolean(res && res.ok);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Return the list of model names currently available in Ollama.
+ * Resolves to an empty array when Ollama is unreachable or the payload is
+ * malformed. Never throws.
+ *
+ * @returns {Promise<string[]>}
+ */
+async function listOllamaModels() {
+  try {
+    const res = await fetch(OLLAMA_TAGS_ENDPOINT);
+    if (!res.ok) return [];
+    const body = await res.json();
+    if (!body || !Array.isArray(body.models)) return [];
+    return body.models
+      .map((m) => m && m.name)
+      .filter((n) => typeof n === 'string' && n.length > 0);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Select the first available model from a preference list against the models
+ * actually reported by Ollama. Falls back to the first preference when Ollama
+ * is unreachable or reports no models.
+ *
+ * @param {string[]} preferences - ordered model name preferences
+ * @param {object} [options]
+ * @param {boolean} [options.healthCheck=true] - whether to probe Ollama first
+ * @returns {Promise<string>} the selected model name
+ */
+async function selectModel(preferences, options = {}) {
+  const doHealthCheck = options.healthCheck !== false;
+  const available = doHealthCheck ? await listOllamaModels() : [];
+  for (const pref of preferences) {
+    if (available.length === 0) return pref;
+    if (available.includes(pref)) return pref;
+  }
+  return preferences[0];
+}
 const DEFAULT_RETRIES = 3;
 
 // Gate string IDs the model may emit (the AI never injects raw matrices).
@@ -45,14 +114,14 @@ function checkGateEntries(parsed, numQubits) {
 
 /**
  * Call Ollama chat API and return the assistant's message content.
- * Throws on network or parse failure.
+ * Throws on network or parse failure so the caller can retry/fallback.
  *
  * @param {string} prompt
  * @param {object} [options]
  * @param {string} [options.model]
  * @returns {Promise<string>}
  */
-async function callOllama(prompt, options = {}) {
+async function callOllami(prompt, options = {}) {
   const model = options.model || DEFAULT_MODEL;
   const res = await fetch(OLLAMA_CHAT_ENDPOINT, {
     method: 'POST',
@@ -86,7 +155,7 @@ async function callOllamaWithRetry(prompt, options = {}, retries = DEFAULT_RETRI
   let lastErr;
   for (let attempt = 0; attempt < retries; attempt += 1) {
     try {
-      return await callOllama(prompt, options);
+      return await callOllami(prompt, options);
     } catch (err) {
       lastErr = err;
       // Only retry on network errors (fetch throws TypeError).
@@ -209,12 +278,36 @@ async function build(prompt, numQubits, options = {}) {
 
   const jsonPrompt = buildBuildPrompt(prompt, numQubits);
   const model = options.model || DEFAULT_MODEL;
+  const healthCheck = options.healthCheck !== false;
 
+  // P1 #1: probe Ollama once before attempting any chat call. On failure,
+  // surface an actionable error instead of silently falling to template.
+  if (healthCheck) {
+    const healthy = await checkOllamaHealth({ timeoutMs: 5000 });
+    if (!healthy) {
+      return {
+        ok: false,
+        error: 'Ollama unavailable: health check failed. Is Ollama running on localhost:11434?',
+        model,
+      };
+    }
+  }
+
+  // P1 #2: try primary model, then fallback model on failure.
   let raw;
-  try {
-    raw = await callOllamaWithRetry(jsonPrompt, { model }, Number.isInteger(options.retries) && options.retries >= 1 ? options.retries : DEFAULT_RETRIES);
-  } catch (err) {
-    return { ok: false, error: `Ollama unavailable after retries: ${err.message}`, model };
+  let lastErr;
+  const models = [model, FALLBACK_MODEL];
+  for (const m of models) {
+    try {
+      raw = await callOllamaWithRetry(jsonPrompt, { model: m }, Number.isInteger(options.retries) && options.retries >= 1 ? options.retries : DEFAULT_RETRIES);
+      lastErr = null;
+      break;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  if (lastErr) {
+    return { ok: false, error: `Ollama unavailable after retries: ${lastErr.message}`, model };
   }
 
   let parsed;
