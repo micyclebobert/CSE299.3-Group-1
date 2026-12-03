@@ -61,8 +61,8 @@
     .ai-section { margin-top: 8px; border: 1px solid var(--simqc-border); border-radius: 3px; padding: 6px; background: var(--simqc-panel-raised); }
     .ai-section .panel-title { font-size: 11px; border-bottom: none; padding-bottom: 0; margin-bottom: 4px; }
     .ai-output { margin-top: 4px; font-size: 11px; font-family: ui-monospace, monospace; word-break: break-all; max-height: 120px; overflow-y: auto; }
-    .io-row { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
-    .io-output { margin-top: 4px; font-size: 11px; font-family: ui-monospace, monospace; word-break: break-all; max-height: 100px; overflow-y: auto; }
+    .io-row { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; flex-wrap: wrap; }
+    .io-output { margin-top: 4px; font-size: 11px; font-family: ui-monospace, monospace; overflow-wrap: anywhere; max-height: 100px; overflow-y: auto; }
     .breakpoint-list { margin-top: 6px; border-top: 1px solid var(--simqc-border); padding-top: 6px; font-size: 12px; }
     .breakpoint-row { padding: 2px 6px; color: var(--simqc-text-muted); border-bottom: 1px solid var(--simqc-border); }
     .breakpoint-row:last-child { border-bottom: none; }
