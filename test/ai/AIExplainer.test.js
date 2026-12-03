@@ -15,8 +15,10 @@ const realFetch = globalThis.fetch;
 
 function mockFetch(responseOrError) {
   let callArgs = null;
+  let callCount = 0;
   const fakeFetch = async (input, init) => {
     callArgs = { input, init };
+    callCount += 1;
     // Health check endpoint: /api/tags
     if (typeof input === 'string' && input.includes('/api/tags')) {
       return new Response(JSON.stringify({ models: [{ name: 'qwen2.5:3b' }] }), {
@@ -27,20 +29,22 @@ function mockFetch(responseOrError) {
     if (responseOrError instanceof Error) {
       throw responseOrError;
     }
-    return responseOrError;
+    const response = typeof responseOrError === 'function' ? responseOrError() : responseOrError;
+    return response;
   };
   fakeFetch.callArgs = () => callArgs;
+  fakeFetch.callCount = () => callCount;
   globalThis.fetch = fakeFetch;
   return fakeFetch;
 }
 
 function okResponse(content) {
-  return new Response(JSON.stringify({ message: { content } }), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  });
+  return () =>
+    new Response(JSON.stringify({ message: { content } }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
 }
-
 function mockFetchCapturingPrompt() {
   let capturedPrompt = '';
   const fakeFetch = async (input, init) => {
@@ -52,7 +56,7 @@ function mockFetchCapturingPrompt() {
       });
     }
     capturedPrompt = JSON.parse(init.body).messages[0].content;
-    return okResponse('ok');
+    return okResponse('ok')();
   };
   fakeFetch.prompt = () => capturedPrompt;
   globalThis.fetch = fakeFetch;
@@ -158,7 +162,7 @@ describe('AIExplainer', () => {
   it('cache hit returns cached value without calling fetch', async () => {
     const fetchMock = mockFetch(okResponse('should not be called'));
     const cache = new Cache();
-    const key = Cache.computeKey('some-json|qwen2.5:3b');
+    const key = Cache.computeKey('some-json|final|1|qwen2.5:3b');
     cache.set(key, 'cached explanation');
     const explainer = new AIExplainer();
     const result = await explainer.explain(
@@ -181,7 +185,7 @@ describe('AIExplainer', () => {
       2,
       { cache, canonicalJson: 'some-json' }
     );
-    const key = Cache.computeKey('some-json|qwen2.5:3b');
+    const key = Cache.computeKey('some-json|final|1|qwen2.5:3b');
     assert.equal(cache.get(key), 'new explanation');
   });
 
@@ -274,6 +278,75 @@ describe('AIExplainer', () => {
     assert.ok(prompt.includes('|T015>'));
     assert.ok(!prompt.includes('|T016>'), 'term 17 must be dropped');
     assert.ok(prompt.length < 4000, `prompt length ${prompt.length} should stay bounded`);
+  });
+
+  it('cache key includes promptVersion so a bump invalidates stale entries', async () => {
+    const fetchMock = mockFetch(() => okResponse('v2 explanation'));
+    const cache = new Cache();
+    const explainer = new AIExplainer();
+    const canonicalJson = 'some-json';
+
+    await explainer.explain(instructions, summaries, 2, { cache, canonicalJson });
+    const callsAfterFirst = fetchMock.callCount();
+
+    await explainer.explain(instructions, summaries, 2, { cache, canonicalJson, promptVersion: '2' });
+    assert.ok(fetchMock.callCount() > callsAfterFirst, 'bumping promptVersion must cause a cache miss');
+  });
+
+  it('stateBoundary step filters instructions up to selectedStep in prompt', async () => {
+    const fetchMock = mockFetchCapturingPrompt();
+    const vcInstructions = [
+      { gateId: 'H', target: 0, controls: [], column: 0, virtualColumn: 0 },
+      { gateId: 'X', target: 1, controls: [], column: 1, virtualColumn: 1 },
+      { gateId: 'CNOT', target: 1, controls: [{ row: 0, on: true }], column: 2, virtualColumn: 2 },
+    ];
+    const summaries = [
+      { topK: [{ label: '|00>', probability: 1, phase: 0 }], marginals: [] },
+      { topK: [{ label: '|10>', probability: 1, phase: 0 }], marginals: [] },
+      { topK: [{ label: '|11>', probability: 1, phase: 0 }], marginals: [] },
+    ];
+    const explainer = new AIExplainer();
+    await explainer.explain(vcInstructions, summaries, 2, { stateBoundary: 'step', selectedStep: 1 });
+    const prompt = fetchMock.prompt();
+    assert.ok(prompt.includes('boundary mode: step'));
+    assert.ok(prompt.includes('virtual column 0: H on row 0'));
+    assert.ok(prompt.includes('virtual column 1: X on row 1'));
+    assert.ok(!prompt.includes('virtual column 2'), 'gate at vc=2 must be excluded at step boundary 1');
+  });
+
+  it('stateBoundary final (default) includes all instructions in prompt', async () => {
+    const fetchMock = mockFetchCapturingPrompt();
+    const vcInstructions = [
+      { gateId: 'H', target: 0, controls: [], column: 0, virtualColumn: 0 },
+      { gateId: 'CNOT', target: 1, controls: [{ row: 0, on: true }], column: 1, virtualColumn: 1 },
+    ];
+    const summaries = [
+      { topK: [{ label: '|00>', probability: 1, phase: 0 }], marginals: [] },
+      { topK: [{ label: '|11>', probability: 1, phase: 0 }], marginals: [] },
+    ];
+    const explainer = new AIExplainer();
+    await explainer.explain(vcInstructions, summaries, 2, { stateBoundary: 'final' });
+    const prompt = fetchMock.prompt();
+    assert.ok(prompt.includes('boundary mode: final'));
+    assert.ok(prompt.includes('virtual column 0: H on row 0'));
+    assert.ok(prompt.includes('virtual column 1: CNOT on row 1 controlled by [0]'));
+  });
+
+  it('selectedStep outside range is clamped to valid virtual column span', async () => {
+    const fetchMock = mockFetchCapturingPrompt();
+    const vcInstructions = [
+      { gateId: 'H', target: 0, controls: [], column: 0, virtualColumn: 0 },
+      { gateId: 'X', target: 1, controls: [], column: 1, virtualColumn: 1 },
+    ];
+    const summaries = [
+      { topK: [{ label: '|00>', probability: 1, phase: 0 }], marginals: [] },
+      { topK: [{ label: '|10>', probability: 1, phase: 0 }], marginals: [] },
+    ];
+    const explainer = new AIExplainer();
+    await explainer.explain(vcInstructions, summaries, 2, { stateBoundary: 'step', selectedStep: 99 });
+    const prompt = fetchMock.prompt();
+    assert.ok(prompt.includes('virtual column 0: H on row 0'));
+    assert.ok(prompt.includes('virtual column 1: X on row 1'));
   });
 
   it('a real uniform n=12 state never puts the full 2^n state in the prompt', async () => {
