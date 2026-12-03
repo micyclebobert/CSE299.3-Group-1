@@ -6,6 +6,7 @@
 // =============================================================================
 
 import { gateSymbol } from '../canvas/gateSymbols.js';
+import { isEditableTarget } from './isEditableTarget.js';
 
 const ZOOM_STEP = 0.2;
 const MIN_SCALE = 0.4;
@@ -229,6 +230,7 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
       updateDragFeedback();
       return;
     }
+    if (isEditableTarget(ev, { includeButtons: true }) || ev.ctrlKey || ev.metaKey || ev.altKey) return;
     if (ev.key === '=' || ev.key === '+') { ev.preventDefault(); zoomAt(ZOOM_STEP, 0, 0); }
     else if (ev.key === '-') { ev.preventDefault(); zoomAt(-ZOOM_STEP, 0, 0); }
     else if (ev.key === '0') { ev.preventDefault(); scale = 1; panX = 0; panY = 0; applyZoomPan(); app.draw(); }

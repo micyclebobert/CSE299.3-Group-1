@@ -106,9 +106,8 @@ export function initGateControls(app, propsEl) {
     if (entry.parameterized && gate.thetaRad !== undefined) {
       parameterField.style.display = '';
       pendingTheta = gate.thetaRad;
-      useDegrees = false;
-      unitLabelEl.textContent = 'rad';
-      thetaEl.value = String(pendingTheta.toFixed(4));
+      unitLabelEl.textContent = useDegrees ? 'deg' : 'rad';
+      thetaEl.value = String((useDegrees ? (pendingTheta * 180) / Math.PI : pendingTheta).toFixed(4));
     } else {
       parameterField.style.display = 'none';
     }
@@ -222,10 +221,9 @@ export function initGateControls(app, propsEl) {
       app.setStatus('Target2 row conflicts with target or controls.');
       return;
     }
-    const entry = app.getSelectedEntry();
-    const r = app.replaceGate(column, row, entry.name);
+    if (target2 === undefined) return;
+    const r = app.setGateTarget2(column, row, target2);
     if (r.conflict) return;
-    // replaceGate auto-allocates controls/target2; re-select to refresh
     refresh();
   });
 
@@ -242,7 +240,8 @@ export function initGateControls(app, propsEl) {
     const raw = Number.parseFloat(thetaEl.value);
     if (!Number.isFinite(raw)) return;
     pendingTheta = useDegrees ? (raw * Math.PI) / 180 : raw;
-    thetaEl.value = String(pendingTheta.toFixed(4));
+    const shown = useDegrees ? (pendingTheta * 180) / Math.PI : pendingTheta;
+    thetaEl.value = String(shown.toFixed(4));
   });
 
   unitLabelEl.addEventListener('click', () => {
@@ -257,10 +256,10 @@ export function initGateControls(app, propsEl) {
     const entry = selectedGate;
     if (!entry.parameterized) return;
     const { column, row } = selectedCell;
-    const r = app.setGateParameter(column, row, pendingTheta, useDegrees);
+    // pendingTheta is already in radians; the unit toggle only affects display.
+    const r = app.setGateParameter(column, row, pendingTheta);
     if (!r.conflict) {
       refresh();
-      thetaEl.value = String(findGateAt(column, row)?.thetaRad ?? pendingTheta).slice(0, 8);
     }
   });
 

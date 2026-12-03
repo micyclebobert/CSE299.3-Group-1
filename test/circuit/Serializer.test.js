@@ -170,3 +170,12 @@ test('Serializer.fromJson matches module-level fromJson output', () => {
   strictEqual(Serializer.fromJson(json).isEqualTo(circuit), true);
   strictEqual(Serializer.fromJson(json).isEqualTo(fromJson(json)), true);
 });
+test('fromJson rejects gate names that are not plain identifiers', () => {
+  const base = { format: 'simqc-circuit', version: 1, bitOrder: 'little-endian', numQubits: 1 };
+  for (const gate of ['<img src=x onerror=alert(1)>', 'H ', 'a-b', '1X', '', 'X'.repeat(33)]) {
+    let error = null;
+    try { fromJson(JSON.stringify({ ...base, columns: [[{ gate, target: 0 }]] })); } catch (e) { error = e; }
+    strictEqual(error instanceof SerializerError, true, `expected ${JSON.stringify(gate)} to be rejected`);
+  }
+  strictEqual(fromJson(JSON.stringify({ ...base, columns: [[{ gate: 'Rx_2', target: 0, thetaRad: 1 }]] })).columns.length, 1);
+});

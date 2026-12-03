@@ -46,6 +46,17 @@ function randomCircuit() {
   return new Circuit({ numQubits, columns });
 }
 
+// History skips pushes equal to the current entry, so tests that push several random circuits
+// must use mutually distinct ones.
+function distinctCircuits(count) {
+  const out = [];
+  while (out.length < count) {
+    const c = randomCircuit();
+    if (!out.some((p) => p.isEqualTo(c))) out.push(c);
+  }
+  return out;
+}
+
 test('new History is empty: no undo/redo, size 0, current null', () => {
   const h = new History();
   strictEqual(h.size(), 0);
@@ -58,8 +69,7 @@ test('new History is empty: no undo/redo, size 0, current null', () => {
 
 test('push sets current and enables undo once a prior state exists', () => {
   const h = new History();
-  const a = randomCircuit();
-  const b = randomCircuit();
+  const [a, b] = distinctCircuits(2);
   h.push(a);
   strictEqual(h.size(), 1);
   strictEqual(h.current(), a);
@@ -74,8 +84,7 @@ test('push sets current and enables undo once a prior state exists', () => {
 
 test('undo moves back one step and returns previous circuit', () => {
   const h = new History();
-  const a = randomCircuit();
-  const b = randomCircuit();
+  const [a, b] = distinctCircuits(2);
   h.push(a);
   h.push(b);
   strictEqual(h.current(), b);
@@ -88,8 +97,7 @@ test('undo moves back one step and returns previous circuit', () => {
 
 test('redo moves forward one step and returns next circuit', () => {
   const h = new History();
-  const a = randomCircuit();
-  const b = randomCircuit();
+  const [a, b] = distinctCircuits(2);
   h.push(a);
   h.push(b);
   h.undo();
@@ -102,11 +110,12 @@ test('redo moves forward one step and returns next circuit', () => {
 
 test('undo at base returns null; redo at top returns null', () => {
   const h = new History();
-  h.push(randomCircuit());
+  const [p, q, r] = distinctCircuits(3);
+  h.push(p);
   strictEqual(h.undo(), null); // index 0 -> base
   strictEqual(h.canUndo(), false);
-  h.push(randomCircuit());
-  h.push(randomCircuit());
+  h.push(q);
+  h.push(r);
   h.undo();
   h.undo();
   strictEqual(h.undo(), null);
@@ -114,8 +123,9 @@ test('undo at base returns null; redo at top returns null', () => {
 
 test('clear empties the history', () => {
   const h = new History();
-  h.push(randomCircuit());
-  h.push(randomCircuit());
+  const [a, b] = distinctCircuits(2);
+  h.push(a);
+  h.push(b);
   h.clear();
   strictEqual(h.size(), 0);
   strictEqual(h.current(), null);
@@ -125,9 +135,7 @@ test('clear empties the history', () => {
 
 test('push after undo truncates the redo stack (linear stack)', () => {
   const h = new History();
-  const a = randomCircuit();
-  const b = randomCircuit();
-  const c = randomCircuit();
+  const [a, b, c] = distinctCircuits(3);
   h.push(a);
   h.push(b);
   h.push(c);
@@ -146,7 +154,9 @@ test('undo/redo round-trip over 100 random circuits preserves isEqualTo', () => 
   const h = new History();
   const snapshots = [];
   for (let i = 0; i < 100; i++) {
-    const circuit = randomCircuit();
+    let circuit = randomCircuit();
+    // History skips pushes equal to the current entry, so keep consecutive circuits distinct.
+    while (i > 0 && circuit.isEqualTo(snapshots[i - 1])) circuit = randomCircuit();
     h.push(circuit);
     snapshots.push(circuit);
     strictEqual(h.size(), i + 1);
@@ -178,7 +188,8 @@ test('current stays on the last pushed circuit when no undo performed', () => {
   const h = new History();
   const circuits = [];
   for (let i = 0; i < 50; i++) {
-    const c = randomCircuit();
+    let c = randomCircuit();
+    while (i > 0 && c.isEqualTo(circuits[i - 1])) c = randomCircuit();
     circuits.push(c);
     h.push(c);
   }
@@ -192,4 +203,28 @@ test('History.push throws on non-Circuit argument', () => {
   throws(() => h.push('not a circuit'));
   throws(() => h.push(null));
   throws(() => h.push(undefined));
+});
+
+test('History.push ignores a circuit equal to the current one', () => {
+  const h = new History();
+  const a = new Circuit({ numQubits: 2, columns: [] });
+  h.push(a);
+  h.push(new Circuit({ numQubits: 2, columns: [] }));
+  strictEqual(h.canUndo(), false);
+  h.push(new Circuit({ numQubits: 3, columns: [] }));
+  strictEqual(h.canUndo(), true);
+});
+
+test('History.reaches is true for the current and earlier entries only', () => {
+  const h = new History();
+  const a = new Circuit({ numQubits: 1, columns: [] });
+  const b = new Circuit({ numQubits: 2, columns: [] });
+  const c = new Circuit({ numQubits: 3, columns: [] });
+  h.push(a); h.push(b); h.push(c);
+  strictEqual(h.reaches(c), true);
+  h.undo();
+  strictEqual(h.reaches(b), true);
+  strictEqual(h.reaches(c), false, 'c is ahead of the current position');
+  h.push(new Circuit({ numQubits: 4, columns: [] }));
+  strictEqual(h.reaches(c), false, 'branching drops the redo tail');
 });

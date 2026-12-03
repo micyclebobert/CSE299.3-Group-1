@@ -363,10 +363,37 @@ test('getSelectedGate hits any covered row of a box; delete and move act on the 
   strictEqual(i.getSelectedGate(c, 0, 2).conflict, false);
   strictEqual(i.getSelectedGate(c, 0, 3).conflict, true);
   strictEqual(i.deleteGate(c, 0, 2).circuit.columns[0].gates.length, 0);
-  const moved = i.moveGate(c, 0, 2, 1, 2);
+  // Grabbed by its second row (offset 1), dropped on row 3: the box top lands on row 2.
+  const moved = i.moveGate(c, 0, 2, 1, 3);
   strictEqual(moved.conflict, false);
   strictEqual(moved.circuit.columns[0].gates.length, 0);
   strictEqual(moved.circuit.columns[1].gates[0].target, 2);
   strictEqual(moved.circuit.columns[1].gates[0].rowSpan, 2);
-  strictEqual(i.moveGate(c, 0, 2, 1, 3).conflict, true, 'would run past the last row');
+  strictEqual(i.moveGate(c, 0, 1, 1, 3).conflict, true, 'would run past the last row');
+});
+
+const oneGate = (n, gate) => new Circuit({ numQubits: n, columns: [new GateColumn({ gates: [gate] })] });
+const rowsOf = (gate) => gate.controls.map((c) => `${c.row}${c.on ? '+' : '-'}`);
+
+test('moveGate: a drop on the origin is a no-op that returns the same circuit', () => {
+  const circuit = oneGate(3, new Gate({ name: 'X', target: 0, controls: [{ row: 2, on: false }] }));
+  const result = new Interaction().moveGate(circuit, 0, 0, 0, 0);
+  strictEqual(result.noop, true);
+  strictEqual(result.circuit, circuit);
+});
+
+test('moveGate: translates controls (keeping anti-controls) and a target2 of row 0', () => {
+  const it = new Interaction();
+  const x = it.moveGate(oneGate(4, new Gate({ name: 'X', target: 1, controls: [{ row: 3, on: false }] })), 0, 1, 0, 0);
+  deepStrictEqual([x.circuit.columns[0].gates[0].target, rowsOf(x.circuit.columns[0].gates[0])], [0, ['2-']]);
+  const swap = it.moveGate(oneGate(3, new Gate({ name: 'SWAP', target: 1, target2: 0 })), 0, 1, 0, 2).circuit.columns[0].gates[0];
+  deepStrictEqual([swap.target, swap.target2], [2, 1]);
+});
+
+test('moveGate: re-allocates controls when translation would leave the grid', () => {
+  const circuit = oneGate(3, new Gate({ name: 'X', target: 0, controls: [{ row: 2, on: true }] }));
+  const moved = new Interaction().moveGate(circuit, 0, 0, 0, 2).circuit.columns[0].gates[0];
+  strictEqual(moved.target, 2);
+  strictEqual(moved.controls.length, 1);
+  ok(moved.controls[0].row !== 2);
 });

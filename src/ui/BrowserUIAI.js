@@ -87,7 +87,8 @@ export function initAIViews(app, aiOutputEl, aiPromptEl, builderOutputEl, builde
     aiBuilder.setPrompt(aiPromptEl.value);
     if (model && typeof aiBuilder.setModel === 'function') aiBuilder.setModel(model);
     const result = await aiBuilder.build();
-    if (result.ok && result.circuit) {
+    const modelName = aiBuilder.model || model || 'default';
+    if (result.status === 'ok' && result.circuit) {
       const limitStatus = app.getQubitLimitStatus(result.circuit.numQubits);
       if (!limitStatus.allowed) {
         builderOutputEl.textContent = `Build refused: ${result.circuit.numQubits} qubits exceeds browser limit of ${limitStatus.maxQubits}.`;
@@ -106,9 +107,9 @@ export function initAIViews(app, aiOutputEl, aiPromptEl, builderOutputEl, builde
       if (codeEl) codeEl.value = app.serialize();
       if (typeof setExportCode === 'function') setExportCode(app);
       builderOutputEl.textContent = 'Circuit applied to editor.';
-      builderConfirmEl.textContent = `Model: ${result.model || 'default'} ${result.cacheHit !== undefined ? (result.cacheHit ? ' • cache hit' : ' • cache miss') : ''}`;
+      builderConfirmEl.textContent = `Model: ${modelName} ${result.cacheHit !== undefined ? (result.cacheHit ? ' • cache hit' : ' • cache miss') : ''}`;
     } else {
-      builderOutputEl.textContent = 'Build failed: ' + (result.error || 'unknown error') + ` (model: ${result.model || 'default'})`;
+      builderOutputEl.textContent = 'Build failed: ' + (result.error || 'unknown error') + ` (model: ${modelName})`;
       const retryBtn2 = document.getElementById('btn-builder-retry');
       if (retryBtn2) retryBtn2.style.display = 'inline-block';
     }

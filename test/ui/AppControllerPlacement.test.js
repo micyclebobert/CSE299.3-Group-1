@@ -290,9 +290,10 @@ test('moveGate moves a whole box and rejects overlapping moves', () => {
   app.placeSubcircuitAt(0, 0, bellEntry(app));
   app.placeGateAt(1, 3, 'H');
   const before = app.currentCircuit;
-  strictEqual(app.moveGate(0, 1, 1, 2).conflict, true, 'rows 2-3 hit the H on row 3');
+  // Grabbed by its second row (row 1), dropped on row 3: the box top lands on row 2.
+  strictEqual(app.moveGate(0, 1, 1, 3).conflict, true, 'rows 2-3 hit the H on row 3');
   strictEqual(app.currentCircuit, before);
-  strictEqual(app.moveGate(0, 1, 1, 0).conflict, false);
+  strictEqual(app.moveGate(0, 1, 1, 1).conflict, false, 'same grab row keeps the box top on row 0');
   const moved = app.currentCircuit.columns[1].gates.find((g) => g.subcircuit === 'Bell');
   strictEqual(moved.target, 0);
   strictEqual(moved.rowSpan, 2);

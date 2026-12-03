@@ -160,3 +160,52 @@ test('saved library is restored on init', () => {
   initCircuitLibrary(app);
   deepStrictEqual(app.entries.map((e) => e.label), ['Old']);
 });
+
+function epochApp(initial) {
+  const app = fakeApp(initial);
+  app.documentEpoch = 0;
+  const { deserialize, newCircuit } = app;
+  app.deserialize = (json) => { const r = deserialize.call(app, json); app.documentEpoch += 1; return r; };
+  app.newCircuit = (n) => { const r = newCircuit.call(app, n); app.documentEpoch += 1; return r; };
+  return app;
+}
+
+function openSaved(app, lib, name) {
+  const target = { dataset: { name: `user:${name}` } };
+  el('gate-palette').fire('dblclick', { target: { closest: () => target } });
+  return flush();
+}
+
+test('Ctrl+S after the circuit was replaced from outside asks for a name instead of overwriting', async () => {
+  const app = epochApp(bell());
+  const lib = initCircuitLibrary(app);
+  env.prompts.push('Pair');
+  await lib.save();
+  await lib.newCircuit();
+  await openSaved(app, lib, 'Pair');
+  strictEqual(el('doc-name').textContent, '— Pair');
+  // An import / share link / AI build replaces the whole document.
+  app.deserialize(Serializer.toJson(bell(3)));
+  env.prompts.push('Other');
+  await lib.save();
+  strictEqual(env.prompts.length, 0, 'the name prompt was consumed, so save() asked for a name');
+  const items = JSON.parse(env.storage.get('simqc-subcircuits-v1'));
+  deepStrictEqual(items.map((it) => it.name).sort(), ['Other', 'Pair']);
+  const pair = items.find((it) => it.name === 'Pair');
+  strictEqual(JSON.parse(pair.circuit).numQubits, 2, 'Pair is untouched');
+});
+
+test('undoing back past the opened document detaches it from its library name', async () => {
+  const app = epochApp(bell());
+  app.reach = true;
+  app.historyReaches = () => app.reach;
+  const lib = initCircuitLibrary(app);
+  env.prompts.push('Pair');
+  await lib.save();
+  await lib.newCircuit();
+  await openSaved(app, lib, 'Pair');
+  strictEqual(el('doc-name').textContent, '— Pair');
+  app.reach = false;
+  lib.updateLabel();
+  strictEqual(el('doc-name').textContent.startsWith('— Untitled'), true);
+});

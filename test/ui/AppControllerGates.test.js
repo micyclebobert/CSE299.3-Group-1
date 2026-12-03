@@ -273,3 +273,55 @@ test('gates: replaceGate rejects unknown gate', () => {
   strictEqual(result.conflict, true);
   strictEqual(result.reason, 'unknown-gate');
 });
+
+test('gates: property edits replace the column instead of inserting a new one', () => {
+  const edits = [
+    (app) => app.setGateParameter(0, 0, 0.5),
+    (app) => app.toggleControl(0, 0, 1),
+    (app) => app.toggleAntiControl(0, 0, 1),
+    (app) => app.setControlCount(0, 0, 1),
+    (app) => app.replaceGate(0, 0, 'Ry'),
+  ];
+  for (const edit of edits) {
+    const { app } = buildApp();
+    app.placeGateAt(0, 0, 'Rx');
+    const before = app.currentCircuit.columns.length;
+    strictEqual(edit(app).conflict, false);
+    strictEqual(app.currentCircuit.columns.length, before);
+  }
+});
+
+test('gates: setControlCount keeps existing anti-controls', () => {
+  const { app } = buildApp();
+  app.resetCircuit(4);
+  app.placeGateAt(0, 1, 'X');
+  strictEqual(app.toggleAntiControl(0, 1, 3).conflict, false);
+  strictEqual(app.setControlCount(0, 1, 1).conflict, false);
+  const controls = app.currentCircuit.columns[0].gates[0].controls;
+  strictEqual(controls.some((c) => c.row === 3 && c.on === false), true);
+  strictEqual(controls.filter((c) => c.on === true).length, 1);
+  strictEqual(app.setControlCount(0, 1, 0).conflict, false);
+  const after = app.currentCircuit.columns[0].gates[0].controls;
+  strictEqual(after.length, 1);
+  strictEqual(after[0].on, false);
+});
+
+test('gates: setGateTarget2 moves the second target to the chosen row', () => {
+  const { app } = buildApp();
+  app.resetCircuit(4);
+  app.placeGateAt(0, 0, 'SWAP');
+  strictEqual(app.setGateTarget2(0, 0, 3).conflict, false);
+  const gate = app.currentCircuit.columns[0].gates[0];
+  strictEqual(gate.target2, 3);
+  strictEqual(app.currentCircuit.columns.length, 1);
+});
+
+test('gates: setGateTarget2 rejects the target row, out-of-range rows and gates without target2', () => {
+  const { app } = buildApp();
+  app.resetCircuit(3);
+  app.placeGateAt(0, 0, 'SWAP');
+  strictEqual(app.setGateTarget2(0, 0, 0).conflict, true);
+  strictEqual(app.setGateTarget2(0, 0, 3).conflict, true);
+  app.placeGateAt(1, 0, 'H');
+  strictEqual(app.setGateTarget2(1, 0, 1).conflict, true);
+});

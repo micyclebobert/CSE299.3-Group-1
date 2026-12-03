@@ -182,6 +182,6 @@ test('io analysis: analyze button handler, row selection, analysis result', () =
   ok(btnAnalyze.listeners.get('click'));
   btnAnalyze.listeners.get('click')[0]();
   strictEqual(app.ioAnalyzer.status, 'ok');
-  ok(ioOutput.innerHTML.includes('Input rows affected'));
+  ok(ioOutput.textContent.includes('Input rows affected'));
   globalThis.document.getElementById = () => null;
 });

@@ -114,4 +114,36 @@ test('hide sets display none', () => {
   strictEqual(propsEl.style.display, 'none');
 });
 
+test('Apply in degree mode passes radians once and shows the applied value in degrees', () => {
+  elements.clear();
+  let call = null;
+  const rx = { name: 'Rx', target: 0, controls: [], thetaRad: 0 };
+  const app = {
+    numQubits: 2,
+    setStatus() {},
+    setControlCount() { return { conflict: false }; },
+    toggleControl() { return { conflict: false }; },
+    toggleAntiControl() { return { conflict: false }; },
+    setGateParameter(col, row, theta, useDegrees) {
+      call = { col, row, theta, useDegrees };
+      rx.thetaRad = theta;
+      return { conflict: false };
+    },
+    getSelectedEntry() { return { name: 'Rx', parameterized: true }; },
+    getSelectedCell() { return { column: 0, row: 0 }; },
+    currentCircuit: { columns: [{ gates: [rx] }] },
+  };
+  const result = initGateControls(app, document.getElementById('gate-properties'));
+  result.refresh();
+  document.getElementById('prop-unit-label').listeners.get('click')[0]();
+  const thetaEl = document.getElementById('prop-theta');
+  thetaEl.value = '90';
+  thetaEl.listeners.get('input')[0]();
+  document.getElementById('prop-apply').listeners.get('click')[0]();
+  ok(call !== null, 'setGateParameter was called');
+  ok(Math.abs(call.theta - Math.PI / 2) < 1e-12, `expected pi/2 radians, got ${call.theta}`);
+  ok(!call.useDegrees, 'the controller must not convert a second time');
+  ok(Math.abs(Number.parseFloat(thetaEl.value) - 90) < 1e-3, `field should show degrees, got ${thetaEl.value}`);
+});
+
 export { initGateControls as gateControls };

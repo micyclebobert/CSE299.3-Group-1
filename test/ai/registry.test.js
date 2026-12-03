@@ -70,3 +70,30 @@ test('no default export exists', async () => {
   ok(mod.registry !== undefined);
   ok(typeof mod.registry.get === 'function');
 });
+
+test('registry.get treats a missing module (Node code or browser TypeError) as absent without warning', async () => {
+  const warnings = [];
+  const realWarn = console.warn;
+  console.warn = (msg) => warnings.push(msg);
+  try {
+    const notFound = Object.assign(new Error('missing'), { code: 'ERR_MODULE_NOT_FOUND' });
+    strictEqual(await registry.get('Cache', async () => { throw notFound; }), undefined);
+    strictEqual(await registry.get('Cache', async () => { throw new TypeError('Failed to fetch dynamically imported module'); }), undefined);
+  } finally {
+    console.warn = realWarn;
+  }
+  deepStrictEqual(warnings, []);
+});
+
+test('registry.get never rejects: a broken leaf resolves to undefined and is reported', async () => {
+  const warnings = [];
+  const realWarn = console.warn;
+  console.warn = (msg) => warnings.push(msg);
+  try {
+    strictEqual(await registry.get('Cache', async () => { throw new SyntaxError('Unexpected token'); }), undefined);
+  } finally {
+    console.warn = realWarn;
+  }
+  strictEqual(warnings.length, 1);
+  ok(warnings[0].includes('Cache') && warnings[0].includes('Unexpected token'));
+});

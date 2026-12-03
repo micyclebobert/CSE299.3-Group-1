@@ -268,6 +268,8 @@ function parseColumn(col, colIdx) {
   return new GateColumn({ gates });
 }
 
+const GATE_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,31}$/; // identifiers only; markup is rejected
+
 function parseGateDescriptor(g, colIdx, gateIdx) {
   const where = `column ${colIdx} gate ${gateIdx}`;
   if (!g || typeof g !== 'object' || Array.isArray(g)) {
@@ -280,6 +282,10 @@ function parseGateDescriptor(g, colIdx, gateIdx) {
     throw new SerializerError(
       `Gate at ${where} has missing or invalid 'gate' field: ${JSON.stringify(g.gate)}`,
     );
+  }
+
+  if (!GATE_NAME_PATTERN.test(g.gate)) {
+    throw new SerializerError(`Gate at ${where} has invalid gate name ${JSON.stringify(g.gate.slice(0, 40))} (letters, digits, underscores; start with a letter)`);
   }
 
   // target

@@ -204,7 +204,7 @@ export class Interaction {
   _placeGate(circuit, gateEntry, column, row) {
     if (gateEntry.subcircuit) return this.placeBox(circuit, gateEntry, column, row);
     const controlCount = Number.isInteger(gateEntry.controls) ? gateEntry.controls : 0;
-    const needsTarget2 = Boolean(gateEntry.target2);
+    const needsTarget2 = gateEntry.target2 === true || Number.isInteger(gateEntry.target2);
     const parameterized = Boolean(gateEntry.parameterized);
     const defaultTheta = gateEntry.defaultTheta;
 
@@ -303,7 +303,30 @@ export class Interaction {
     }
 
     const gate = selected.gate;
-    const gateEntry = gate.subcircuit !== undefined ? {
+    const isBox = gate.subcircuit !== undefined;
+    // A box is grabbed by any covered row; the drop row positions the same grab point.
+    const grabOffset = isBox ? row - gate.target : 0;
+    const newTarget = newRow - grabOffset;
+    if (newColumn === column && newTarget === gate.target) {
+      return { circuit, column, row, newColumn, newRow, gateEntry: { name: gate.name }, conflict: false, noop: true };
+    }
+    if (newTarget < 0) {
+      return { circuit: null, column, row, newColumn, newRow, gateEntry: null, conflict: true, reason: 'box would start above the first qubit row' };
+    }
+
+    const afterDelete = this.deleteGate(circuit, column, row);
+    if (afterDelete.conflict) {
+      return afterDelete;
+    }
+
+    if (!isBox) {
+      const moved = this._translateGate(afterDelete.circuit, gate, newColumn, newTarget);
+      if (moved) {
+        return { circuit: moved, column, row, newColumn, newRow, gateEntry: { name: gate.name }, conflict: false };
+      }
+    }
+
+    const gateEntry = isBox ? {
       name: gate.name,
       subcircuit: true,
       subcircuitName: gate.subcircuit,
@@ -315,18 +338,27 @@ export class Interaction {
       parameterized: gate.thetaRad !== undefined,
       defaultTheta: gate.thetaRad,
     };
-
-    const afterDelete = this.deleteGate(circuit, column, row);
-    if (afterDelete.conflict) {
-      return afterDelete;
-    }
-
-    const result = this._placeGate(afterDelete.circuit, gateEntry, newColumn, newRow);
+    const result = this._placeGate(afterDelete.circuit, gateEntry, newColumn, newTarget);
     if (result.conflict) {
       return { circuit: null, column, row, newColumn, newRow, gateEntry, conflict: true, reason: result.reason };
     }
 
     return { circuit: result.circuit, column, row, newColumn, newRow, gateEntry, conflict: false };
+  }
+
+  // Shift target, controls (keeping on/off) and target2 by the same row delta.
+  // Returns null when any shifted row is off the grid or already used.
+  _translateGate(circuit, gate, newColumn, newTarget) {
+    const delta = newTarget - gate.target;
+    const controls = gate.controls.map((c) => ({ row: c.row + delta, on: c.on }));
+    const target2 = Number.isInteger(gate.target2) ? gate.target2 + delta : undefined;
+    const rows = [newTarget, ...controls.map((c) => c.row), ...(target2 === undefined ? [] : [target2])];
+    const used = usedRowsOf(circuit.columns[newColumn] ?? null);
+    for (const r of rows) {
+      if (r < 0 || r >= circuit.numQubits || used.has(r)) return null;
+    }
+    const moved = new Gate({ name: gate.name, target: newTarget, controls, target2, thetaRad: gate.thetaRad });
+    return insertGate(circuit, newColumn, moved);
   }
 
   replaceGate(circuit, column, row, gateEntry) {

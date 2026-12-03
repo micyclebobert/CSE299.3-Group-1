@@ -16,6 +16,7 @@ export const appControllerGates = {
       return { conflict: true, reason: 'qubit limit exceeded' };
     }
     this._setCircuit(circuit);
+    this._bumpDocumentEpoch();
     this._syncAuxQubitCounts(circuit);
     if (limitStatus.advisory) {
       this._status(limitStatus.advisory);
@@ -39,6 +40,7 @@ export const appControllerGates = {
         return { ok: false, error };
       }
       this._setCircuit(circuit);
+      this._bumpDocumentEpoch();
       this._syncAuxQubitCounts(circuit);
       if (limitStatus.advisory) {
         this._status(limitStatus.advisory);
@@ -84,6 +86,13 @@ export const appControllerGates = {
     return new GateColumn({ gates: nextGates });
   },
 
+  // Circuit.withColumnAt inserts; edits must replace the column in place.
+  _withColumnReplaced(column, nextColumn) {
+    const columns = [...this._currentCircuit.columns];
+    columns[column] = nextColumn;
+    return this._currentCircuit.withColumns(columns);
+  },
+
   setGateParameter(column, row, thetaRad, useDegrees = false) {
     const check = this._gateCell(column, row);
     if (!check.ok) {
@@ -111,7 +120,7 @@ export const appControllerGates = {
     }
     const nextGate = new Gate({ name: gate.name, target: gate.target, target2: gate.target2, thetaRad: angle, controls: [...gate.controls] });
     const nextColumn = this._rebuildColumn(check.columnObj, gate, nextGate);
-    const nextCircuit = this._currentCircuit.withColumnAt(column, nextColumn);
+    const nextCircuit = this._withColumnReplaced(column, nextColumn);
     this._setCircuit(nextCircuit);
     this._status(`Set ${gate.name} θ=${angle.toFixed(4)}rad at column=${column} row=${row}.`);
     return { conflict: false };
@@ -170,7 +179,7 @@ export const appControllerGates = {
 
     const nextGate = new Gate({ name: gate.name, target: gate.target, target2: gate.target2, thetaRad: gate.thetaRad, controls: nextControls });
     const nextColumn = this._rebuildColumn(check.columnObj, gate, nextGate);
-    const nextCircuit = this._currentCircuit.withColumnAt(column, nextColumn);
+    const nextCircuit = this._withColumnReplaced(column, nextColumn);
     this._setCircuit(nextCircuit);
     this._status(`${action} control on row ${controlRow} to ${gate.name} at column=${column} row=${row}.`);
     return { conflict: false };
@@ -229,7 +238,7 @@ export const appControllerGates = {
 
     const nextGate = new Gate({ name: gate.name, target: gate.target, target2: gate.target2, thetaRad: gate.thetaRad, controls: nextControls });
     const nextColumn = this._rebuildColumn(check.columnObj, gate, nextGate);
-    const nextCircuit = this._currentCircuit.withColumnAt(column, nextColumn);
+    const nextCircuit = this._withColumnReplaced(column, nextColumn);
     this._setCircuit(nextCircuit);
     this._status(`${action} anti-control on row ${antiControlRow} to ${gate.name} at column=${column} row=${row}.`);
     return { conflict: false };
@@ -259,6 +268,9 @@ export const appControllerGates = {
     usedRows.add(gate.target);
     if (gate.target2 !== undefined) usedRows.add(gate.target2);
 
+    const antiControls = gate.controls.filter((c) => c.on === false && !usedRows.has(c.row));
+    for (const c of antiControls) usedRows.add(c.row);
+
     const keptControls = [];
     for (const c of gate.controls) {
       if (keptControls.length < count && c.on === true && !usedRows.has(c.row)) {
@@ -278,11 +290,42 @@ export const appControllerGates = {
       return { conflict: true, reason: 'insufficient-arity' };
     }
 
-    const nextGate = new Gate({ name: gate.name, target: gate.target, target2: gate.target2, thetaRad: gate.thetaRad, controls: keptControls });
+    const nextGate = new Gate({ name: gate.name, target: gate.target, target2: gate.target2, thetaRad: gate.thetaRad, controls: [...keptControls, ...antiControls] });
     const nextColumn = this._rebuildColumn(check.columnObj, gate, nextGate);
-    const nextCircuit = this._currentCircuit.withColumnAt(column, nextColumn);
+    const nextCircuit = this._withColumnReplaced(column, nextColumn);
     this._setCircuit(nextCircuit);
     this._status(`Set ${keptControls.length} control(s) on ${gate.name} at column=${column} row=${row}.`);
+    return { conflict: false };
+  },
+
+  setGateTarget2(column, row, target2) {
+    const check = this._gateCell(column, row);
+    if (!check.ok) {
+      this._status(check.message);
+      return { conflict: true, reason: check.reason };
+    }
+    const { gate } = check;
+    if (!Number.isInteger(gate.target2)) {
+      this._status(`Gate '${gate.name}' has no second target.`);
+      return { conflict: true, reason: 'no-target2' };
+    }
+    if (!Number.isInteger(target2) || target2 < 0 || target2 >= this.numQubits) {
+      this._status(`Invalid second target row ${String(target2)}.`);
+      return { conflict: true, reason: 'invalid-coordinate' };
+    }
+    const taken = new Set([gate.target, ...gate.controls.map((c) => c.row)]);
+    for (const g of check.columnObj.gates) {
+      if (g === gate) continue;
+      for (const r of g.rows) taken.add(r);
+    }
+    if (taken.has(target2)) {
+      this._status(`Row ${target2} is already used in this column.`);
+      return { conflict: true, reason: 'row occupied in column' };
+    }
+    const nextGate = new Gate({ name: gate.name, target: gate.target, target2, thetaRad: gate.thetaRad, controls: [...gate.controls] });
+    const nextColumn = this._rebuildColumn(check.columnObj, gate, nextGate);
+    this._setCircuit(this._withColumnReplaced(column, nextColumn));
+    this._status(`Set ${gate.name} second target to row ${target2} at column=${column} row=${row}.`);
     return { conflict: false };
   },
 
@@ -310,7 +353,7 @@ export const appControllerGates = {
     usedRows.add(gate.target);
 
     const controlsNeeded = entry.controls ?? 0;
-    const needsTarget2 = Boolean(entry.target2);
+    const needsTarget2 = entry.target2 === true || Number.isInteger(entry.target2);
     const extraNeeded = controlsNeeded + (needsTarget2 ? 1 : 0);
     let freeCount = 0;
     for (let r = 0; r < n; r += 1) if (!usedRows.has(r)) freeCount += 1;
@@ -340,7 +383,7 @@ export const appControllerGates = {
 
     const nextGate = new Gate({ name: gateName, target: gate.target, target2, thetaRad, controls });
     const nextColumn = this._rebuildColumn(check.columnObj, gate, nextGate);
-    const nextCircuit = this._currentCircuit.withColumnAt(column, nextColumn);
+    const nextCircuit = this._withColumnReplaced(column, nextColumn);
     this._setCircuit(nextCircuit);
     this._status(`Replaced gate at column=${column} row=${row} with '${gateName}'.`);
     return { conflict: false };

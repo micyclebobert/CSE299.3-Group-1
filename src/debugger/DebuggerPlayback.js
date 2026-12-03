@@ -88,17 +88,16 @@ Object.assign(Debugger.prototype, {
    * @returns {number} The step where execution stopped (breakpoint or end)
    */
   runToBreakpoint() {
+    // Advance before checking so a breakpoint we are already stopped on is passed.
     while (this.stepTrace.step < this.stepTrace.scheduleLength) {
+      this.next();
       const hit = this.breakpointManager.checkBreakpoints(this.stepTrace.step);
       if (hit !== null) {
+        if (this.callbacks.onBreakpointHit) {
+          this.callbacks.onBreakpointHit(hit, this.stepTrace.step);
+        }
         return this.stepTrace.step;
       }
-      this.next();
-    }
-    // Check at final step
-    const hit = this.breakpointManager.checkBreakpoints(this.stepTrace.step);
-    if (hit !== null && this.callbacks.onBreakpointHit) {
-      this.callbacks.onBreakpointHit(hit, this.stepTrace.step);
     }
     return this.stepTrace.step;
   },

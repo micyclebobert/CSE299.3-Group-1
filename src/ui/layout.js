@@ -86,74 +86,40 @@ export function initLayout({ app, panelModel, renderInspector }) {
     }
   }
 
-  const resizeHandle = document.getElementById('resize-left-main');
-  let resizeStartX = 0, resizeStartWidth = 0;
-  if (resizeHandle) {
-    resizeHandle.addEventListener('pointerdown', (ev) => {
-      resizeStartX = ev.clientX;
-      const leftRegion = panelModel.getRegion('left');
-      resizeStartWidth = leftRegion ? leftRegion.rect.w : 260;
-      resizeHandle.setPointerCapture(ev.pointerId);
+  // One drag-to-resize binding per splitter. Capture is taken on pointerdown and released
+  // with the same pointer id, so unrelated clicks never touch pointer capture.
+  function bindResize(handleId, { regionId, axis, dimension, direction, min, max, fallback }) {
+    const handle = document.getElementById(handleId);
+    if (!handle) return;
+    const sizeKey = dimension === 'width' ? 'w' : 'h';
+    const coord = (ev) => (axis === 'x' ? ev.clientX : ev.clientY);
+    let drag = null;
+    handle.addEventListener('pointerdown', (ev) => {
+      const region = panelModel.getRegion(regionId);
+      drag = { pointerId: ev.pointerId, start: coord(ev), size: region ? region.rect[sizeKey] : fallback };
+      handle.setPointerCapture(ev.pointerId);
     });
     window.addEventListener('pointermove', (ev) => {
-      if (!resizeStartX) return;
-      const dx = ev.clientX - resizeStartX;
-      const newWidth = Math.max(120, Math.min(500, resizeStartWidth + dx));
-      panelModel.resizeRegion('left', { width: newWidth });
+      if (!drag || ev.pointerId !== drag.pointerId) return;
+      const next = Math.max(min, Math.min(max, drag.size + direction * (coord(ev) - drag.start)));
+      panelModel.resizeRegion(regionId, { [dimension]: next });
       applyLayout();
       renderInspector();
     });
-    window.addEventListener('pointerup', () => {
-      resizeStartX = 0;
-      resizeHandle.releasePointerCapture();
-    });
+    const end = (ev) => {
+      if (!drag || ev.pointerId !== drag.pointerId) return;
+      if (typeof handle.hasPointerCapture === 'function' && handle.hasPointerCapture(drag.pointerId)) {
+        handle.releasePointerCapture(drag.pointerId);
+      }
+      drag = null;
+    };
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
   }
 
-  const resizeHandleRight = document.getElementById('resize-main-right');
-  let resizeStartRX = 0, resizeStartRWidth = 0;
-  if (resizeHandleRight) {
-    resizeHandleRight.addEventListener('pointerdown', (ev) => {
-      resizeStartRX = ev.clientX;
-      const rightRegion = panelModel.getRegion('right');
-      resizeStartRWidth = rightRegion ? rightRegion.rect.w : 260;
-      resizeHandleRight.setPointerCapture(ev.pointerId);
-    });
-    window.addEventListener('pointermove', (ev) => {
-      if (!resizeStartRX) return;
-      const dx = ev.clientX - resizeStartRX;
-      const newWidth = Math.max(120, Math.min(500, resizeStartRWidth - dx));
-      panelModel.resizeRegion('right', { width: newWidth });
-      applyLayout();
-      renderInspector();
-    });
-    window.addEventListener('pointerup', () => {
-      resizeStartRX = 0;
-      resizeHandleRight.releasePointerCapture();
-    });
-  }
-
-  const resizeHandleBottom = document.getElementById('resize-main-bottom');
-  let resizeStartBY = 0, resizeStartBHeight = 0;
-  if (resizeHandleBottom) {
-    resizeHandleBottom.addEventListener('pointerdown', (ev) => {
-      resizeStartBY = ev.clientY;
-      const bottomRegion = panelModel.getRegion('bottom');
-      resizeStartBHeight = bottomRegion ? bottomRegion.rect.h : 140;
-      resizeHandleBottom.setPointerCapture(ev.pointerId);
-    });
-    window.addEventListener('pointermove', (ev) => {
-      if (!resizeStartBY) return;
-      const dy = ev.clientY - resizeStartBY;
-      const newHeight = Math.max(80, Math.min(300, resizeStartBHeight - dy));
-      panelModel.resizeRegion('bottom', { height: newHeight });
-      applyLayout();
-      renderInspector();
-    });
-    window.addEventListener('pointerup', () => {
-      resizeStartBY = 0;
-      resizeHandleBottom.releasePointerCapture();
-    });
-  }
+  bindResize('resize-left-main', { regionId: 'left', axis: 'x', dimension: 'width', direction: 1, min: 120, max: 500, fallback: 260 });
+  bindResize('resize-main-right', { regionId: 'right', axis: 'x', dimension: 'width', direction: -1, min: 120, max: 500, fallback: 260 });
+  bindResize('resize-main-bottom', { regionId: 'bottom', axis: 'y', dimension: 'height', direction: -1, min: 80, max: 300, fallback: 140 });
 
   window.addEventListener('resize', () => { applyLayout(); });
   narrowMQ.addEventListener('change', () => { applyLayout(); });

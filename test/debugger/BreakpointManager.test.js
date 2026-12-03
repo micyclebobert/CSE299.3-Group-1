@@ -177,12 +177,24 @@ test('BreakpointManager removePredicateBreakpoint removes and returns true', () 
   strictEqual(bm.hasPredicateBreakpoint('test'), false);
 });
 
-test('BreakpointManager togglePredicateBreakpoint removes existing', () => {
+test('BreakpointManager togglePredicateBreakpoint flips enabled and keeps the predicate', () => {
   const trace = buildTrace(bellCircuit(2));
   const bm = new BreakpointManager(trace);
   bm.addPredicateBreakpoint('test', () => true);
-  strictEqual(bm.togglePredicateBreakpoint('test'), false);
-  strictEqual(bm.hasPredicateBreakpoint('test'), false);
+  strictEqual(bm.togglePredicateBreakpoint('test'), false, 'now disabled');
+  strictEqual(bm.hasPredicateBreakpoint('test'), true);
+  strictEqual(bm.isPredicateBreakpointEnabled('test'), false);
+  strictEqual(bm.togglePredicateBreakpoint('test'), true, 're-enabled');
+  strictEqual(bm.togglePredicateBreakpoint('missing'), false);
+});
+
+test('BreakpointManager checkBreakpoints ignores disabled predicates', () => {
+  const trace = buildTrace(bellCircuit(2));
+  const bm = new BreakpointManager(trace);
+  bm.addPredicateBreakpoint('always', () => true);
+  strictEqual(bm.checkBreakpoints(0), 'always');
+  bm.setPredicateBreakpointEnabled('always', false);
+  strictEqual(bm.checkBreakpoints(0), null);
 });
 
 test('BreakpointManager getPredicateBreakpointIds returns all ids', () => {

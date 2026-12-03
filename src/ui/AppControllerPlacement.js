@@ -169,12 +169,14 @@ export const appControllerPlacement = {
       this._status(result.reason);
       return { conflict: true, reason: result.reason };
     }
-    this._setCircuit(result.circuit);
-    this.draw();
-    this.notify();
+    if (!result.noop) {
+      this._setCircuit(result.circuit);
+      this.draw();
+      this.notify();
+    }
     this._selectedColumn = newColumn;
     this._selectedRow = newRow;
-    return { conflict: false };
+    return { conflict: false, noop: Boolean(result.noop) };
   },
   deleteGate(column, row) {
     const circuit = this._currentCircuit;

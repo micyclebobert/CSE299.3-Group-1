@@ -278,6 +278,7 @@ export function browserApp() {
     const tab = document.getElementById('tab-' + id);
     if (tab) {
       tab.addEventListener('keydown', (ev) => {
+        if (ev.target !== tab) return;
         if (ev.key === 'Enter' || ev.key === ' ') {
           ev.preventDefault();
           const toggle = document.querySelector('button[data-toggle="' + id + '"]');
@@ -311,75 +312,6 @@ export function browserApp() {
       } catch (err) {
         app.setStatus('Layout load failed: ' + err.message);
       }
-    });
-  }
-
-  const resizeHandle = document.getElementById('resize-left-main');
-  let resizeStartX = 0, resizeStartWidth = 0;
-  if (resizeHandle) {
-    resizeHandle.addEventListener('pointerdown', (ev) => {
-      resizeStartX = ev.clientX;
-      const leftRegion = panelModel.getRegion('left');
-      resizeStartWidth = leftRegion ? leftRegion.rect.w : 260;
-      resizeHandle.setPointerCapture(ev.pointerId);
-    });
-    window.addEventListener('pointermove', (ev) => {
-      if (!resizeStartX) return;
-      const dx = ev.clientX - resizeStartX;
-      const newWidth = Math.max(120, Math.min(500, resizeStartWidth + dx));
-      panelModel.resizeRegion('left', { width: newWidth });
-      layout.applyLayout();
-      viewRefs.renderInspector();
-    });
-    window.addEventListener('pointerup', () => {
-      resizeStartX = 0;
-      resizeHandle.releasePointerCapture();
-    });
-  }
-
-  const resizeHandleRight = document.getElementById('resize-main-right');
-  let resizeStartRX = 0, resizeStartRWidth = 0;
-  if (resizeHandleRight) {
-    resizeHandleRight.addEventListener('pointerdown', (ev) => {
-      resizeStartRX = ev.clientX;
-      const rightRegion = panelModel.getRegion('right');
-      resizeStartRWidth = rightRegion ? rightRegion.rect.w : 260;
-      resizeHandleRight.setPointerCapture(ev.pointerId);
-    });
-    window.addEventListener('pointermove', (ev) => {
-      if (!resizeStartRX) return;
-      const dx = ev.clientX - resizeStartRX;
-      const newWidth = Math.max(120, Math.min(500, resizeStartRWidth - dx));
-      panelModel.resizeRegion('right', { width: newWidth });
-      layout.applyLayout();
-      viewRefs.renderInspector();
-    });
-    window.addEventListener('pointerup', () => {
-      resizeStartRX = 0;
-      resizeHandleRight.releasePointerCapture();
-    });
-  }
-
-  const resizeHandleBottom = document.getElementById('resize-main-bottom');
-  let resizeStartBY = 0, resizeStartBHeight = 0;
-  if (resizeHandleBottom) {
-    resizeHandleBottom.addEventListener('pointerdown', (ev) => {
-      resizeStartBY = ev.clientY;
-      const bottomRegion = panelModel.getRegion('bottom');
-      resizeStartBHeight = bottomRegion ? bottomRegion.rect.h : 140;
-      resizeHandleBottom.setPointerCapture(ev.pointerId);
-    });
-    window.addEventListener('pointermove', (ev) => {
-      if (!resizeStartBY) return;
-      const dy = ev.clientY - resizeStartBY;
-      const newHeight = Math.max(80, Math.min(300, resizeStartBHeight - dy));
-      panelModel.resizeRegion('bottom', { height: newHeight });
-      layout.applyLayout();
-      viewRefs.renderInspector();
-    });
-    window.addEventListener('pointerup', () => {
-      resizeStartBY = 0;
-      resizeHandleBottom.releasePointerCapture();
     });
   }
 

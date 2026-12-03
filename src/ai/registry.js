@@ -20,19 +20,29 @@ const AI_MODULES = [
   'Cache',
 ];
 
+// A deleted leaf rejects with ERR_MODULE_NOT_FOUND in Node and a code-less TypeError
+// (failed fetch) in browsers; both mean "feature absent", not "app broken".
+function isMissingModule(err) {
+  return Boolean(err) && (err.code === 'ERR_MODULE_NOT_FOUND' || (err instanceof TypeError && !err.code));
+}
+
+const importLeaf = (name) => import(`./${name}.js`);
+
 export const registry = {
-  async get(name) {
+  // `importer` is injectable so the failure paths can be tested without deleting files.
+  async get(name, importer = importLeaf) {
     if (!AI_MODULES.includes(name)) {
       return undefined;
     }
     try {
-      const mod = await import(`./${name}.js`);
+      const mod = await importer(name);
       return mod[name];
     } catch (err) {
-      if (err && err.code === 'ERR_MODULE_NOT_FOUND') {
-        return undefined;
+      // Never throw: main.js awaits these at top level, so a rejection would stop the whole app.
+      if (!isMissingModule(err)) {
+        console.warn(`ai/${name}.js failed to load: ${err && err.message}`);
       }
-      throw err;
+      return undefined;
     }
   },
 

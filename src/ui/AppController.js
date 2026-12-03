@@ -213,6 +213,10 @@ export class AppController {
   setBuilderNumQubits(numQubits) {
     if (this._aiBuilder) this._aiBuilder.setNumQubits(numQubits);
   }
+  // Bumped whenever a whole circuit replaces the document (import, new, AI apply).
+  get documentEpoch() { return this._documentEpoch ?? 0; }
+  _bumpDocumentEpoch() { this._documentEpoch = this.documentEpoch + 1; }
+  historyReaches(circuit) { return this._history.reaches(circuit); }
   undo() {
     const prev = this._history.undo();
     if (prev) {

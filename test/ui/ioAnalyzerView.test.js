@@ -112,3 +112,20 @@ test('analyze click passes boundary and step options to ioAnalyzer', () => {
   ok('stateBoundary' in capturedOptions, 'stateBoundary forwarded');
   ok('state' in capturedOptions, 'state forwarded');
 });
+
+test('analysis output renders gate ids as text, never as markup', () => {
+  elements.clear();
+  let onChangeCb = null;
+  const ioAnalyzer = {
+    onChange(cb) { onChangeCb = cb; },
+    setInputRows() {},
+    setOutputRows() {},
+    analyze() { return {}; },
+  };
+  const hostile = '<img src=x onerror=alert(1)>';
+  const ioOutput = makeElement();
+  initIOAnalyzerView(buildApp({ ioAnalyzer }), makeElement(), makeElement(), ioOutput);
+  onChangeCb({ status: 'ok', analysis: { causalChain: [hostile], summary: hostile } });
+  strictEqual(ioOutput.innerHTML, '', 'innerHTML must never be written');
+  ok(ioOutput.textContent.includes(hostile), 'the raw id is shown as plain text');
+});

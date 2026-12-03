@@ -154,10 +154,26 @@ test('debugger: seek/getCurrentStep/getTotalSteps/isAtStart/isAtEnd', () => {
   ok(!app.isAtEnd());
 });
 
-test('debugger: runToBreakpoint stops at breakpoint', () => {
+test('debugger: runToBreakpoint stops at the breakpoint and then passes it', () => {
   const { app } = buildApp();
   app.placeGateAt(0, 0, 'H');
-  app.addBreakpoint(0);
+  app.placeGateAt(1, 0, 'X');
+  app.addBreakpoint(1);
   app.runToBreakpoint();
-  strictEqual(app.getDebuggerStep(), 0);
+  strictEqual(app.getDebuggerStep(), 1);
+  app.runToBreakpoint();
+  strictEqual(app.getDebuggerStep(), app.getDebuggerTotal());
+});
+
+test('debugger: predicate breakpoint controls work through the controller', () => {
+  const { app } = buildApp();
+  app.placeGateAt(0, 0, 'H');
+  strictEqual(app.addPredicateBreakpoint('p1', () => false), true);
+  deepStrictEqual(app.getPredicateBreakpointIds(), ['p1']);
+  strictEqual(app.isPredicateBreakpointEnabled('p1'), true);
+  strictEqual(app.setPredicateBreakpointEnabled('p1', false), true);
+  strictEqual(app.isPredicateBreakpointEnabled('p1'), false);
+  strictEqual(app.togglePredicateBreakpoint('p1'), true);
+  app.clearPredicateBreakpoints();
+  deepStrictEqual(app.getPredicateBreakpointIds(), []);
 });

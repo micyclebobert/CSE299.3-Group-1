@@ -110,11 +110,12 @@ export class BreakpointManager {
   }
 
   togglePredicateBreakpoint(id) {
-    if (this.#predicateBreakpoints.has(id)) {
-      this.#predicateBreakpoints.delete(id);
+    const entry = this.#predicateBreakpoints.get(id);
+    if (!entry) {
       return false;
     }
-    return false;
+    entry.enabled = !entry.enabled;
+    return entry.enabled;
   }
 
   setPredicateBreakpointEnabled(id, enabled) {
@@ -155,6 +156,14 @@ export class BreakpointManager {
 
     if (this.#columnBreakpoints.has(currentStep)) {
       return currentStep;
+    }
+
+    let anyEnabled = false;
+    for (const entry of this.#predicateBreakpoints.values()) {
+      if (entry.enabled) { anyEnabled = true; break; }
+    }
+    if (!anyEnabled) {
+      return null;
     }
 
     const state = this.#stepTrace.currentState;

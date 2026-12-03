@@ -97,7 +97,10 @@ const catalog = gateCatalog();
 async function loadLeaf(path) {
   try {
     return await import(path);
-  } catch {
+  } catch (err) {
+    // A missing leaf is expected; anything else (e.g. a SyntaxError) deserves a warning.
+    const missing = err && (err.code === 'ERR_MODULE_NOT_FOUND' || (err instanceof TypeError && !err.code));
+    if (!missing) console.warn(`${path} failed to load: ${err && err.message}`);
     return {};
   }
 }

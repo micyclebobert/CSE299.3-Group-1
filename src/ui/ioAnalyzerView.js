@@ -2,7 +2,7 @@
 // src/ui/ioAnalyzerView.js
 // -----------------------------------------------------------------------------
 // Single source of truth for the I/O Analyzer browser wiring.
-// DOM-only; imported exclusively by browser-ui-io.js.
+// DOM-only; imported exclusively by BrowserUIO.js.
 // Accepts comma-separated text inputs for row indices (e.g. "0,1,2"),
 // a boundary selector (final state vs virtual step) with a step input,
 // parses/validates rows, wires setInputRows/setOutputRows, calls
@@ -41,16 +41,19 @@ export function initIOAnalyzerView(app, ioInputRowsEl, ioOutputRowsEl, ioOutputE
       const outputAffectedColumns = asArray(a.outputAffectedColumns);
       const touchedColumns = asArray(a.touchedColumns);
       const causalChain = asArray(a.causalChain);
-      let html = `<div>Input rows: [${inputRows.join(', ')}]</div>`;
-      html += `<div>Output rows: [${outputRows.join(', ')}]</div>`;
-      html += `<div>Input rows affected in ${inputAffectedColumns.length} column(s): [${inputAffectedColumns.join(', ')}]</div>`;
-      html += `<div>Output rows affected in ${outputAffectedColumns.length} column(s): [${outputAffectedColumns.join(', ')}]</div>`;
-      html += `<div>Touched columns: ${touchedColumns.length}</div>`;
-      html += `<div>Causal chain: ${causalChain.join(' \u2192 ')}</div>`;
-      html += `<div>Summary: ${a.summary ?? ''}</div>`;
-      if (s.sparse) html += `<div>Sparse top-k: ${s.sparse.topK.map((t) => t.label).join(', ')}</div>`;
-      if (s.cacheHit !== undefined) html += `<div>Cache: ${s.cacheHit ? 'hit' : 'miss'} (${s.cacheKey ? s.cacheKey.slice(0, 12) : '-'})</div>`;
-      ioOutputEl.innerHTML = html;
+      // textContent only: gate ids and summaries are data, never markup.
+      const lines = [
+        `Input rows: [${inputRows.join(', ')}]`,
+        `Output rows: [${outputRows.join(', ')}]`,
+        `Input rows affected in ${inputAffectedColumns.length} column(s): [${inputAffectedColumns.join(', ')}]`,
+        `Output rows affected in ${outputAffectedColumns.length} column(s): [${outputAffectedColumns.join(', ')}]`,
+        `Touched columns: ${touchedColumns.length}`,
+        `Causal chain: ${causalChain.join(' \u2192 ')}`,
+        `Summary: ${a.summary ?? ''}`,
+      ];
+      if (s.sparse) lines.push(`Sparse top-k: ${s.sparse.topK.map((t) => t.label).join(', ')}`);
+      if (s.cacheHit !== undefined) lines.push(`Cache: ${s.cacheHit ? 'hit' : 'miss'} (${s.cacheKey ? s.cacheKey.slice(0, 12) : '-'})`);
+      ioOutputEl.textContent = lines.join('\n');
     } else {
       ioOutputEl.textContent = '';
     }

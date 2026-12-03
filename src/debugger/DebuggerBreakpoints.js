@@ -160,6 +160,29 @@ Object.assign(Debugger.prototype, {
   },
 
   /**
+   * Enable or disable one predicate breakpoint.
+   * @param {string} id
+   * @param {boolean} enabled
+   * @returns {boolean} false when the id is unknown
+   */
+  setPredicateBreakpointEnabled(id, enabled) {
+    return this.breakpointManager.setPredicateBreakpointEnabled(id, enabled);
+  },
+
+  /**
+   * @param {string} id
+   * @returns {boolean} true when the predicate exists and is enabled
+   */
+  isPredicateBreakpointEnabled(id) {
+    return this.breakpointManager.isPredicateBreakpointEnabled(id);
+  },
+
+  /** Remove every predicate breakpoint (column breakpoints are kept). */
+  clearPredicateBreakpoints() {
+    this.breakpointManager.clearPredicateBreakpoints();
+  },
+
+  /**
    * Enable/disable all breakpoints globally.
    * @param {boolean} enabled
    */

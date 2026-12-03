@@ -81,8 +81,13 @@ test('debugger-breakpoints togglePredicateBreakpoint and getPredicateBreakpointI
   const dbg = buildDebugger(bellCircuit(2));
   ok(dbg.addPredicateBreakpoint('p1', () => true));
   deepStrictEqual(dbg.getPredicateBreakpointIds(), ['p1']);
-  strictEqual(dbg.togglePredicateBreakpoint('p1'), false); // toggled off
-  strictEqual(dbg.hasPredicateBreakpoint('p1'), false);
+  strictEqual(dbg.togglePredicateBreakpoint('p1'), false); // toggled off, predicate kept
+  strictEqual(dbg.hasPredicateBreakpoint('p1'), true);
+  strictEqual(dbg.isPredicateBreakpointEnabled('p1'), false);
+  strictEqual(dbg.setPredicateBreakpointEnabled('p1', true), true);
+  strictEqual(dbg.isPredicateBreakpointEnabled('p1'), true);
+  dbg.clearPredicateBreakpoints();
+  deepStrictEqual(dbg.getPredicateBreakpointIds(), []);
 });
 
 test('debugger-breakpoints findStepWhere delegates to StepTrace', () => {
@@ -152,16 +157,17 @@ test('debugger-breakpoints breakpoint at step k stops before column k is applied
   strictEqual(state.getRe(3), 0);
 });
 
-test('debugger-breakpoints breakpoint at step 0 stops before any column', () => {
-  // Step 0 = initial |0...0> state (no columns applied yet).
+test('debugger-breakpoints runToBreakpoint passes a breakpoint it is already stopped on', () => {
+  const dbg = buildDebugger(bellCircuit(2));
+  dbg.addColumnBreakpoint(1);
+  strictEqual(dbg.runToBreakpoint(), 1, 'first run stops at the breakpoint');
+  strictEqual(dbg.runToBreakpoint(), dbg.stepTrace.scheduleLength, 'second run moves past it to the end');
+});
+
+test('debugger-breakpoints a step-0 breakpoint does not trap forward runs', () => {
   const dbg = buildDebugger(bellCircuit(2));
   dbg.addColumnBreakpoint(0);
-  strictEqual(dbg.runToBreakpoint(), 0, 'breakpoint at step 0 stops at start');
-  const state = dbg.getCurrentState();
-  strictEqual(state.getRe(0), 1);
-  strictEqual(state.getRe(1), 0);
-  strictEqual(state.getRe(2), 0);
-  strictEqual(state.getRe(3), 0);
+  strictEqual(dbg.runToBreakpoint(), dbg.stepTrace.scheduleLength);
 });
 
 test('debugger-breakpoints step aliases mirror column methods', () => {

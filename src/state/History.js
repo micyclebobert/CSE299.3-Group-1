@@ -17,9 +17,19 @@ export class History {
     if (!(circuit instanceof Circuit)) {
       throw new TypeError('History.push expects a Circuit instance');
     }
+    const top = this._index >= 0 ? this._stack[this._index] : null;
+    if (top !== null && top.isEqualTo(circuit)) return;
     this._stack = this._stack.slice(0, this._index + 1);
     this._stack.push(circuit);
     this._index = this._stack.length - 1;
+  }
+
+  /** True when `circuit` is the current entry or an earlier one (i.e. still on the undo path). */
+  reaches(circuit) {
+    for (let i = 0; i <= this._index; i++) {
+      if (this._stack[i] === circuit || this._stack[i].isEqualTo(circuit)) return true;
+    }
+    return false;
   }
 
   undo() {

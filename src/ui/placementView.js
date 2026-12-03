@@ -1,4 +1,5 @@
 import { snapCell } from '../editor/Interaction.js';
+import { isEditableTarget } from './isEditableTarget.js';
 
 const GEOMETRY = { colPitch: 80, rowPitch: 48, colOffset: 80, rowOffset: 20 };
 
@@ -11,6 +12,7 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
   canvas.addEventListener('blur', () => { canvas.classList.remove('focused'); });
 
   canvas.addEventListener('pointerdown', (ev) => {
+    if (ev.button !== undefined && ev.button !== 0) return;
     const paletteEntry = app.getSelectedEntry();
     const cell = snapCell(ev.offsetX, ev.offsetY, GEOMETRY);
     let hasGate = false;
@@ -47,7 +49,7 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
       const result = app.moveGate(pickOrigin.column, pickOrigin.row, cell.column, cell.row);
       if (result.conflict) {
         app.setStatus(result.reason);
-      } else {
+      } else if (!result.noop) {
         onPlace();
       }
     } else {
@@ -68,6 +70,7 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
 
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     document.addEventListener('keydown', (ev) => {
+      if (isEditableTarget(ev, { includeButtons: true }) || ev.ctrlKey || ev.metaKey || ev.altKey) return;
       const key = ev.key;
       if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight') {
         ev.preventDefault();

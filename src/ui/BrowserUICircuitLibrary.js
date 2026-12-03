@@ -19,7 +19,7 @@ import { findGate } from '../editor/gatePalette.js';
 const LS_KEY = 'simqc-subcircuits-v1';
 
 export function initCircuitLibrary(app, { refresh = () => {}, clearSelection = () => {} } = {}) {
-  const state = { items: readItems(), name: null, saved: null };
+  const state = { items: readItems(), name: null, saved: null, epoch: 0 };
   const dialog = document.getElementById('save-dialog');
 
   function readItems() {
@@ -37,6 +37,7 @@ export function initCircuitLibrary(app, { refresh = () => {}, clearSelection = (
   }
 
   function publish() {
+    detachIfStale();
     const entries = [];
     // While editing S, S and anything that contains S are greyed out (no cycles).
     const blocked = new Set(blockedWhileEditing(state.items, state.name));
@@ -49,13 +50,30 @@ export function initCircuitLibrary(app, { refresh = () => {}, clearSelection = (
     app.setUserEntries(entries);
   }
 
+  // The open document stays attached to its library name only while the editor still
+  // holds it: no whole-circuit replacement (import, hash, AI apply) and not undone past it.
+  function attach(name, saved) {
+    state.name = name;
+    state.saved = saved;
+    state.epoch = app.documentEpoch ?? 0;
+  }
+
+  function detachIfStale() {
+    if (state.name === null) return;
+    const replaced = (app.documentEpoch ?? 0) !== state.epoch;
+    const undoneAway = typeof app.historyReaches === 'function' && state.saved && !app.historyReaches(state.saved);
+    if (replaced || undoneAway) { state.name = null; state.saved = null; }
+  }
+
   function isDirty() {
+    detachIfStale();
     const circuit = app.currentCircuit;
     if (!hasGates(circuit)) return false;
     return !state.saved || !circuit.isEqualTo(state.saved);
   }
 
   function updateLabel() {
+    detachIfStale();
     const el = document.getElementById('doc-name');
     if (el) el.textContent = `— ${state.name ?? 'Untitled'}${isDirty() ? ' •' : ''}`;
   }
@@ -82,8 +100,7 @@ export function initCircuitLibrary(app, { refresh = () => {}, clearSelection = (
     }
     state.items = withItem(next, name, app.serialize());
     if (!persist()) { state.items = previous; return false; }
-    state.name = name;
-    state.saved = app.currentCircuit;
+    attach(name, app.currentCircuit);
     publish();
     updateLabel();
     app.setStatus(change.users.length > 0
@@ -144,8 +161,7 @@ export function initCircuitLibrary(app, { refresh = () => {}, clearSelection = (
     if (!(await guardUnsaved('Starting a new circuit.'))) return;
     const r = app.newCircuit(app.numQubits || 2);
     if (r && r.conflict) return;
-    state.name = null;
-    state.saved = null;
+    attach(null, null);
     publish();
     refresh();
     updateLabel();
@@ -153,6 +169,7 @@ export function initCircuitLibrary(app, { refresh = () => {}, clearSelection = (
   }
 
   async function save() {
+    detachIfStale();
     if (state.name && !nameTaken(state.name)) { saveAs(state.name); return; }
     const res = await askName({ title: 'Save circuit as subcircuit', message: 'Saved circuits appear in the Subcircuits palette.', name: state.name ?? '', allowDiscard: false });
     if (res.action === 'save') saveAs(res.name);
@@ -168,8 +185,7 @@ export function initCircuitLibrary(app, { refresh = () => {}, clearSelection = (
     if (!(await guardUnsaved(`Opening "${name}".`))) return;
     const result = app.deserialize(Serializer.toJson(refreshFromLibrary(source, state.items)));
     if (!result.ok) return;
-    state.name = name;
-    state.saved = app.currentCircuit;
+    attach(name, app.currentCircuit);
     clearSelection();
     publish();
     refresh();
@@ -184,8 +200,7 @@ export function initCircuitLibrary(app, { refresh = () => {}, clearSelection = (
     if (!(await guardUnsaved(`Opening a copy of "${entry.label}".`))) return;
     const result = app.deserialize(Serializer.toJson(entry.circuit));
     if (!result.ok) return;
-    state.name = null;
-    state.saved = null;
+    attach(null, null);
     clearSelection();
     publish();
     refresh();

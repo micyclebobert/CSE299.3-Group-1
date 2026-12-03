@@ -18,6 +18,7 @@ export const appControllerStructure = {
     }
     const circuit = new Circuit({ numQubits, columns: [] });
     this._setCircuit(circuit);
+    this._bumpDocumentEpoch();
     if (this._AIBuilderUI) this._aiBuilder = new this._AIBuilderUI({ numQubits, cache: this._cache });
     if (this._IOAnalyzerUI) this._ioAnalyzer = new this._IOAnalyzerUI({ numQubits, cache: this._cache });
     this._syncAuxQubitCounts(circuit);
@@ -167,6 +168,7 @@ export const appControllerStructure = {
     }
     const circuit = new Circuit({ numQubits, columns: [] });
     this._setCircuit(circuit);
+    this._bumpDocumentEpoch();
     if (this._AIBuilderUI) this._aiBuilder = new this._AIBuilderUI({ numQubits, cache: this._cache });
     if (this._IOAnalyzerUI) this._ioAnalyzer = new this._IOAnalyzerUI({ numQubits, cache: this._cache });
     this._syncAuxQubitCounts(circuit);
