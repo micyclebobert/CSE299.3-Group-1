@@ -3,46 +3,18 @@
 // -----------------------------------------------------------------------------
 // Pure data helpers for user-saved circuits that double as palette
 // subcircuits. A library item is { name, circuit } where `circuit` is the
-// canonical v1 JSON string. Items become palette entries whose `definition`
-// is the circuit's gates, row-normalized (top used row = 0) with empty
-// columns dropped. No DOM, no storage access.
+// canonical v1 JSON string. Items become palette entries that place a single
+// box referring to the saved circuit by name (rows and columns are kept as
+// saved). No DOM, no storage access.
 // =============================================================================
 
+import { Circuit } from '../circuit/Circuit.js';
+import { GateColumn } from '../circuit/GateColumn.js';
+import { fromJson, toJson } from '../circuit/Serializer.js';
 import { CATEGORY_SUBCIRCUITS } from './gatePalette.js';
 
 export const USER_ENTRY_PREFIX = 'user:';
 export const LIBRARY_FORMAT = 'simqc-subcircuit-library';
-
-function gateRows(gate) {
-  const rows = [gate.target];
-  if (gate.target2 !== undefined) rows.push(gate.target2);
-  for (const c of gate.controls) rows.push(c.row);
-  return rows;
-}
-
-export function circuitToDefinition(circuit) {
-  const used = circuit.columns.filter((col) => col.gates.length > 0);
-  let minRow = Infinity;
-  for (const col of used) {
-    for (const gate of col.gates) minRow = Math.min(minRow, ...gateRows(gate));
-  }
-  const definition = [];
-  used.forEach((col, column) => {
-    for (const gate of col.gates) {
-      const step = { name: gate.name, target: gate.target - minRow, controls: gate.controls.map((c) => ({ row: c.row - minRow, on: c.on })), column };
-      if (gate.target2 !== undefined) step.target2 = gate.target2 - minRow;
-      if (gate.thetaRad !== undefined) step.thetaRad = gate.thetaRad;
-      definition.push(step);
-    }
-  });
-  return definition;
-}
-
-export function definitionArity(definition) {
-  let maxRow = -1;
-  for (const g of definition) maxRow = Math.max(maxRow, ...gateRows(g));
-  return maxRow + 1;
-}
 
 export function hasGates(circuit) {
   return Boolean(circuit) && circuit.columns.some((col) => col.gates.length > 0);
@@ -56,19 +28,22 @@ export function userEntryLabel(name) {
   return isUserEntryName(name) ? name.slice(USER_ENTRY_PREFIX.length) : name;
 }
 
+// Palette entry for a saved circuit. Placing it drops one box that refers to
+// the definition by name; the box spans every row of the saved circuit.
 export function libraryEntry(name, circuit) {
-  const definition = circuitToDefinition(circuit);
   return Object.freeze({
     name: USER_ENTRY_PREFIX + name,
     label: name,
     category: CATEGORY_SUBCIRCUITS,
     parameterized: false,
-    arity: definitionArity(definition),
+    arity: circuit.numQubits,
     controls: 0,
     antiControls: 0,
     subcircuit: true,
     user: true,
-    definition,
+    subcircuitName: name,
+    rowSpan: circuit.numQubits,
+    circuit,
   });
 }
 
@@ -107,6 +82,87 @@ export function serializeLibrary(items) {
   return JSON.stringify({ format: LIBRARY_FORMAT, version: 1, items: items.map((it) => ({ name: it.name, circuit: JSON.parse(it.circuit) })) }, null, 2);
 }
 
+function parseItem(item) {
+  try { return fromJson(item.circuit); } catch { return null; }
+}
+
+function usesBox(circuit, name) {
+  return circuit.columns.some((col) => col.gates.some((g) => g.subcircuit === name));
+}
+
+/** Names of saved circuits whose own columns hold a box of `name`. */
+export function referencesTo(items, name) {
+  const users = [];
+  for (const it of items) {
+    if (it.name === name) continue;
+    const circuit = parseItem(it);
+    if (circuit && usesBox(circuit, name)) users.push(it.name);
+  }
+  return users.sort((a, b) => a.localeCompare(b));
+}
+
+/** What saving `name` with `newNumQubits` rows would change, for the warning. */
+export function rowCountChange(items, name, newNumQubits) {
+  const existing = items.find((it) => it.name === name);
+  const old = existing ? parseItem(existing) : null;
+  const from = old ? old.numQubits : null;
+  const changed = from !== null && from !== newNumQubits;
+  return { changed, from, to: newNumQubits, users: changed ? referencesTo(items, name) : [] };
+}
+
+function stripBoxes(circuit, name) {
+  const columns = circuit.columns.map((col) => new GateColumn({ gates: col.gates.filter((g) => g.subcircuit !== name) }));
+  const table = {};
+  for (const [key, def] of Object.entries(circuit.subcircuits)) {
+    if (key !== name) table[key] = stripBoxes(def, name);
+  }
+  return new Circuit({ numQubits: circuit.numQubits, columns, subcircuits: table });
+}
+
+/** Items with every box of `name` (and its definition) removed from the circuits that use it. */
+export function removeReferences(items, name) {
+  return items.map((it) => {
+    if (it.name === name) return it;
+    const circuit = parseItem(it);
+    if (!circuit || !(usesBox(circuit, name) || circuit.subcircuits[name])) return it;
+    return { name: it.name, circuit: toJson(stripBoxes(circuit, name)) };
+  });
+}
+
+/** Every definition the saved circuit `name` needs, at any depth. */
+export function dependencyClosure(items, name) {
+  const item = items.find((it) => it.name === name);
+  const circuit = item ? parseItem(item) : null;
+  return circuit ? Object.keys(circuit.subcircuits).sort() : [];
+}
+
+/** Names that cannot be placed while editing `editing` (itself, or anything that contains it). */
+export function blockedWhileEditing(items, editing) {
+  if (!editing) return [];
+  return items.filter((it) => it.name === editing || dependencyClosure(items, it.name).includes(editing)).map((it) => it.name);
+}
+
+/**
+ * Refresh embedded definitions from the library so edits to a saved subcircuit
+ * reach every box that refers to it. A definition whose row count no longer
+ * matches its boxes keeps the embedded copy.
+ */
+export function refreshFromLibrary(circuit, items) {
+  const table = { ...circuit.subcircuits };
+  let changed = false;
+  for (const name of Object.keys(circuit.subcircuits)) {
+    const item = items.find((it) => it.name === name);
+    const fresh = item ? parseItem(item) : null;
+    if (!fresh || fresh.numQubits !== circuit.subcircuits[name].numQubits) continue;
+    if (fresh.isEqualTo(circuit.subcircuits[name])) continue;
+    table[name] = fresh;
+    Object.assign(table, fresh.subcircuits);
+    changed = true;
+  }
+  if (!changed) return circuit;
+  try { return circuit.withSubcircuits(table); } catch { return circuit; }
+}
+
 export function subcircuitLibrary() {
-  return { circuitToDefinition, libraryEntry, parseLibrary, serializeLibrary, withItem, withoutItem };
+  return { libraryEntry, parseLibrary, serializeLibrary, withItem, withoutItem, referencesTo, rowCountChange, removeReferences, dependencyClosure, blockedWhileEditing, refreshFromLibrary };
 }

@@ -4,8 +4,10 @@
 // MEMBER 3 — Dual-Layer Circuit Flattening Pipeline
 //
 // Layer 1: flattenCircuit(circuit) -> Instruction[]
-//   Recursively walks columns left-to-right, emitting one canonical
-//   instruction per gate. Top-level gates get virtualColumn === column.
+//   Walks columns left-to-right, emitting one canonical instruction per gate.
+//   All gates of one top-level column share one virtualColumn; subcircuit
+//   boxes are inlined (rows shifted to the box position) and widen the column
+//   to the length of their inner schedule. Empty columns consume no step.
 //
 // Layer 2: scheduleColumns(instructions) -> ExecutionColumn[]
 //   Buckets instructions sharing the same virtualColumn into contiguous
@@ -18,10 +20,9 @@
 //     target2: undefined, // second target for two-target gates (e.g. SWAP)
 //     thetaRad: undefined, // rotation angle for parameterized gates
 //     controls: [{ row: 1, on: true }],
-//     thetaRad: undefined,
 //     column: 2,        // top-level editor column index
 //     virtualColumn: 3, // subcircuit-expanded execution column index
-//     subcircuit: undefined // "Bell" when inlined from a subcircuit
+//     subcircuit: undefined // "Grover/Oracle" nesting path when inlined from a box
 //   }
 // =============================================================================
 
@@ -49,66 +50,72 @@ export function flattenCircuit(circuit) {
       }`
     );
   }
+  return expand(circuit, circuit.subcircuits, 0, undefined, 0, undefined).instructions;
+}
 
+// Backstop for the cycle check Circuit already performs at construction.
+const MAX_SUBCIRCUIT_DEPTH = 32;
+
+/**
+ * Expand `circuit` into instructions with virtualColumn relative to 0.
+ * Each non-empty column consumes one virtual column, widened to the longest
+ * subcircuit schedule among the boxes it holds. `outerColumn` is the
+ * top-level column every inner instruction reports (undefined at top level).
+ */
+function expand(circuit, table, rowShift, path, depth, outerColumn) {
+  if (depth > MAX_SUBCIRCUIT_DEPTH) {
+    throw new Error(`Subcircuit nesting deeper than ${MAX_SUBCIRCUIT_DEPTH} levels`);
+  }
   const instructions = [];
   let virtualColumn = 0;
 
   for (let colIdx = 0; colIdx < circuit.columns.length; colIdx++) {
     const column = circuit.columns[colIdx];
     if (!(column instanceof GateColumn)) {
-      throw new TypeError(
-        `Column ${colIdx} is not a GateColumn instance`
-      );
+      throw new TypeError(`Column ${colIdx} is not a GateColumn instance`);
     }
+    const topColumn = outerColumn === undefined ? colIdx : outerColumn;
+    let width = 1;
 
     for (const gate of column.gates) {
       if (!(gate instanceof Gate)) {
-        throw new TypeError(
-          `Column ${colIdx} contains a non-Gate element`
-        );
+        throw new TypeError(`Column ${colIdx} contains a non-Gate element`);
       }
-
-      // If the gate carries an embedded subcircuit, inline it recursively.
-      // The subcircuit's internal gates occupy successive virtual columns,
-      // shifting subsequent top-level gates accordingly.
-      if (gate.subcircuit && gate.subcircuit instanceof Circuit) {
-        const subInstructions = flattenCircuit(gate.subcircuit);
-        const subWidth =
-          subInstructions.length > 0
-            ? Math.max(...subInstructions.map((i) => i.virtualColumn)) + 1
-            : 1;
-
-        for (const subInstr of subInstructions) {
-          instructions.push({
-            gateId: subInstr.gateId,
-            target: subInstr.target,
-            target2: subInstr.target2,
-            controls: [...subInstr.controls],
-            thetaRad: subInstr.thetaRad,
-            column: colIdx,
-            virtualColumn: virtualColumn + subInstr.virtualColumn,
-            subcircuit: gate.subcircuitName || subInstr.subcircuit,
-          });
+      if (gate.subcircuit !== undefined) {
+        const definition = table[gate.subcircuit];
+        if (!definition) {
+          throw new Error(`Subcircuit '${gate.subcircuit}' is not defined`);
         }
-
-        virtualColumn += subWidth;
+        const inner = expand(
+          definition,
+          table,
+          rowShift + gate.target,
+          path === undefined ? gate.subcircuit : `${path}/${gate.subcircuit}`,
+          depth + 1,
+          topColumn
+        );
+        for (const instr of inner.instructions) {
+          instructions.push({ ...instr, virtualColumn: virtualColumn + instr.virtualColumn });
+        }
+        width = Math.max(width, inner.width);
       } else {
         instructions.push({
           gateId: gate.name,
-          target: gate.target,
-          target2: gate.target2,
+          target: gate.target + rowShift,
+          target2: gate.target2 === undefined ? undefined : gate.target2 + rowShift,
           thetaRad: gate.thetaRad,
-          controls: [...gate.controls],
-          column: colIdx,
+          controls: gate.controls.map((c) => ({ row: c.row + rowShift, on: c.on })),
+          column: topColumn,
           virtualColumn,
-          subcircuit: undefined,
+          subcircuit: path,
         });
-        virtualColumn++;
       }
     }
+
+    if (column.gates.length > 0) virtualColumn += width;
   }
 
-  return instructions;
+  return { instructions, width: virtualColumn };
 }
 
 // ---------------------------------------------------------------------------

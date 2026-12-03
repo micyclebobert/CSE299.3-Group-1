@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import { strictEqual, deepStrictEqual, ok, throws } from 'assert';
+import { toJson, fromJson } from '../../src/circuit/Serializer.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
 import { CATEGORY_SUBCIRCUITS } from '../../src/editor/gatePalette.js';
 import {
-  circuitToDefinition, definitionArity, hasGates, libraryEntry, isUserEntryName, userEntryLabel,
+  hasGates, libraryEntry, isUserEntryName, userEntryLabel,
+  referencesTo, rowCountChange, removeReferences, dependencyClosure, blockedWhileEditing, refreshFromLibrary,
   normalizeName, withItem, withoutItem, parseLibrary, serializeLibrary, subcircuitLibrary, USER_ENTRY_PREFIX,
 } from '../../src/editor/subcircuitLibrary.js';
 
@@ -21,24 +23,6 @@ function sample() {
   });
 }
 
-test('circuitToDefinition drops empty columns and shifts the top used row to 0', () => {
-  deepStrictEqual(circuitToDefinition(sample()), [
-    { name: 'H', target: 0, controls: [], column: 0 },
-    { name: 'CNOT', target: 1, controls: [{ row: 0, on: true }], column: 1 },
-    { name: 'Rx', target: 2, controls: [], column: 2, thetaRad: 0.5 },
-  ]);
-});
-
-test('circuitToDefinition keeps target2 and shifts it', () => {
-  const c = new Circuit({ numQubits: 3, columns: [new GateColumn({ gates: [new Gate({ name: 'SWAP', target: 1, target2: 2 })] })] });
-  deepStrictEqual(circuitToDefinition(c), [{ name: 'SWAP', target: 0, controls: [], column: 0, target2: 1 }]);
-});
-
-test('definitionArity spans the highest used row', () => {
-  strictEqual(definitionArity(circuitToDefinition(sample())), 3);
-  strictEqual(definitionArity([]), 0);
-});
-
 test('hasGates distinguishes empty circuits', () => {
   ok(hasGates(sample()));
   ok(!hasGates(new Circuit({ numQubits: 2, columns: [new GateColumn({ gates: [] })] })));
@@ -52,8 +36,10 @@ test('libraryEntry builds a prefixed user subcircuit palette entry', () => {
   strictEqual(entry.category, CATEGORY_SUBCIRCUITS);
   strictEqual(entry.subcircuit, true);
   strictEqual(entry.user, true);
-  strictEqual(entry.arity, 3);
-  strictEqual(entry.definition.length, 3);
+  strictEqual(entry.arity, 4);
+  strictEqual(entry.rowSpan, 4);
+  strictEqual(entry.subcircuitName, 'My Oracle');
+  strictEqual(entry.circuit.numQubits, 4);
   ok(Object.isFrozen(entry));
 });
 
@@ -98,4 +84,77 @@ test('subcircuitLibrary exposes the helpers', () => {
   const lib = subcircuitLibrary();
   strictEqual(lib.libraryEntry, libraryEntry);
   strictEqual(lib.parseLibrary, parseLibrary);
+});
+
+const box = (name, target, rowSpan) => new Gate({ subcircuit: name, target, rowSpan });
+const col = (...gates) => new GateColumn({ gates });
+
+// Library: Oracle (3 rows) <- Grover3 (uses Oracle) <- Top (uses Grover3, so Oracle at depth 2).
+function library() {
+  const oracle = new Circuit({ numQubits: 3, columns: [col(new Gate({ name: 'CZ', target: 2, controls: [{ row: 0, on: true }] }))] });
+  const grover3 = new Circuit({ numQubits: 3, columns: [col(box('Oracle', 0, 3))], subcircuits: { Oracle: oracle } });
+  const top = new Circuit({ numQubits: 3, columns: [col(box('Grover3', 0, 3))], subcircuits: { Grover3: grover3, Oracle: oracle } });
+  const demo = new Circuit({ numQubits: 4, columns: [col(box('Oracle', 1, 3))], subcircuits: { Oracle: oracle } });
+  return [
+    { name: 'Oracle', circuit: toJson(oracle) },
+    { name: 'Grover3', circuit: toJson(grover3) },
+    { name: 'Top', circuit: toJson(top) },
+    { name: 'Demo', circuit: toJson(demo) },
+  ];
+}
+
+test('referencesTo lists direct users only', () => {
+  deepStrictEqual(referencesTo(library(), 'Oracle'), ['Demo', 'Grover3']);
+  deepStrictEqual(referencesTo(library(), 'Grover3'), ['Top']);
+  deepStrictEqual(referencesTo(library(), 'Top'), []);
+});
+
+test('dependencyClosure includes nested definitions', () => {
+  deepStrictEqual(dependencyClosure(library(), 'Top'), ['Grover3', 'Oracle']);
+  deepStrictEqual(dependencyClosure(library(), 'Oracle'), []);
+  deepStrictEqual(dependencyClosure(library(), 'Missing'), []);
+});
+
+test('rowCountChange names direct users only when the row count differs', () => {
+  const items = library();
+  const same = rowCountChange(items, 'Oracle', 3);
+  strictEqual(same.changed, false);
+  deepStrictEqual(same.users, []);
+  const diff = rowCountChange(items, 'Oracle', 4);
+  strictEqual(diff.changed, true);
+  strictEqual(diff.from, 3);
+  strictEqual(diff.to, 4);
+  deepStrictEqual(diff.users, ['Demo', 'Grover3']);
+  strictEqual(rowCountChange(items, 'Fresh', 5).changed, false);
+});
+
+test('removeReferences strips boxes and definitions from users and leaves others alone', () => {
+  const items = library();
+  const next = removeReferences(items, 'Oracle');
+  const grover3 = fromJson(next.find((it) => it.name === 'Grover3').circuit);
+  strictEqual(grover3.columns[0].gates.length, 0);
+  strictEqual(grover3.subcircuits.Oracle, undefined);
+  const top = fromJson(next.find((it) => it.name === 'Top').circuit);
+  strictEqual(top.subcircuits.Oracle, undefined);
+  strictEqual(top.subcircuits.Grover3.columns[0].gates.length, 0);
+  strictEqual(next.find((it) => it.name === 'Oracle').circuit, items[0].circuit);
+  strictEqual(items.find((it) => it.name === 'Demo').circuit.includes('Oracle'), true, 'input is not mutated');
+});
+
+test('blockedWhileEditing greys out the edited item and anything containing it', () => {
+  deepStrictEqual(blockedWhileEditing(library(), 'Oracle').sort(), ['Demo', 'Grover3', 'Oracle', 'Top']);
+  deepStrictEqual(blockedWhileEditing(library(), 'Grover3').sort(), ['Grover3', 'Top']);
+  deepStrictEqual(blockedWhileEditing(library(), null), []);
+});
+
+test('refreshFromLibrary updates embedded definitions that kept their row count', () => {
+  const items = library();
+  const demo = fromJson(items.find((it) => it.name === 'Demo').circuit);
+  const edited = new Circuit({ numQubits: 3, columns: [col(new Gate({ name: 'X', target: 1 }))] });
+  const updated = withItem(items, 'Oracle', toJson(edited));
+  const refreshed = refreshFromLibrary(demo, updated);
+  ok(refreshed.subcircuits.Oracle.isEqualTo(edited));
+  strictEqual(refreshFromLibrary(demo, items), demo);
+  const resized = withItem(items, 'Oracle', toJson(new Circuit({ numQubits: 4, columns: [col(new Gate({ name: 'X', target: 0 }))] })));
+  strictEqual(refreshFromLibrary(demo, resized), demo, 'row count mismatch keeps the embedded copy');
 });

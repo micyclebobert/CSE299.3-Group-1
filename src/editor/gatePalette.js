@@ -13,8 +13,36 @@ export const CATEGORY_CORE = 'Core';
 export const CATEGORY_EXTENSIONS = 'Extensions';
 export const CATEGORY_SUBCIRCUITS = 'Subcircuits';
 
+import { Circuit } from '../circuit/Circuit.js';
+import { Gate, GateColumn } from '../circuit/GateColumn.js';
+import { qft } from '../algorithms/qft.js';
+import { grover } from '../algorithms/grover.js';
+
 const PI_2 = Math.PI / 2;
 const TWO_PI = 2 * Math.PI;
+
+const col = (...gates) => new GateColumn({ gates });
+const gate = (name, target, controls = []) => new Gate({ name, target, controls: controls.map((row) => ({ row, on: true })) });
+
+function builtinEntry(name, label, circuit) {
+  return Object.freeze({
+    name, label, category: CATEGORY_SUBCIRCUITS, parameterized: false, arity: circuit.numQubits,
+    controls: 0, antiControls: 0, subcircuit: true, builtin: true,
+    subcircuitName: name, rowSpan: circuit.numQubits, circuit,
+  });
+}
+
+// Read-only definitions; Bell is hand-built, the others come from algorithms/.
+const BUILTIN_ENTRIES = [
+  builtinEntry('Bell', 'Bell State', new Circuit({ numQubits: 2, columns: [col(gate('H', 0)), col(gate('CNOT', 1, [0]))] })),
+  builtinEntry('QFT2', 'QFT 2-q', qft(2)),
+  builtinEntry('Grover2', 'Grover 2-q', grover(
+    2,
+    [gate('CZ', 1, [0])],
+    [gate('H', 0), gate('H', 1), gate('X', 0), gate('X', 1), gate('CZ', 1, [0]), gate('X', 0), gate('X', 1), gate('H', 0), gate('H', 1)],
+    1,
+  )),
+];
 
 export const GATE_CATALOG = Object.freeze([
   { name: 'I', label: 'I', category: CATEGORY_CORE, parameterized: false, arity: 1, controls: 0, antiControls: 0 },
@@ -32,22 +60,7 @@ export const GATE_CATALOG = Object.freeze([
   { name: 'CZ', label: 'CZ', category: CATEGORY_CORE, parameterized: false, arity: 2, controls: 1, antiControls: 0 },
   { name: 'SWAP', label: 'SWAP', category: CATEGORY_CORE, parameterized: false, arity: 2, controls: 0, antiControls: 0, target2: true },
   { name: 'Toffoli', label: 'Toffoli', category: CATEGORY_CORE, parameterized: false, arity: 3, controls: 2, antiControls: 0 },
-  { name: 'Bell', label: 'Bell State', category: CATEGORY_SUBCIRCUITS, parameterized: false, arity: 2, controls: 0, antiControls: 0, subcircuit: true, definition: [
-    { name: 'H', target: 0, controls: [], column: 0 },
-    { name: 'CNOT', target: 1, controls: [{ row: 0, on: true }], column: 1 },
-  ] },
-  { name: 'QFT2', label: 'QFT 2-q', category: CATEGORY_SUBCIRCUITS, parameterized: false, arity: 2, controls: 0, antiControls: 0, subcircuit: true, definition: [
-    { name: 'H', target: 0, controls: [], column: 0 },
-    { name: 'H', target: 1, controls: [], column: 0 },
-    { name: 'CNOT', target: 1, controls: [{ row: 0, on: true }], column: 1 },
-  ] },
-  { name: 'Grover2', label: 'Grover 2-q', category: CATEGORY_SUBCIRCUITS, parameterized: false, arity: 2, controls: 0, antiControls: 0, subcircuit: true, definition: [
-    { name: 'H', target: 0, controls: [], column: 0 },
-    { name: 'H', target: 1, controls: [], column: 0 },
-    { name: 'CZ', target: 1, controls: [{ row: 0, on: true }], column: 1 },
-    { name: 'H', target: 0, controls: [], column: 2 },
-    { name: 'H', target: 1, controls: [], column: 2 },
-  ] },
+  ...BUILTIN_ENTRIES,
 ]);
 
 export function gateCatalog() {
@@ -115,7 +128,8 @@ export function isSubcircuit(name) {
   return Boolean(entry && entry.subcircuit === true);
 }
 
+/** The subcircuit's definition Circuit, or null for non-subcircuit entries. */
 export function subcircuitDefinition(name) {
   const entry = findGate(name);
-  return entry && entry.subcircuit ? entry.definition : null;
+  return entry && entry.subcircuit ? entry.circuit : null;
 }

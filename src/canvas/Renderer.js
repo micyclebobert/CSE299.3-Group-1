@@ -149,6 +149,10 @@ export function renderCircuit(circuit, theme, {
     const columnGates = circuit.columns[c].gates;
     for (let g = 0; g < columnGates.length; g++) {
       const gate = columnGates[g];
+      if (gate.subcircuit !== undefined) {
+        emitSubcircuitBox(gates, gate, { x, cw, rh, rg, sx, txfX, txfY, txfW, txfH, selectedCol, selectedRow, hoverCol, hoverRow, conflictSet, theme, c });
+        continue;
+      }
       const cy = rowY(gate.target, rh, rg) + rh / 2;
 
       const selected = selectedCol === c && selectedRow === gate.target;
@@ -293,4 +297,43 @@ export function renderCircuit(circuit, theme, {
       panY: ty,
     },
   };
+}
+
+const PIN_LENGTH = 8;
+
+// One box across every covered row plus a pin stub at each row centre, left and right.
+function emitSubcircuitBox(out, gate, k) {
+  const { x, cw, rh, rg, txfX, txfY, txfW, txfH, theme, c } = k;
+  const rows = gate.rows;
+  const top = rowY(gate.target, rh, rg);
+  const height = rowY(gate.target + gate.rowSpan - 1, rh, rg) + rh - top;
+  const covers = (col, row) => col === c && row !== null && rows.includes(row);
+  const selected = covers(k.selectedCol, k.selectedRow);
+  const hovered = covers(k.hoverCol, k.hoverRow);
+  const conflict = rows.some((r) => k.conflictSet.has(`${c},${r}`));
+  const stroke = conflict ? theme.danger : selected ? theme.focus : hovered ? theme.accent : theme.gateStroke;
+  out.push({
+    kind: 'subcircuitBox',
+    x: txfX(x),
+    y: txfY(top),
+    w: txfW(cw),
+    h: txfH(height),
+    subcircuit: gate.subcircuit,
+    label: gate.subcircuit,
+    target: gate.target,
+    rowSpan: gate.rowSpan,
+    cx: txfX(x + cw / 2),
+    cy: txfY(top + height / 2),
+    color: conflict ? theme.danger : hovered ? theme.controlHover : theme.gateFill,
+    stroke,
+    lineWidth: conflict || selected || hovered ? 2.5 : 1.5,
+    selected,
+    hovered,
+    conflict,
+  });
+  for (const row of rows) {
+    const py = txfY(rowY(row, rh, rg) + rh / 2);
+    out.push({ kind: 'subcircuitPin', side: 'left', row, x1: txfX(x - PIN_LENGTH), y1: py, x2: txfX(x), y2: py, color: stroke });
+    out.push({ kind: 'subcircuitPin', side: 'right', row, x1: txfX(x + cw), y1: py, x2: txfX(x + cw + PIN_LENGTH), y2: py, color: stroke });
+  }
 }

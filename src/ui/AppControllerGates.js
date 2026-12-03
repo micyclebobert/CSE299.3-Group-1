@@ -73,6 +73,9 @@ export const appControllerGates = {
     if (!gate) {
       return { ok: false, reason: 'invalid-coordinate', message: `No gate at column=${column} row=${row}.` };
     }
+    if (gate.subcircuit !== undefined) {
+      return { ok: false, reason: 'subcircuit', message: `Subcircuit '${gate.subcircuit}' has no controls, parameters or targets to edit.` };
+    }
     return { ok: true, gate, columnObj };
   },
 

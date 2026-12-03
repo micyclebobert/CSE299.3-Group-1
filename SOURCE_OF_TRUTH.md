@@ -260,10 +260,10 @@ Every function mutating state-vector buffers must obey these six rules:
 3. **Tier 3 — Might-Do / Algorithm Helper Tier:** $S^\dagger$, `AntiControl`, integer/modular arithmetic gates (`Add`, `Sub`, `Mult`, `Increment`, `Decrement`), and reusable composite subcircuits built as needed to streamline implementing the $\ge 3$ canonical algorithms (Deutsch–Jozsa, Grover, QFT, Shor).
 
 ### 5.3 Passive Circuit Data Model & Subcircuits
-* **`Gate`:** Passive value `{ id, flatTuple, rowSpan }`—no drawer, no blurb, no click handler, no `renderType`.
+* **`Gate`:** Passive value `{ id, flatTuple, rowSpan }`—no drawer, no blurb, no click handler, no `renderType`. A subcircuit box is a `Gate` with `subcircuit` (the definition's name) and `rowSpan === definition.numQubits`; `gate.rows` lists every covered row and `GateColumn` disjointness counts all of them.
 * **`Circuit` & `GateColumn`:** Immutable 2D grid of columns (`column 0` applied first left-to-right, corresponding to composite unitary $U = U_k \cdots U_2 U_1$) plus `numQubits` row count and pure transforms (`withRows`, `withColumnAt`, `tidy`, `isEqualTo`). Zero execution methods inside `Circuit`.
 * **`SubCircuit` Authority Model:**
-  * **Nested (`circuit/` + `Serializer.js`):** Authoritative data model.
+  * **Nested (`circuit/` + `Serializer.js`):** Authoritative data model. `Circuit.subcircuits` is a frozen `name -> Circuit` table of every definition used at any depth; boxes refer to it by name and `Circuit` validates references, row spans and cycles at construction.
   * **Collapsed (`canvas/`):** Presentation view only.
   * **Flattened (`Flatten.js`):** Derived, read-only execution schedule.
 
@@ -306,6 +306,16 @@ Every function mutating state-vector buffers must obey these six rules:
    }
    ```
    * Enforces `"format": "simqc-circuit"`, `"version": 1`, `"bitOrder": "little-endian"`, integer row indices (`0` to `numQubits - 1`), registered gate string IDs (never raw matrices), explicit radian keys (`"thetaRad"`), and explicit control descriptor arrays (`controls: [{ row: 0, on: true }]`) supporting anti-controls (`on: false`).
+   * **Subcircuits (additive, `version` stays `1`):** an optional top-level `"subcircuits"` object maps a name to a definition `{ "numQubits": n, "columns": [...] }`. A box is placed with `{ "subcircuit": "Oracle", "target": 1, "rowSpan": 3 }`; `rowSpan` must equal the definition's `numQubits`, the box must fit inside the circuit, every reference must resolve, and definitions must not form a cycle. Definitions may use each other. Export writes only the definitions the circuit uses, at any depth, sorted by name:
+     ```json
+     {
+       "format": "simqc-circuit", "version": 1, "bitOrder": "little-endian", "numQubits": 4,
+       "subcircuits": {
+         "Oracle": { "numQubits": 3, "columns": [[{ "gate": "CZ", "target": 2, "controls": [{ "row": 0, "on": true }] }]] }
+       },
+       "columns": [[{ "subcircuit": "Oracle", "target": 1, "rowSpan": 3 }]]
+     }
+     ```
 2. **Tier 2 — Ephemeral URL Codec:**
    * Pipes the canonical v1 JSON string through `CompressionStream("deflate-raw")` (or a zero-dependency $\sim 60$-line deflate/LZ helper in bare Node) and encodes to URL-safe Base64 (`[A-Za-z0-9-_]`), shrinking a 15-column, 5-qubit circuit to $< 150$ characters with 100% lossless round-trip fidelity.
 
@@ -327,7 +337,7 @@ Every function mutating state-vector buffers must obey these six rules:
                                      (Executes 2D Virtual Columns)
 ```
 1. **Layer 1 — Canonical 1D Flattening (`flattenCircuit(circuit) -> Instruction[]`):**
-   * Recursively inlines nested subcircuits in deterministic left-to-right column, top-to-bottom row order with fixed key ordering for AI prompt grounding and `SHA-256` explanation caching:
+   * Recursively inlines nested subcircuits (shifting inner rows to the box's `target`, breadcrumb `"Outer/Inner"`) in deterministic left-to-right column order with fixed key ordering for AI prompt grounding and `SHA-256` explanation caching. All gates of one top-level column share one `virtualColumn`; a column holding a box widens to the box's inner schedule length, and empty columns consume no virtual column:
      ```js
      {
        gateId: "H",

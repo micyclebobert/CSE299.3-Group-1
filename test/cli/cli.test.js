@@ -60,3 +60,29 @@ test('CLI 1-qubit allowed: zero exit, valid JSON output', async () => {
   const parsed = JSON.parse(result.stdout);
   strictEqual(parsed.qubits, 1);
 });
+
+test('CLI runs a circuit containing a subcircuit box (Bell on rows 1-2)', async () => {
+  const json = JSON.stringify({
+    format: 'simqc-circuit',
+    version: 1,
+    bitOrder: 'little-endian',
+    numQubits: 3,
+    subcircuits: {
+      Bell: {
+        numQubits: 2,
+        columns: [
+          [{ gate: 'H', target: 0 }],
+          [{ gate: 'CNOT', target: 1, controls: [{ row: 0, on: true }] }],
+        ],
+      },
+    },
+    columns: [[{ subcircuit: 'Bell', target: 1, rowSpan: 2 }]],
+  });
+  const result = await runCli(json);
+  strictEqual(result.code, 0, result.stderr);
+  const parsed = JSON.parse(result.stdout);
+  strictEqual(parsed.qubits, 3);
+  // Rows 1 and 2 are bits 1 and 2: |000> and |110> (indices 0 and 6) at 1/2 each.
+  ok(Math.abs(parsed.probabilities[0] - 0.5) < 1e-12);
+  ok(Math.abs(parsed.probabilities[6] - 0.5) < 1e-12);
+});

@@ -36,6 +36,7 @@ export const appControllerStructure = {
     const instructions = flattenCircuit(circuit);
     const schedule = scheduleColumns(instructions);
     this._stepTrace = new StepTrace(schedule, circuit.numQubits);
+    this._columnOfStep = schedule.map((exec) => exec.instructions[0].column);
     if (this._Inspector) {
       this._inspector = new this._Inspector(this._stepTrace);
     }
@@ -80,6 +81,10 @@ export const appControllerStructure = {
     }
     for (let ci = 0; ci < circuit.columns.length; ci += 1) {
       for (const gate of circuit.columns[ci].gates) {
+        if (gate.subcircuit !== undefined && gate.rows.includes(row)) {
+          this._status(`Cannot remove row ${row}: subcircuit '${gate.subcircuit}' covers it at column ${ci}.`);
+          return { conflict: true, reason: 'gate exists on row' };
+        }
         if (gate.target === row) {
           this._status(`Cannot remove row ${row}: gate '${gate.name}' targets it at column ${ci}.`);
           return { conflict: true, reason: 'gate exists on row' };
@@ -99,6 +104,9 @@ export const appControllerStructure = {
     const remap = (r) => (r > row ? r - 1 : r);
     const nextColumns = circuit.columns.map((column) => {
       const nextGates = column.gates.map((gate) => {
+        if (gate.subcircuit !== undefined) {
+          return new Gate({ subcircuit: gate.subcircuit, target: remap(gate.target), rowSpan: gate.rowSpan });
+        }
         const nextTarget = remap(gate.target);
         const nextTarget2 = gate.target2 !== undefined ? remap(gate.target2) : undefined;
         const nextControls = gate.controls.map((c) => ({ row: remap(c.row), on: c.on }));
@@ -106,7 +114,7 @@ export const appControllerStructure = {
       });
       return new GateColumn({ gates: nextGates });
     });
-    const nextCircuit = new Circuit({ numQubits: n - 1, columns: nextColumns });
+    const nextCircuit = circuit.withRows(n - 1, nextColumns);
     this._setCircuit(nextCircuit);
     this._status(`Removed qubit row ${row}.`);
     return { conflict: false };
@@ -128,7 +136,7 @@ export const appControllerStructure = {
       return { conflict: true, reason: 'invalid-coordinate' };
     }
     const nextColumns = circuit.columns.filter((_, i) => i !== column);
-    const nextCircuit = new Circuit({ numQubits: circuit.numQubits, columns: nextColumns });
+    const nextCircuit = circuit.withColumns(nextColumns);
     this._setCircuit(nextCircuit);
     this._status(`Removed column ${column}.`);
     return { conflict: false };

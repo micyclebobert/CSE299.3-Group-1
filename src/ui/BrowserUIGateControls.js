@@ -36,6 +36,11 @@ export function initGateControls(app, propsEl) {
     return;
   }
 
+  const boxField = document.getElementById('prop-subcircuit');
+  const boxInfoEl = document.getElementById('prop-subcircuit-info');
+  const btnEditBox = document.getElementById('prop-edit-subcircuit');
+  const controlField = controlCountEl.parentElement;
+
   let selectedGate = null;
   let selectedCell = null;
   let pendingTheta = 0;
@@ -59,8 +64,24 @@ export function initGateControls(app, propsEl) {
     const gate = findGateAt(column, row);
     if (!gate) { hide(); return; }
 
-    targetEl.textContent = `${entry.name} at column ${column}, row ${row}`;
     show();
+
+    // A subcircuit box has no controls, target2 or parameter: show its name,
+    // row count and an Edit button instead.
+    const isBox = gate.subcircuit !== undefined;
+    if (boxField) boxField.style.display = isBox ? '' : 'none';
+    if (controlField && controlField.style) controlField.style.display = isBox ? 'none' : '';
+    btnSetControls.style.display = isBox ? 'none' : '';
+    if (isBox) {
+      targetEl.textContent = `Subcircuit '${gate.subcircuit}' at column ${column}, rows ${gate.target}\u2013${gate.target + gate.rowSpan - 1}`;
+      if (boxInfoEl) boxInfoEl.textContent = `${gate.rowSpan} rows`;
+      controlRowsEl.textContent = '';
+      antiControlRowsEl.textContent = '';
+      target2Field.style.display = 'none';
+      parameterField.style.display = 'none';
+      return;
+    }
+    targetEl.textContent = `${entry.name} at column ${column}, row ${row}`;
 
     // Control count
     const controlCount = gate.controls.filter((c) => c.on === true).length;
@@ -98,7 +119,7 @@ export function initGateControls(app, propsEl) {
     if (!circuit) return null;
     const columnObj = circuit.columns[column];
     if (!columnObj) return null;
-    return columnObj.gates.find((g) => g.target === row) ?? null;
+    return columnObj.gates.find((g) => (g.subcircuit !== undefined ? g.rows.includes(row) : g.target === row)) ?? null;
   }
 
   function renderControlRows(gate, column, row, n) {
@@ -163,6 +184,13 @@ export function initGateControls(app, propsEl) {
     selectedCell = app.getSelectedCell();
     selectedGate = app.getSelectedEntry();
     render();
+  }
+
+  if (btnEditBox) {
+    btnEditBox.addEventListener('click', () => {
+      const gate = selectedCell ? findGateAt(selectedCell.column, selectedCell.row) : null;
+      if (gate && gate.subcircuit !== undefined) app.editSubcircuit(gate.subcircuit);
+    });
   }
 
   // ------------------------------------------------------------------

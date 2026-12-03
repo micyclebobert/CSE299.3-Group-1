@@ -59,7 +59,7 @@ function buildPrompt(instructions, summaries, numQubits) {
     const theta = instr.thetaRad !== undefined ? ` theta=${instr.thetaRad.toFixed(4)}rad` : '';
     const target2 = instr.target2 !== undefined ? `, target2=${instr.target2}` : '';
     lines.push(
-      `  - virtual column ${instr.virtualColumn}: ${instr.gateId} on row ${instr.target}${target2}${ctrlStr}${theta}`
+      `  - virtual column ${instr.virtualColumn}: ${instr.gateId} on row ${instr.target}${target2}${ctrlStr}${theta}${instr.subcircuit ? ` (inside subcircuit ${instr.subcircuit})` : ''}`
     );
   }
 
@@ -145,7 +145,7 @@ function templateFallback(instructions) {
     const ctrlStr = ctrl ? ` controlled on ${ctrl}` : '';
     const theta = instr.thetaRad !== undefined ? ` with theta=${instr.thetaRad.toFixed(3)}rad` : '';
     lines.push(
-      `- Step at virtual column ${instr.virtualColumn}: apply ${desc} on qubit row ${instr.target}${ctrlStr}${theta}.`
+      `- Step at virtual column ${instr.virtualColumn}: apply ${desc} on qubit row ${instr.target}${ctrlStr}${theta}${instr.subcircuit ? ` (inside subcircuit ${instr.subcircuit})` : ''}.`
     );
   }
   lines.push('');

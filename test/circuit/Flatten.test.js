@@ -62,39 +62,83 @@ test('scheduleColumns throws on invalid virtualColumn', () => {
   strictEqual(threw, true);
 });
 
-test('flattenCircuit inlines subcircuit gates with virtualColumn shifting', () => {
-  const subCircuit = new Circuit({
-    numQubits: 1,
-    columns: [
-      new GateColumn({ gates: [new Gate({ name: 'H', target: 0 })] }),
-      new GateColumn({ gates: [new Gate({ name: 'X', target: 0 })] }),
-    ],
+const col = (...gates) => new GateColumn({ gates });
+const H = (t) => new Gate({ name: 'H', target: t });
+const CNOT = (c, t) => new Gate({ name: 'CNOT', target: t, controls: [{ row: c, on: true }] });
+const box = (name, target, rowSpan) => new Gate({ subcircuit: name, target, rowSpan });
+const bell = () => new Circuit({ numQubits: 2, columns: [col(H(0)), col(CNOT(0, 1))] });
+
+test('flattenCircuit shifts a box\'s inner rows to where the box sits', () => {
+  const circuit = new Circuit({
+    numQubits: 4,
+    columns: [col(box('Bell', 2, 2))],
+    subcircuits: { Bell: bell() },
   });
-
-  // Gate is frozen; build a subcircuit-carrying gate via the prototype chain.
-  const subGate = Object.create(Gate.prototype);
-  subGate._name = 'Sub';
-  subGate._target = 0;
-  subGate._target2 = undefined;
-  subGate._thetaRad = undefined;
-  subGate._controls = Object.freeze([]);
-  subGate.subcircuit = subCircuit;
-  subGate.subcircuitName = 'TestSub';
-  Object.freeze(subGate);
-
-  const column = new GateColumn({ gates: [subGate] });
-  const circuit = new Circuit({ numQubits: 1, columns: [column] });
   const instrs = flattenCircuit(circuit);
-
   strictEqual(instrs.length, 2);
   strictEqual(instrs[0].gateId, 'H');
+  strictEqual(instrs[0].target, 2);
   strictEqual(instrs[0].virtualColumn, 0);
   strictEqual(instrs[0].column, 0);
-  strictEqual(instrs[0].subcircuit, 'TestSub');
-  strictEqual(instrs[1].gateId, 'X');
+  strictEqual(instrs[0].subcircuit, 'Bell');
+  strictEqual(instrs[1].gateId, 'CNOT');
+  strictEqual(instrs[1].target, 3);
+  strictEqual(instrs[1].controls[0].row, 2);
   strictEqual(instrs[1].virtualColumn, 1);
   strictEqual(instrs[1].column, 0);
-  strictEqual(instrs[1].subcircuit, 'TestSub');
+});
+
+test('flattenCircuit expands two levels of nesting with a breadcrumb path', () => {
+  const mid = new Circuit({
+    numQubits: 3,
+    columns: [col(box('Bell', 1, 2))],
+    subcircuits: { Bell: bell() },
+  });
+  const circuit = new Circuit({
+    numQubits: 4,
+    columns: [col(box('Mid', 1, 3)), col(H(0))],
+    subcircuits: { Mid: mid, Bell: bell() },
+  });
+  const instrs = flattenCircuit(circuit);
+  strictEqual(instrs.length, 3);
+  strictEqual(instrs[0].subcircuit, 'Mid/Bell');
+  strictEqual(instrs[0].target, 2);
+  strictEqual(instrs[1].target, 3);
+  strictEqual(instrs[1].controls[0].row, 2);
+  strictEqual(instrs[2].gateId, 'H');
+  strictEqual(instrs[2].subcircuit, undefined);
+  strictEqual(instrs[2].column, 1);
+  strictEqual(instrs[2].virtualColumn, 2);
+});
+
+test('gates of one top-level column share a virtual column', () => {
+  const circuit = new Circuit({ numQubits: 2, columns: [col(H(0), new Gate({ name: 'X', target: 1 }))] });
+  const instrs = flattenCircuit(circuit);
+  strictEqual(instrs.length, 2);
+  strictEqual(instrs[0].virtualColumn, 0);
+  strictEqual(instrs[1].virtualColumn, 0);
+  strictEqual(scheduleColumns(instrs).length, 1);
+});
+
+test('a column holding a box widens to the box schedule; plain gates run in its first virtual column', () => {
+  const circuit = new Circuit({
+    numQubits: 3,
+    columns: [col(box('Bell', 0, 2), new Gate({ name: 'X', target: 2 })), col(H(2))],
+    subcircuits: { Bell: bell() },
+  });
+  const instrs = flattenCircuit(circuit);
+  const x = instrs.find((i) => i.gateId === 'X');
+  strictEqual(x.virtualColumn, 0);
+  const last = instrs[instrs.length - 1];
+  strictEqual(last.column, 1);
+  strictEqual(last.virtualColumn, 2);
+});
+
+test('empty columns consume no virtual column', () => {
+  const circuit = new Circuit({ numQubits: 1, columns: [col(H(0)), col(), col(H(0))] });
+  const instrs = flattenCircuit(circuit);
+  strictEqual(instrs[1].column, 2);
+  strictEqual(instrs[1].virtualColumn, 1);
 });
 
 test('scheduleColumns handles non-sequential virtualColumns with gaps', () => {

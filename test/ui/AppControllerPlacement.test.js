@@ -4,6 +4,7 @@ import { AppController } from '../../src/ui/AppController.js';
 import { History } from '../../src/state/History.js';
 import { Interaction } from '../../src/editor/Interaction.js';
 import { gateCatalog } from '../../src/editor/gatePalette.js';
+import '../../src/main.js';
 
 function makeElement() {
   const listeners = new Map();
@@ -219,4 +220,96 @@ test('CNOT placement via pointer flow allocates control to a non-target row', ()
   strictEqual(ctx.renderCbCalls, 2);
   strictEqual(ctx.inspectorCbCalls, 1);
   strictEqual(ctx.codeCbCalls, 1);
+});
+
+// ---------------------------------------------------------------------------
+// Subcircuit boxes
+// ---------------------------------------------------------------------------
+
+function bellEntry(app) {
+  return app.catalog.find((e) => e.name === 'Bell');
+}
+
+test('placeSubcircuitAt drops one box spanning the definition rows', () => {
+  const { app } = buildApp();
+  app.resetCircuit(4);
+  const result = app.placeSubcircuitAt(0, 1, bellEntry(app));
+  strictEqual(result.conflict, false);
+  const gate = app.currentCircuit.columns[0].gates[0];
+  strictEqual(app.currentCircuit.columns[0].gates.length, 1);
+  strictEqual(gate.subcircuit, 'Bell');
+  strictEqual(gate.target, 1);
+  strictEqual(gate.rowSpan, 2);
+  ok(app.currentCircuit.subcircuits.Bell);
+});
+
+test('placing a subcircuit over an occupied row reports a conflict instead of throwing', () => {
+  const { app } = buildApp();
+  app.resetCircuit(3);
+  strictEqual(app.placeGateAt(0, 0, 'H').conflict, false);
+  const before = app.currentCircuit;
+  const result = app.placeSubcircuitAt(0, 0, bellEntry(app));
+  strictEqual(result.conflict, true);
+  strictEqual(app.currentCircuit, before);
+  const lower = app.placeSubcircuitAt(0, 1, bellEntry(app));
+  strictEqual(lower.conflict, false);
+});
+
+test('placing a subcircuit past the last row is rejected with a status message', () => {
+  const { app, statusEl } = buildApp();
+  app.resetCircuit(3);
+  const result = app.placeSubcircuitAt(0, 2, bellEntry(app));
+  strictEqual(result.conflict, true);
+  ok(statusEl.textContent.length > 0);
+  strictEqual(app.currentCircuit.columns.length, 0);
+});
+
+test('a plain gate cannot be dropped on a row a box covers', () => {
+  const { app } = buildApp();
+  app.resetCircuit(3);
+  app.placeSubcircuitAt(0, 0, bellEntry(app));
+  strictEqual(app.placeGateAt(0, 1, 'X').conflict, true);
+  strictEqual(app.placeGateAt(0, 2, 'X').conflict, false);
+});
+
+test('selecting any covered row selects the whole box; delete removes it as one unit', () => {
+  const { app } = buildApp();
+  app.resetCircuit(3);
+  app.placeSubcircuitAt(0, 0, bellEntry(app));
+  const sel = app.selectGate(0, 1);
+  strictEqual(sel.conflict, false);
+  strictEqual(sel.gate.subcircuit, 'Bell');
+  strictEqual(app.getSelectedEntry().subcircuitName, 'Bell');
+  strictEqual(app.deleteGate(0, 1).conflict, false);
+  strictEqual(app.currentCircuit.columns[0].gates.length, 0);
+});
+
+test('moveGate moves a whole box and rejects overlapping moves', () => {
+  const { app } = buildApp();
+  app.resetCircuit(4);
+  app.placeSubcircuitAt(0, 0, bellEntry(app));
+  app.placeGateAt(1, 3, 'H');
+  const before = app.currentCircuit;
+  strictEqual(app.moveGate(0, 1, 1, 2).conflict, true, 'rows 2-3 hit the H on row 3');
+  strictEqual(app.currentCircuit, before);
+  strictEqual(app.moveGate(0, 1, 1, 0).conflict, false);
+  const moved = app.currentCircuit.columns[1].gates.find((g) => g.subcircuit === 'Bell');
+  strictEqual(moved.target, 0);
+  strictEqual(moved.rowSpan, 2);
+  strictEqual(app.currentCircuit.columns[0].gates.length, 0);
+});
+
+test('the debugger marker follows editor columns, not virtual columns', () => {
+  const { app } = buildApp();
+  app.resetCircuit(3);
+  app.placeSubcircuitAt(0, 0, bellEntry(app));
+  app.placeGateAt(1, 2, 'X');
+  app._stepTrace.seek(0);
+  strictEqual(app.getCurrentVirtualColumn(), 0);
+  app._stepTrace.seek(1);
+  strictEqual(app.getCurrentVirtualColumn(), 0, 'still inside the box');
+  app._stepTrace.seek(2);
+  strictEqual(app.getCurrentVirtualColumn(), 1);
+  app._stepTrace.seek(3);
+  strictEqual(app.getCurrentVirtualColumn(), 2);
 });

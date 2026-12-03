@@ -145,7 +145,16 @@ export const appControllerDebugger = {
   getDebuggerTotal() { return this._debuggerUI?.getTotalSteps() ?? 0; },
   isDebuggerAtStart() { return this._debuggerUI?.isAtStart() ?? true; },
   isDebuggerAtEnd() { return this._debuggerUI?.isAtEnd() ?? true; },
-  getCurrentVirtualColumn() { return this._stepTrace ? this._stepTrace.step : 0; },
+  // Editor column the playhead sits at: the debugger steps through virtual
+  // columns, but a subcircuit box (or an empty column) makes those differ from
+  // top-level columns, so map the next-to-run step back through instruction.column.
+  getCurrentVirtualColumn() {
+    if (!this._stepTrace) return 0;
+    const step = this._stepTrace.step;
+    const map = this._columnOfStep;
+    if (!map || step >= map.length) return this._currentCircuit ? this._currentCircuit.columns.length : step;
+    return map[step];
+  },
   seek(col) {
     if (!this._stepTrace) return;
     this._stepTrace.seek(col);

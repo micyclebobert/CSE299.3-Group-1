@@ -72,6 +72,13 @@ export function initCanvasRenderer(app, canvas, ctx) {
         ctx.fillStyle = foreground; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         const label = g.thetaRad !== undefined ? `${g.gateId} \u03b8=${g.thetaRad.toFixed(2)}` : g.gateId;
         ctx.fillText(label, g.cx, g.cy);
+      } else if (g.kind === 'subcircuitBox') {
+        ctx.fillStyle = g.color; ctx.strokeStyle = g.stroke; ctx.lineWidth = g.lineWidth;
+        ctx.fillRect(g.x, g.y, g.w, g.h); ctx.strokeRect(g.x, g.y, g.w, g.h);
+        ctx.fillStyle = foreground; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(g.label, g.cx, g.cy, g.w - 8);
+      } else if (g.kind === 'subcircuitPin') {
+        ctx.strokeStyle = g.color; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(g.x1, g.y1); ctx.lineTo(g.x2, g.y2); ctx.stroke();
       } else if (g.kind === 'rowGlow') {
         ctx.save(); ctx.globalAlpha = g.alpha; ctx.fillStyle = g.color; ctx.fillRect(g.x, g.y, g.w, g.h); ctx.restore();
       } else if (g.kind === 'breakpointMarker') {

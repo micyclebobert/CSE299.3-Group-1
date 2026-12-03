@@ -322,3 +322,51 @@ test('drop conflicts when insufficient free rows for SWAP target2', () => {
   strictEqual(result.circuit, null);
   strictEqual(result.reason, 'insufficient free rows');
 });
+
+// ---------------------------------------------------------------------------
+// Subcircuit boxes (placeBox, hit-testing, move, delete)
+// ---------------------------------------------------------------------------
+
+import { Circuit as BoxCircuit } from '../../src/circuit/Circuit.js';
+import { Gate as BoxGate, GateColumn as BoxColumn } from '../../src/circuit/GateColumn.js';
+import { subcircuitDefinition } from '../../src/editor/gatePalette.js';
+
+function bellEntry() {
+  return { name: 'Bell', subcircuit: true, subcircuitName: 'Bell', circuit: subcircuitDefinition('Bell') };
+}
+
+test('placeBox adds the definition to the table and never throws on conflicts', () => {
+  const i = new Interaction();
+  const empty = new BoxCircuit({ numQubits: 3, columns: [] });
+  const ok1 = i.placeBox(empty, bellEntry(), 0, 1);
+  strictEqual(ok1.conflict, false);
+  strictEqual(ok1.circuit.columns[0].gates[0].rowSpan, 2);
+  strictEqual(Boolean(ok1.circuit.subcircuits.Bell), true);
+  strictEqual(i.placeBox(empty, bellEntry(), 0, 2).conflict, true, 'runs past the last row');
+  strictEqual(i.placeBox(ok1.circuit, bellEntry(), 0, 0).conflict, true, 'overlaps rows 1-2');
+  strictEqual(i.placeBox(ok1.circuit, bellEntry(), 1, 0).conflict, false, 'a different column is free');
+  strictEqual(i.placeBox(empty, { ...bellEntry(), disabled: true }, 0, 0).conflict, true);
+});
+
+test('placeBox refuses a different definition under the same name', () => {
+  const i = new Interaction();
+  const placed = i.placeBox(new BoxCircuit({ numQubits: 3, columns: [] }), bellEntry(), 0, 0).circuit;
+  const other = new BoxCircuit({ numQubits: 2, columns: [new BoxColumn({ gates: [new BoxGate({ name: 'X', target: 0 })] })] });
+  const res = i.placeBox(placed, { name: 'Bell', subcircuit: true, subcircuitName: 'Bell', circuit: other }, 1, 0);
+  strictEqual(res.conflict, true);
+});
+
+test('getSelectedGate hits any covered row of a box; delete and move act on the whole box', () => {
+  const i = new Interaction();
+  const c = i.placeBox(new BoxCircuit({ numQubits: 4, columns: [] }), bellEntry(), 0, 1).circuit;
+  strictEqual(i.getSelectedGate(c, 0, 1).conflict, false);
+  strictEqual(i.getSelectedGate(c, 0, 2).conflict, false);
+  strictEqual(i.getSelectedGate(c, 0, 3).conflict, true);
+  strictEqual(i.deleteGate(c, 0, 2).circuit.columns[0].gates.length, 0);
+  const moved = i.moveGate(c, 0, 2, 1, 2);
+  strictEqual(moved.conflict, false);
+  strictEqual(moved.circuit.columns[0].gates.length, 0);
+  strictEqual(moved.circuit.columns[1].gates[0].target, 2);
+  strictEqual(moved.circuit.columns[1].gates[0].rowSpan, 2);
+  strictEqual(i.moveGate(c, 0, 2, 1, 3).conflict, true, 'would run past the last row');
+});

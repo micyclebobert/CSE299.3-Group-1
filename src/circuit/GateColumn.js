@@ -37,7 +37,22 @@
  *   new Gate({ name: 'X',   target: 1, controls: [{ row: 0, on: false }] }) // anti-control
  */
 export class Gate {
-  constructor({ name, target, controls = [], target2 = undefined, thetaRad = undefined }) {
+  constructor({ name, target, controls = [], target2 = undefined, thetaRad = undefined, rowSpan = 1, subcircuit = undefined }) {
+    if (subcircuit !== undefined) {
+      if (typeof subcircuit !== 'string' || subcircuit.length === 0) {
+        throw new TypeError(`Gate subcircuit must be a non-empty string, got: ${String(subcircuit)}`);
+      }
+      if (name === undefined) name = subcircuit;
+      if (controls.length > 0 || target2 !== undefined || thetaRad !== undefined) {
+        throw new Error('A subcircuit gate cannot carry controls, target2 or thetaRad');
+      }
+    }
+    if (!Number.isInteger(rowSpan) || rowSpan < 1) {
+      throw new TypeError(`Gate rowSpan must be a positive integer, got: ${String(rowSpan)}`);
+    }
+    if (rowSpan > 1 && subcircuit === undefined) {
+      throw new Error('Only subcircuit gates may have rowSpan greater than 1');
+    }
     if (typeof name !== 'string' || name.length === 0) {
       throw new TypeError(`Gate name must be a non-empty string, got: ${String(name)}`);
     }
@@ -76,6 +91,8 @@ export class Gate {
     this._target2 = target2 === undefined ? undefined : target2;
     this._thetaRad = thetaRad;
     this._controls = Object.freeze(controlsCopy);
+    this._rowSpan = rowSpan;
+    this._subcircuit = subcircuit;
 
     Object.freeze(this);
   }
@@ -85,6 +102,21 @@ export class Gate {
   get target2() { return this._target2; }
   get thetaRad() { return this._thetaRad; }
   get controls() { return this._controls; }
+  get rowSpan() { return this._rowSpan; }
+  get subcircuit() { return this._subcircuit; }
+
+  /** Every qubit row this gate occupies (a subcircuit box covers rowSpan rows). */
+  get rows() {
+    if (this._subcircuit !== undefined) {
+      const rows = [];
+      for (let r = 0; r < this._rowSpan; r++) rows.push(this._target + r);
+      return rows;
+    }
+    const rows = [this._target];
+    if (this._target2 !== undefined) rows.push(this._target2);
+    for (const c of this._controls) rows.push(c.row);
+    return rows;
+  }
 
   /**
    * Plain JS descriptor suitable for JSON serialization.
@@ -92,6 +124,11 @@ export class Gate {
    */
   toDescriptor() {
     const desc = { name: this._name, target: this._target };
+    if (this._subcircuit !== undefined) {
+      desc.subcircuit = this._subcircuit;
+      desc.rowSpan = this._rowSpan;
+      return desc;
+    }
     if (this._target2 !== undefined) {
       desc.target2 = this._target2;
     }
@@ -107,6 +144,7 @@ export class Gate {
     if (this._target !== other._target) return false;
     if (this._target2 !== other._target2) return false;
     if (this._thetaRad !== other._thetaRad) return false;
+    if (this._rowSpan !== other._rowSpan || this._subcircuit !== other._subcircuit) return false;
     if (this._controls.length !== other._controls.length) return false;
     for (let i = 0; i < this._controls.length; i++) {
       const a = this._controls[i];
@@ -139,12 +177,7 @@ export class GateColumn {
     // (target, target2, or control). Violating this would make simultaneous execution incorrect.
     const usedRows = new Set();
     for (const gate of this._gates) {
-      const rows = new Set([gate.target]);
-      if (gate.target2 !== undefined) {
-        rows.add(gate.target2);
-      }
-      for (const c of gate.controls) rows.add(c.row);
-      for (const row of rows) {
+      for (const row of new Set(gate.rows)) {
         if (usedRows.has(row)) {
           throw new Error(
             `GateColumn: qubit row ${row} is used by more than one gate in the same column`

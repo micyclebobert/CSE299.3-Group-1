@@ -18,6 +18,45 @@
 
 import { GateColumn } from './GateColumn.js';
 
+function checkSubcircuits(numQubits, columns, table, where) {
+  for (const column of columns) {
+    for (const gate of column.gates) {
+      if (gate.subcircuit === undefined) continue;
+      const def = table[gate.subcircuit];
+      if (!def) throw new Error(`${where}: subcircuit '${gate.subcircuit}' is not defined`);
+      if (gate.rowSpan !== def.numQubits) {
+        throw new Error(`${where}: subcircuit '${gate.subcircuit}' spans ${gate.rowSpan} rows but is defined with ${def.numQubits}`);
+      }
+      if (gate.target + gate.rowSpan > numQubits) {
+        throw new Error(`${where}: subcircuit '${gate.subcircuit}' at row ${gate.target} runs past the last qubit row`);
+      }
+    }
+  }
+}
+
+function usedNames(columns) {
+  const names = new Set();
+  for (const column of columns) {
+    for (const gate of column.gates) if (gate.subcircuit !== undefined) names.add(gate.subcircuit);
+  }
+  return names;
+}
+
+function checkNoCycles(table) {
+  const state = new Map();
+  const visit = (name) => {
+    if (state.get(name) === 2) return;
+    if (state.get(name) === 1) throw new Error(`Subcircuit cycle detected through '${name}'`);
+    state.set(name, 1);
+    for (const next of usedNames(table[name].columns)) {
+      if (!table[next]) throw new Error(`Subcircuit '${name}' uses undefined subcircuit '${next}'`);
+      visit(next);
+    }
+    state.set(name, 2);
+  };
+  for (const name of Object.keys(table)) visit(name);
+}
+
 /**
  * A quantum circuit: numQubits qubit rows plus an ordered list of GateColumns.
  *
@@ -31,7 +70,7 @@ import { GateColumn } from './GateColumn.js';
  *   });
  */
 export class Circuit {
-  constructor({ numQubits, columns }) {
+  constructor({ numQubits, columns, subcircuits = {} }) {
     if (!Number.isInteger(numQubits) || numQubits < 1) {
       throw new TypeError(`Circuit numQubits must be a positive integer, got: ${String(numQubits)}`);
     }
@@ -46,11 +85,26 @@ export class Circuit {
       return c; // GateColumn is frozen, no need to clone
     });
     Object.freeze(this._columns);
+    if (!subcircuits || typeof subcircuits !== 'object') {
+      throw new TypeError('Circuit subcircuits must be an object mapping names to Circuits');
+    }
+    const table = {};
+    for (const name of Object.keys(subcircuits).sort()) {
+      if (!(subcircuits[name] instanceof Circuit)) {
+        throw new TypeError(`Subcircuit '${name}' must be a Circuit instance`);
+      }
+      table[name] = subcircuits[name];
+    }
+    this._subcircuits = Object.freeze(table);
+    checkSubcircuits(numQubits, this._columns, this._subcircuits, 'Circuit');
+    checkNoCycles(this._subcircuits);
     Object.freeze(this);
   }
 
   get numQubits() { return this._numQubits; }
   get columns() { return this._columns; }
+  /** Frozen name -> Circuit table of every definition this circuit uses (any depth). */
+  get subcircuits() { return this._subcircuits; }
 
   isEqualTo(other) {
     if (!(other instanceof Circuit)) return false;
@@ -59,7 +113,23 @@ export class Circuit {
     for (let i = 0; i < this._columns.length; i++) {
       if (!this._columns[i].isEqualTo(other._columns[i])) return false;
     }
+    const names = Object.keys(this._subcircuits);
+    if (names.length !== Object.keys(other._subcircuits).length) return false;
+    for (const name of names) {
+      const theirs = other._subcircuits[name];
+      if (!theirs || !this._subcircuits[name].isEqualTo(theirs)) return false;
+    }
     return true;
+  }
+
+  /** New Circuit with the same rows and subcircuit table but different columns. */
+  withColumns(columns) {
+    return new Circuit({ numQubits: this._numQubits, columns, subcircuits: this._subcircuits });
+  }
+
+  /** New Circuit with a different subcircuit table (same rows and columns). */
+  withSubcircuits(subcircuits) {
+    return new Circuit({ numQubits: this._numQubits, columns: this._columns, subcircuits });
   }
 
   /**
@@ -80,18 +150,18 @@ export class Circuit {
     }
     const next = [...this._columns];
     next.splice(index, 0, column);
-    return new Circuit({ numQubits: this._numQubits, columns: next });
+    return new Circuit({ numQubits: this._numQubits, columns: next, subcircuits: this._subcircuits });
   }
 
   /**
    * Return a new Circuit with a different qubit count (immutable).
    * Columns are carried over unchanged; callers must ensure gate targets remain valid.
    */
-  withRows(numQubits) {
+  withRows(numQubits, columns = this._columns) {
     if (!Number.isInteger(numQubits) || numQubits < 1) {
       throw new TypeError(`withRows expects a positive integer, got: ${String(numQubits)}`);
     }
-    return new Circuit({ numQubits, columns: this._columns });
+    return new Circuit({ numQubits, columns, subcircuits: this._subcircuits });
   }
 }
 

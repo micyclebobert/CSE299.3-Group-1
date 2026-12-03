@@ -4,7 +4,6 @@
 // Gate placement methods mixed into AppController.
 // =============================================================================
 
-import { Circuit } from '../circuit/Circuit.js';
 import { Gate, GateColumn } from '../circuit/GateColumn.js';
 import { gateControlCount, gateNeedsTarget2, isSubcircuit } from '../editor/gatePalette.js';
 
@@ -15,7 +14,7 @@ export const appControllerPlacement = {
       this._status(`Qubit count ${this.numQubits} exceeds browser limit of ${limitStatus.maxQubits}.`);
       return { conflict: true, reason: 'qubit limit exceeded' };
     }
-    const entry = this._catalog.find((e) => e.name === gateName);
+    const entry = this.findEntry(gateName);
     if (!entry) return { conflict: true, reason: 'unknown gate' };
     const circuit = this._currentCircuit;
     const n = circuit.numQubits;
@@ -23,6 +22,7 @@ export const appControllerPlacement = {
       this._status(`Invalid placement coordinates column=${column} row=${row}.`);
       return { conflict: true, reason: 'coordinate out of range' };
     }
+    if (entry.subcircuit === true) return this.placeSubcircuitAt(column, row, entry);
     const result = this._tryPlace(entry, column, row);
     if (result.conflict) return { conflict: true, reason: result.reason };
     return { conflict: false };
@@ -50,52 +50,26 @@ export const appControllerPlacement = {
     return { conflict: false };
   },
 
+  // Drops one box whose top row is `row`. Reports a conflict instead of throwing.
   placeSubcircuitAt(column, row, entry) {
-    const definition = entry.definition;
-    if (!definition || definition.length === 0) {
-      this._status(`Subcircuit '${entry.name}' has no definition.`);
+    const circuit = this._currentCircuit;
+    if (!circuit) return { conflict: true, reason: 'no-circuit' };
+    if (!entry || !entry.circuit) {
+      this._status(`Subcircuit '${entry ? entry.name : ''}' has no definition.`);
       return { conflict: true, reason: 'empty-definition' };
     }
-    const circuit = this._currentCircuit;
-    if (!circuit) {
-      return { conflict: true, reason: 'no-circuit' };
+    if (!Number.isInteger(column) || column < 0 || !Number.isInteger(row) || row < 0 || row >= circuit.numQubits) {
+      this._status(`Invalid placement coordinates column=${column} row=${row}.`);
+      return { conflict: true, reason: 'coordinate out of range' };
     }
-    const n = circuit.numQubits;
-    const firstGate = definition[0];
-    const rowOffset = row - firstGate.target;
-
-    for (const g of definition) {
-      const rows = [g.target + rowOffset];
-      if (g.target2 !== undefined) rows.push(g.target2 + rowOffset);
-      for (const c of g.controls) rows.push(c.row + rowOffset);
-      for (const r of rows) {
-        if (!Number.isInteger(r) || r < 0 || r >= n) {
-          this._status(`Subcircuit '${entry.name}' would exceed qubit range at row ${r}.`);
-          return { conflict: true, reason: 'out-of-range' };
-        }
-      }
+    const result = this._interaction.placeBox(circuit, entry, column, row);
+    if (result.conflict) {
+      this._status(`Cannot place '${entry.label ?? entry.name}': ${result.reason}.`);
+      return { conflict: true, reason: result.reason };
     }
-
-    const nextColumns = [...circuit.columns];
-    const baseColumn = column;
-    for (const g of definition) {
-      const colIdx = baseColumn + (Number.isInteger(g.column) ? g.column : 0);
-      while (nextColumns.length <= colIdx) {
-        nextColumns.push(new GateColumn({ gates: [] }));
-      }
-      const existing = nextColumns[colIdx];
-      const target = g.target + rowOffset;
-      const target2 = g.target2 !== undefined ? g.target2 + rowOffset : undefined;
-      const controls = g.controls.map((c) => ({ row: c.row + rowOffset, on: c.on }));
-      const gate = new Gate({ name: g.name, target, target2, thetaRad: g.thetaRad, controls });
-      const nextGates = existing ? [...existing.gates, gate] : [gate];
-      nextColumns[colIdx] = new GateColumn({ gates: nextGates });
-    }
-
-    const nextCircuit = new Circuit({ numQubits: circuit.numQubits, columns: nextColumns });
-    this._setCircuit(nextCircuit);
+    this._setCircuit(result.circuit);
     this.draw();
-    this._status(`Subcircuit '${entry.name}' placed at column ${column} row ${row}.`);
+    this._status(`Subcircuit '${entry.label ?? entry.name}' placed at column ${column} row ${row}.`);
     return { conflict: false };
   },
   _tryPlace(entry, column, row) {
@@ -103,13 +77,7 @@ export const appControllerPlacement = {
     const n = circuit.numQubits;
     const existing = circuit.columns[column] ?? null;
     const usedRows = new Set();
-    if (existing) {
-      for (const g of existing.gates) {
-        usedRows.add(g.target);
-        if (g.target2 !== undefined) usedRows.add(g.target2);
-        for (const c of g.controls) usedRows.add(c.row);
-      }
-    }
+    if (existing) for (const g of existing.gates) for (const r of g.rows) usedRows.add(r);
     if (usedRows.has(row)) return { circuit: null, conflict: true, reason: 'row occupied in column' };
     usedRows.add(row);
     const controlsNeeded = gateControlCount(entry.name);
@@ -142,9 +110,15 @@ export const appControllerPlacement = {
       : new GateColumn({ gates: [gate] });
     while (nextColumns.length < column) nextColumns.push(new GateColumn({ gates: [] }));
     nextColumns[column] = nextColumn;
-    const nextCircuit = new Circuit({ numQubits: circuit.numQubits, columns: nextColumns });
+    const nextCircuit = circuit.withColumns(nextColumns);
     this._setCircuit(nextCircuit);
     return { circuit: nextCircuit, conflict: false };
+  },
+  // Palette entry for a placed box, or a stand-in when its source is not in the library.
+  _entryForBox(gate) {
+    const found = this.allEntries().find((e) => e.subcircuit === true && e.subcircuitName === gate.subcircuit);
+    if (found) return found;
+    return { name: gate.name, label: gate.name, category: 'Subcircuits', parameterized: false, arity: gate.rowSpan, controls: 0, antiControls: 0, subcircuit: true, subcircuitName: gate.subcircuit, rowSpan: gate.rowSpan };
   },
   selectGate(column, row) {
     const circuit = this._currentCircuit;
@@ -171,7 +145,10 @@ export const appControllerPlacement = {
       this._selectedRow = null;
       return { conflict: true, reason: result.reason };
     }
-    const entry = this._catalog.find((e) => e.name === result.gate.name);
+    const gate = result.gate;
+    const entry = gate.subcircuit !== undefined
+      ? this._entryForBox(gate)
+      : this._catalog.find((e) => e.name === gate.name);
     this._selectedEntry = entry ?? null;
     this._selectedColumn = column;
     this._selectedRow = row;

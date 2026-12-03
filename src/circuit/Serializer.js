@@ -14,6 +14,9 @@
 //   }
 //
 // Two functions are exported:
+// Optional "subcircuits" object (name -> { numQubits, columns }) defines the
+// boxes used by { "subcircuit": name, "target": row, "rowSpan": n } descriptors.
+//
 //   toJson(circuit)  -> string     (pretty-printed, 2-space indent)
 //   fromJson(text)   -> Circuit    (strict validation; throws on any deviation)
 
@@ -36,9 +39,6 @@ class SerializerError extends Error {
   }
 }
 
-
-
-
 export function toJson(circuit) {
   if (!(circuit instanceof Circuit)) {
     throw new TypeError(`toJson expects a Circuit instance, got: ${circuit && circuit.constructor && circuit.constructor.name}`);
@@ -57,11 +57,42 @@ export function toJson(circuit) {
     version: VERSION,
     bitOrder: BIT_ORDER,
     numQubits: circuit.numQubits,
-    columns: columnsJson,
   };
+  const subcircuits = usedDefinitions(circuit);
+  if (Object.keys(subcircuits).length > 0) doc.subcircuits = subcircuits;
+  doc.columns = columnsJson;
 
   // Pretty-printed, 2-space indent, stable key order. No trailing whitespace.
   return JSON.stringify(doc, null, 2);
+}
+
+function boxNames(columns) {
+  const names = [];
+  for (const column of columns) {
+    for (const gate of column.gates) if (gate.subcircuit !== undefined) names.push(gate.subcircuit);
+  }
+  return names;
+}
+
+// Only the definitions the circuit actually uses, at any depth, sorted by name.
+function usedDefinitions(circuit) {
+  const needed = new Set();
+  const pending = boxNames(circuit.columns);
+  while (pending.length > 0) {
+    const name = pending.pop();
+    if (needed.has(name)) continue;
+    needed.add(name);
+    pending.push(...boxNames(circuit.subcircuits[name].columns));
+  }
+  const out = {};
+  for (const name of [...needed].sort()) {
+    const def = circuit.subcircuits[name];
+    out[name] = {
+      numQubits: def.numQubits,
+      columns: def.columns.map((column) => column.gates.map((gate) => gateToJson(gate))),
+    };
+  }
+  return out;
 }
 
 /**
@@ -74,6 +105,9 @@ export function toJson(circuit) {
 function gateToJson(gate) {
   if (!(gate instanceof Gate)) {
     throw new TypeError('Every gate must be a Gate instance');
+  }
+  if (gate.subcircuit !== undefined) {
+    return { subcircuit: gate.subcircuit, target: gate.target, rowSpan: gate.rowSpan };
   }
   const obj = { gate: gate.name, target: gate.target };
   if (gate.target2 !== undefined) {
@@ -88,11 +122,6 @@ function gateToJson(gate) {
   }
   return obj;
 }
-
-
-
-
-
 
 export function fromJson(text) {
   if (typeof text !== 'string') {
@@ -149,8 +178,84 @@ function parseCircuitDocument(doc) {
   }
 
   const columns = doc.columns.map((col, colIdx) => parseColumn(col, colIdx));
+  const subcircuits = parseDefinitions(doc.subcircuits);
+  checkBoxes(doc.numQubits, columns, subcircuits, 'top-level circuit');
 
-  return new Circuit({ numQubits: doc.numQubits, columns });
+  return new Circuit({ numQubits: doc.numQubits, columns, subcircuits: buildTable(subcircuits) });
+}
+
+function parseDefinitions(raw) {
+  if (raw === undefined) return {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new SerializerError("'subcircuits' must be an object mapping names to definitions");
+  }
+  const defs = {};
+  for (const name of Object.keys(raw)) {
+    const def = raw[name];
+    const where = `subcircuit '${name}'`;
+    if (!def || typeof def !== 'object' || Array.isArray(def)) {
+      throw new SerializerError(`Definition of ${where} must be an object`);
+    }
+    for (const k of Object.keys(def)) {
+      if (k !== 'numQubits' && k !== 'columns') {
+        throw new SerializerError(`Definition of ${where} has unexpected field '${k}' (allowed: numQubits, columns)`);
+      }
+    }
+    if (!Number.isInteger(def.numQubits) || def.numQubits < 1) {
+      throw new SerializerError(`Definition of ${where} has invalid 'numQubits': ${JSON.stringify(def.numQubits)}`);
+    }
+    if (!Array.isArray(def.columns)) {
+      throw new SerializerError(`Definition of ${where} must have a 'columns' array`);
+    }
+    defs[name] = {
+      numQubits: def.numQubits,
+      columns: def.columns.map((col, colIdx) => parseColumn(col, colIdx)),
+    };
+  }
+  for (const name of Object.keys(defs)) {
+    checkBoxes(defs[name].numQubits, defs[name].columns, defs, `subcircuit '${name}'`);
+  }
+  return defs;
+}
+
+// Every box must name a known definition, match its row count and fit its circuit.
+function checkBoxes(numQubits, columns, defs, where) {
+  for (const column of columns) {
+    for (const gate of column.gates) {
+      if (gate.subcircuit === undefined) continue;
+      const def = defs[gate.subcircuit];
+      if (!def) throw new SerializerError(`${where} references undefined subcircuit '${gate.subcircuit}'`);
+      if (gate.rowSpan !== def.numQubits) {
+        throw new SerializerError(
+          `${where}: box '${gate.subcircuit}' has rowSpan ${gate.rowSpan} but the definition has ${def.numQubits} rows`,
+        );
+      }
+      if (gate.target + gate.rowSpan > numQubits) {
+        throw new SerializerError(`${where}: box '${gate.subcircuit}' at row ${gate.target} runs past the last qubit row`);
+      }
+    }
+  }
+}
+
+// Build definition Circuits dependencies-first; each carries its own closure table.
+function buildTable(defs) {
+  const built = {};
+  const visiting = new Set();
+  const build = (name) => {
+    if (built[name]) return built[name];
+    if (visiting.has(name)) throw new SerializerError(`Subcircuit cycle detected through '${name}'`);
+    visiting.add(name);
+    const own = {};
+    for (const dep of new Set(boxNames(defs[name].columns))) {
+      own[dep] = build(dep);
+      Object.assign(own, own[dep].subcircuits);
+    }
+    visiting.delete(name);
+    built[name] = new Circuit({ numQubits: defs[name].numQubits, columns: defs[name].columns, subcircuits: own });
+    return built[name];
+  };
+  for (const name of Object.keys(defs)) build(name);
+  return built;
 }
 
 function parseColumn(col, colIdx) {
@@ -168,6 +273,7 @@ function parseGateDescriptor(g, colIdx, gateIdx) {
   if (!g || typeof g !== 'object' || Array.isArray(g)) {
     throw new SerializerError(`Gate descriptor at ${where} must be an object`);
   }
+  if (g.subcircuit !== undefined) return parseBoxDescriptor(g, where);
 
   // gate name
   if (typeof g.gate !== 'string' || g.gate.length === 0) {
@@ -227,6 +333,24 @@ function parseGateDescriptor(g, colIdx, gateIdx) {
   return new Gate({ name: g.gate, target: g.target, target2, thetaRad, controls });
 }
 
+function parseBoxDescriptor(g, where) {
+  if (typeof g.subcircuit !== 'string' || g.subcircuit.length === 0) {
+    throw new SerializerError(`Box at ${where} has invalid 'subcircuit' name: ${JSON.stringify(g.subcircuit)}`);
+  }
+  for (const k of Object.keys(g)) {
+    if (k !== 'subcircuit' && k !== 'target' && k !== 'rowSpan') {
+      throw new SerializerError(`Box at ${where} has unexpected field '${k}' (allowed: subcircuit, target, rowSpan)`);
+    }
+  }
+  if (!Number.isInteger(g.target) || g.target < 0) {
+    throw new SerializerError(`Box at ${where} has invalid 'target' field (must be a non-negative integer): ${JSON.stringify(g.target)}`);
+  }
+  if (!Number.isInteger(g.rowSpan) || g.rowSpan < 1) {
+    throw new SerializerError(`Box at ${where} has invalid 'rowSpan' field (must be a positive integer): ${JSON.stringify(g.rowSpan)}`);
+  }
+  return new Gate({ subcircuit: g.subcircuit, target: g.target, rowSpan: g.rowSpan });
+}
+
 function parseControlDescriptor(c, where, idx) {
   const sub = `${where} control ${idx}`;
   if (!c || typeof c !== 'object' || Array.isArray(c)) {
@@ -254,29 +378,14 @@ function parseControlDescriptor(c, where, idx) {
   return { row: c.row, on: c.on };
 }
 
-
-
 export { SerializerError };
 
-/**
- * Primary export matching the base filename (Serializer.js -> Serializer).
- * Static facade over the toJson/fromJson functions.
- */
+/** Primary export matching the base filename: static facade over toJson/fromJson. */
 export class Serializer {
-  /**
-   * Serialize a Circuit to canonical v1 JSON.
-   * @param {Circuit} circuit
-   * @returns {string}
-   */
   static toJson(circuit) {
     return toJson(circuit);
   }
 
-  /**
-   * Parse canonical v1 JSON into a Circuit.
-   * @param {string} text
-   * @returns {Circuit}
-   */
   static fromJson(text) {
     return fromJson(text);
   }

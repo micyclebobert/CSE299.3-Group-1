@@ -1,5 +1,9 @@
 // gatePalette.test.js - Tests for the categorized gate catalog
 // Mirrors src/editor/gatePalette.js 1:1 per CONVENTIONS.md #224
+import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
+import { evaluate } from '../../src/sim/Evaluator.js';
+import { qft } from '../../src/algorithms/qft.js';
+import '../../src/main.js';
 import { test } from 'node:test';
 import { strictEqual, ok, deepStrictEqual, throws } from 'assert';
 import {
@@ -72,7 +76,9 @@ test('Subcircuits category contains Bell, QFT2, Grover2', () => {
   deepStrictEqual(names, ['Bell', 'Grover2', 'QFT2']);
   for (const entry of sub) {
     strictEqual(entry.subcircuit, true);
-    ok(Array.isArray(entry.definition) && entry.definition.length > 0);
+    ok(entry.circuit && entry.circuit.columns.length > 0);
+    strictEqual(entry.rowSpan, entry.circuit.numQubits);
+    strictEqual(entry.builtin, true);
   }
 });
 
@@ -128,20 +134,32 @@ test('isSubcircuit returns true for subcircuit entries, false otherwise', () => 
   strictEqual(isSubcircuit('Nope'), false);
 });
 
-test('subcircuitDefinition returns the definition for subcircuit entries', () => {
+test('subcircuitDefinition returns the definition Circuit for subcircuit entries', () => {
   const bell = subcircuitDefinition('Bell');
-  ok(Array.isArray(bell));
-  strictEqual(bell.length, 2);
-  strictEqual(bell[0].name, 'H');
-  strictEqual(bell[0].target, 0);
-  strictEqual(bell[1].name, 'CNOT');
-  strictEqual(bell[1].target, 1);
-  deepStrictEqual(bell[1].controls, [{ row: 0, on: true }]);
+  strictEqual(bell.numQubits, 2);
+  strictEqual(bell.columns.length, 2);
+  strictEqual(bell.columns[0].gates[0].name, 'H');
+  strictEqual(bell.columns[1].gates[0].name, 'CNOT');
+  deepStrictEqual(bell.columns[1].gates[0].controls, [{ row: 0, on: true }]);
 
-  const qft2 = subcircuitDefinition('QFT2');
-  ok(Array.isArray(qft2));
-  strictEqual(qft2.length, 3);
-
+  strictEqual(subcircuitDefinition('QFT2').numQubits, 2);
   strictEqual(subcircuitDefinition('H'), null);
   strictEqual(subcircuitDefinition('Nope'), null);
+});
+
+function run(circuit) {
+  return evaluate(scheduleColumns(flattenCircuit(circuit)), circuit.numQubits);
+}
+
+test('QFT2 built-in matches qft(2) and Grover2 amplifies the marked state', () => {
+  const a = run(subcircuitDefinition('QFT2'));
+  const b = run(qft(2));
+  for (let i = 0; i < 4; i++) {
+    ok(Math.abs(a.getRe(i) - b.getRe(i)) < 1e-12);
+    ok(Math.abs(a.getIm(i) - b.getIm(i)) < 1e-12);
+  }
+  // QFT of |00> is uniform; QFT2 is not the old H H + CNOT placeholder.
+  for (let i = 0; i < 4; i++) ok(Math.abs(a.probability(i) - 0.25) < 1e-12);
+  const g = run(subcircuitDefinition('Grover2'));
+  ok(g.probability(3) > 1 - 1e-9, 'one Grover iteration on 2 qubits finds |11>');
 });

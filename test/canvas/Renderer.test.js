@@ -123,3 +123,41 @@ test('renderCircuit emits rowGlow when purity linear entropy is present', () => 
   strictEqual(glow.y, rowY(1, 40, 8));
   strictEqual(glow.h, 40);
 });
+
+function boxCircuit() {
+  const bell = new Circuit({
+    numQubits: 2,
+    columns: [
+      new GateColumn({ gates: [new Gate({ name: 'H', target: 0 })] }),
+      new GateColumn({ gates: [new Gate({ name: 'CNOT', target: 1, controls: [{ row: 0, on: true }] })] }),
+    ],
+  });
+  return new Circuit({
+    numQubits: 4,
+    columns: [new GateColumn({ gates: [new Gate({ subcircuit: 'Bell', target: 1, rowSpan: 2 })] })],
+    subcircuits: { Bell: bell },
+  });
+}
+
+test('renderCircuit emits one box across the covered rows and a pin per row per side', () => {
+  const out = renderCircuit(boxCircuit(), theme, { rowHeight: 40, rowGap: 8 });
+  const boxes = out.gates.filter((g) => g.kind === 'subcircuitBox');
+  const pins = out.gates.filter((g) => g.kind === 'subcircuitPin');
+  strictEqual(boxes.length, 1);
+  strictEqual(pins.length, 4);
+  strictEqual(pins.filter((p) => p.side === 'left').length, 2);
+  strictEqual(boxes[0].label, 'Bell');
+  strictEqual(boxes[0].y, rowY(1, 40, 8));
+  strictEqual(boxes[0].h, rowY(2, 40, 8) + 40 - rowY(1, 40, 8));
+  strictEqual(out.gates.some((g) => g.kind === 'gate'), false, 'no per-gate rectangle for a box');
+  ok(pins.every((p) => p.y1 === p.y2));
+});
+
+test('selection and conflicts cover the whole box', () => {
+  const selected = renderCircuit(boxCircuit(), theme, { selectedCell: { column: 0, row: 2 } });
+  strictEqual(selected.gates.find((g) => g.kind === 'subcircuitBox').selected, true);
+  const clear = renderCircuit(boxCircuit(), theme, { selectedCell: { column: 0, row: 3 } });
+  strictEqual(clear.gates.find((g) => g.kind === 'subcircuitBox').selected, false);
+  const conflict = renderCircuit(boxCircuit(), theme, { conflictCells: [{ column: 0, row: 1 }] });
+  strictEqual(conflict.gates.find((g) => g.kind === 'subcircuitBox').conflict, true);
+});

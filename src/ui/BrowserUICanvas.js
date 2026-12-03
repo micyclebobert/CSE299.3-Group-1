@@ -158,13 +158,15 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
     if (phase === PHASE_IDLE) {
       dropEl.style.display = 'none';
     }
-    const gw = GHOST_SIZE.w * scale;
-    const gh = GHOST_SIZE.h * scale;
     const activeEntry = interaction.gateEntry || armedEntry;
+    // A subcircuit box is shown at full height; its top row is the one under the pointer.
+    const span = activeEntry && activeEntry.subcircuit === true && Number.isInteger(activeEntry.rowSpan) ? activeEntry.rowSpan : 1;
+    const gw = GHOST_SIZE.w * scale;
+    const gh = (GHOST_SIZE.h + (span - 1) * 48) * scale;
     const symbol = activeEntry ? gateSymbol(activeEntry.name) : null;
     styleGhost(symbol, gw, gh);
     ghostEl.style.left = (pointerClient.x - gw / 2) + 'px';
-    ghostEl.style.top = (pointerClient.y - gh / 2) + 'px';
+    ghostEl.style.top = (pointerClient.y - (GHOST_SIZE.h * scale) / 2) + 'px';
     const dt = interaction.dropTarget;
     const circuit = app.currentCircuit;
     const validCell = phase !== PHASE_IDLE
@@ -175,10 +177,10 @@ export function initCanvasInteraction(app, canvas, interaction, onPlace) {
     if (validCell) {
       const cell = canvasToClient(80 + dt.column * 80, 20 + dt.row * 48);
       const dw = DROP_SIZE.w * scale;
-      const dh = DROP_SIZE.h * scale;
+      const dh = (DROP_SIZE.h + (span - 1) * 48) * scale;
       styleDrop(symbol, dt.conflict, dw, dh);
       dropEl.style.left = (cell.x - dw / 2) + 'px';
-      dropEl.style.top = (cell.y - dh / 2) + 'px';
+      dropEl.style.top = (cell.y - (DROP_SIZE.h * scale) / 2) + 'px';
     } else {
       dropEl.style.display = 'none';
     }

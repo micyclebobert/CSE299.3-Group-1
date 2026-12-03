@@ -147,7 +147,7 @@
 ## 9. Flattening, Execution & `StepTrace` Conventions
 
 * **Layer 1 — Canonical 1D Flattening (`flattenCircuit(circuit) -> Instruction[]`):**
-  * Recursively inlines `SubCircuit` instances in deterministic left-to-right column, top-to-bottom row order.
+  * Recursively inlines subcircuit boxes (inner rows shifted by the box `target`, `subcircuit` breadcrumb `"Outer/Inner"`) in deterministic left-to-right column order. One `virtualColumn` per non-empty top-level column, widened to the longest inner schedule of any box in it.
   * Every `Instruction` object must use this exact key order:
     ```js
     {
@@ -210,6 +210,7 @@
   * Qubit targets and controls must be integer row indices (`0` to `numQubits - 1`).
   * Gates must be registered string IDs, never inline matrix arrays.
   * Angles must use `"thetaRad"` (or `"phiRad"`) in radians.
+  * **Subcircuits:** an optional `"subcircuits"` object (`name -> { numQubits, columns }`) defines boxes placed as `{ "subcircuit": name, "target": row, "rowSpan": n }`. `rowSpan` must equal the definition's `numQubits`; all references must resolve; cycles are rejected. Definitions may reference each other. `toJson` writes only the definitions in use (any depth). `version` stays `1`; files without subcircuits are unchanged.
 * **Tier 2 — Ephemeral URL Codec:**
   * Compress canonical v1 JSON via `CompressionStream("deflate-raw")` (or a zero-dependency Node deflate helper) and encode as URL-safe Base64 (`[A-Za-z0-9-_]`, no `=` padding).
 * **AI Sparse State Grounding & Cache Key (`ai/`):**

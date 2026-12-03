@@ -48,6 +48,7 @@ export class AppController {
     this._renderCb = null;
     this._inspectorCb = null;
     this._codeCb = null;
+    this._editSubcircuitCb = null;
     this._renderPalette();
     this._bindPalette();
     this._bindCanvas();
@@ -57,6 +58,12 @@ export class AppController {
   onRender(cb) { this._renderCb = cb; }
   onInspector(cb) { this._inspectorCb = cb; }
   onCode(cb) { this._codeCb = cb; }
+  // The library registers a handler so Gate Properties can open a box's definition.
+  onEditSubcircuit(cb) { this._editSubcircuitCb = cb; }
+  editSubcircuit(name) {
+    if (this._editSubcircuitCb) this._editSubcircuitCb(name);
+    else this._status(`Editing subcircuits is unavailable.`);
+  }
   notify() {
     const payload = {
       circuit: this._currentCircuit,
@@ -268,6 +275,11 @@ export class AppController {
           entry.parameterized ? ` \u2022 \u03b8=${entry.defaultTheta.toFixed(2)}rad` : ''
         }`;
         btn.dataset.name = entry.name;
+        if (entry.builtin) btn.title = `${entry.label} \u2022 ${entry.arity} rows \u2022 built-in, double-click to edit a copy`;
+        if (entry.disabled) {
+          btn.disabled = true;
+          btn.title = `${entry.label} \u2022 unavailable: it would contain the subcircuit being edited`;
+        }
         if (entry.user) btn.title = `${entry.label} \u2022 ${entry.arity} rows \u2022 double-click to edit, right-click to delete`;
         row.appendChild(btn);
       }

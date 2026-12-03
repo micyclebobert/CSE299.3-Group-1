@@ -12,7 +12,9 @@ import { Serializer } from '../circuit/Serializer.js';
 import {
   libraryEntry, parseLibrary, serializeLibrary, withItem, withoutItem,
   hasGates, normalizeName, isUserEntryName, userEntryLabel,
+  rowCountChange, referencesTo, removeReferences, blockedWhileEditing, refreshFromLibrary,
 } from '../editor/subcircuitLibrary.js';
+import { findGate } from '../editor/gatePalette.js';
 
 const LS_KEY = 'simqc-subcircuits-v1';
 
@@ -36,8 +38,13 @@ export function initCircuitLibrary(app, { refresh = () => {}, clearSelection = (
 
   function publish() {
     const entries = [];
+    // While editing S, S and anything that contains S are greyed out (no cycles).
+    const blocked = new Set(blockedWhileEditing(state.items, state.name));
     for (const it of state.items) {
-      try { entries.push(libraryEntry(it.name, Serializer.fromJson(it.circuit))); } catch { /* skip unreadable item */ }
+      try {
+        const entry = libraryEntry(it.name, Serializer.fromJson(it.circuit));
+        entries.push(blocked.has(it.name) ? Object.freeze({ ...entry, disabled: true }) : entry);
+      } catch { /* skip unreadable item */ }
     }
     app.setUserEntries(entries);
   }
@@ -61,14 +68,27 @@ export function initCircuitLibrary(app, { refresh = () => {}, clearSelection = (
     const name = normalizeName(rawName);
     if (!name) { app.setStatus('Save failed: a name is required.'); return false; }
     if (!hasGates(app.currentCircuit)) { app.setStatus('Nothing to save: the circuit has no gates.'); return false; }
+    if (findGate(name)) { app.setStatus(`Save failed: "${name}" is a built-in gate or subcircuit name.`); return false; }
+    const circuit = app.currentCircuit;
+    if (circuit.subcircuits[name]) { app.setStatus(`Save failed: this circuit contains "${name}", so it cannot also be "${name}".`); return false; }
     const previous = state.items;
-    state.items = withItem(state.items, name, app.serialize());
+    let next = state.items;
+    const change = rowCountChange(next, name, circuit.numQubits);
+    if (change.users.length > 0) {
+      const list = change.users.join(', ');
+      const ok = window.confirm(`"${name}" changes from ${change.from} to ${change.to} rows. It will be removed from these subcircuits: ${list}. You will need to place it again in each of them.\n\nOK = save and remove, Cancel = keep everything as it is.`);
+      if (!ok) { app.setStatus('Save cancelled; nothing was written.'); return false; }
+      next = removeReferences(next, name);
+    }
+    state.items = withItem(next, name, app.serialize());
     if (!persist()) { state.items = previous; return false; }
     state.name = name;
     state.saved = app.currentCircuit;
     publish();
     updateLabel();
-    app.setStatus(`Saved "${name}" to the Subcircuits palette.`);
+    app.setStatus(change.users.length > 0
+      ? `Saved "${name}" (${change.to} rows). Removed it from: ${change.users.join(', ')}.`
+      : `Saved "${name}" to the Subcircuits palette.`);
     return true;
   }
 
@@ -126,6 +146,7 @@ export function initCircuitLibrary(app, { refresh = () => {}, clearSelection = (
     if (r && r.conflict) return;
     state.name = null;
     state.saved = null;
+    publish();
     refresh();
     updateLabel();
     app.setStatus('New circuit. Saved circuits are in the Subcircuits palette (double-click to edit).');
@@ -139,27 +160,49 @@ export function initCircuitLibrary(app, { refresh = () => {}, clearSelection = (
 
   async function open(name) {
     const item = state.items.find((it) => it.name === name);
-    if (!item) return;
+    const embedded = app.currentCircuit && app.currentCircuit.subcircuits[name];
+    if (!item && !embedded) return;
     if (state.name === name && !isDirty()) { app.setStatus(`Already editing "${name}".`); return; }
+    // Capture before the unsaved-work guard, which may replace the circuit.
+    const source = item ? Serializer.fromJson(item.circuit) : embedded;
     if (!(await guardUnsaved(`Opening "${name}".`))) return;
-    const result = app.deserialize(item.circuit);
+    const result = app.deserialize(Serializer.toJson(refreshFromLibrary(source, state.items)));
     if (!result.ok) return;
     state.name = name;
     state.saved = app.currentCircuit;
     clearSelection();
+    publish();
     refresh();
     updateLabel();
-    app.setStatus(`Editing subcircuit "${name}". Save (Ctrl+S) to update it.`);
+    app.setStatus(item
+      ? `Editing subcircuit "${name}". Save (Ctrl+S) to update it.`
+      : `Editing the embedded copy of "${name}". Save (Ctrl+S) to add it to the library.`);
+  }
+
+  // Built-ins are read-only: double-clicking opens an editable, unsaved copy.
+  async function openBuiltin(entry) {
+    if (!(await guardUnsaved(`Opening a copy of "${entry.label}".`))) return;
+    const result = app.deserialize(Serializer.toJson(entry.circuit));
+    if (!result.ok) return;
+    state.name = null;
+    state.saved = null;
+    clearSelection();
+    publish();
+    refresh();
+    updateLabel();
+    app.setStatus(`Editing a copy of built-in "${entry.label}". Save (Ctrl+S) under a new name to keep it.`);
   }
 
   function remove(name) {
-    if (!window.confirm(`Delete subcircuit "${name}"? This cannot be undone.`)) return;
-    state.items = withoutItem(state.items, name);
+    const users = referencesTo(state.items, name);
+    const warning = users.length > 0 ? `\n\nIt will be removed from these subcircuits: ${users.join(', ')}.` : '';
+    if (!window.confirm(`Delete subcircuit "${name}"? This cannot be undone.${warning}`)) return;
+    state.items = withoutItem(removeReferences(state.items, name), name);
     persist();
     if (state.name === name) { state.name = null; state.saved = null; }
     publish();
     updateLabel();
-    app.setStatus(`Deleted subcircuit "${name}".`);
+    app.setStatus(users.length > 0 ? `Deleted subcircuit "${name}" and removed it from: ${users.join(', ')}.` : `Deleted subcircuit "${name}".`);
   }
 
   function exportLibrary() {
@@ -189,7 +232,10 @@ export function initCircuitLibrary(app, { refresh = () => {}, clearSelection = (
   if (paletteEl) {
     paletteEl.addEventListener('dblclick', (ev) => {
       const btn = ev.target.closest('button[data-name]');
-      if (btn && isUserEntryName(btn.dataset.name)) open(userEntryLabel(btn.dataset.name));
+      if (!btn) return;
+      if (isUserEntryName(btn.dataset.name)) { open(userEntryLabel(btn.dataset.name)); return; }
+      const entry = app.findEntry(btn.dataset.name);
+      if (entry && entry.builtin) openBuiltin(entry);
     });
     paletteEl.addEventListener('contextmenu', (ev) => {
       const btn = ev.target.closest('button[data-name]');
@@ -223,7 +269,8 @@ export function initCircuitLibrary(app, { refresh = () => {}, clearSelection = (
     });
   }
 
+  if (typeof app.onEditSubcircuit === 'function') app.onEditSubcircuit((name) => { open(name); });
   publish();
   updateLabel();
-  return { updateLabel, isDirty, newCircuit, save, open, remove };
+  return { updateLabel, isDirty, newCircuit, save, open, openBuiltin, remove };
 }
