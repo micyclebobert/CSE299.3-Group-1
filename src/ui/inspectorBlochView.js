@@ -92,15 +92,16 @@ export function initInspectorBlochView(app, defaultEl) {
       ctx.fillText('+x', cx + R + 10, cy + 4);
       ctx.fillText('+z', cx - 10, cy - R - 6);
       ctx.fillText('\u2212z', cx - 12, cy + R + 14);
+      // Orthographic view tilted so +y points toward the viewer (down on screen).
       const yd = R * depthScale;
       ctx.beginPath();
-      ctx.moveTo(cx - yd, cy - yd);
-      ctx.lineTo(cx + yd, cy + yd);
+      ctx.moveTo(cx, cy - yd);
+      ctx.lineTo(cx, cy + yd);
       ctx.strokeStyle = 'rgba(255,255,255,0.16)';
       ctx.stroke();
       ctx.fillStyle = theme.textMuted;
-      ctx.fillText('+y', cx + yd + 10, cy + yd + 10);
-      ctx.fillText('\u2212y', cx - yd - 10, cy - yd - 4);
+      ctx.fillText('+y', cx + 12, cy + yd + 10);
+      ctx.fillText('\u2212y', cx + 12, cy - yd - 4);
 
       const len = Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
       if (drawArrow && len > 0.02) {
@@ -204,8 +205,10 @@ export function initInspectorBlochView(app, defaultEl) {
 const depthScale = 0.35;
 
 export function projectBloch(v, cx, cy, R) {
-  const tx = cx + v.x * R + v.y * R * depthScale;
-  const ty = cy - v.z * R + v.y * R * depthScale;
+  // Orthographic projection consistent with the equator ellipse (radii R and R*depthScale):
+  // every unit vector lands inside the sphere outline.
+  const tx = cx + v.x * R;
+  const ty = cy - v.z * R * Math.sqrt(1 - depthScale * depthScale) + v.y * R * depthScale;
   return { tx, ty };
 }
 

@@ -259,6 +259,15 @@ export function initCircuitLibrary(app, { refresh = () => {}, clearSelection = (
       ev.preventDefault();
       remove(userEntryLabel(btn.dataset.name));
     });
+    // Keyboard equivalent of right-click: Delete on a focused user subcircuit button.
+    paletteEl.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Delete') return;
+      const btn = ev.target.closest && ev.target.closest('button[data-name]');
+      if (!btn || !isUserEntryName(btn.dataset.name)) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      remove(userEntryLabel(btn.dataset.name));
+    });
   }
 
   const bind = (id, handler) => {

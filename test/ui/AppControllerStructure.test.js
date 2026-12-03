@@ -129,3 +129,22 @@ test('structure: clearCircuit clears all columns', () => {
   strictEqual(app.currentCircuit.columns.length, 0);
   strictEqual(app.numQubits, 2);
 });
+
+test('structure: adding a row keeps the AI builder / I/O analyzer qubit counts in step', () => {
+  const { app } = buildApp();
+  const seen = [];
+  app._aiBuilder = { numQubits: app.numQubits, setNumQubits(n) { this.numQubits = n; seen.push(['ai', n]); } };
+  app._ioAnalyzer = { numQubits: app.numQubits, setNumQubits(n) { this.numQubits = n; seen.push(['io', n]); } };
+  app.addQubitRow();
+  strictEqual(app._aiBuilder.numQubits, app.numQubits);
+  strictEqual(app._ioAnalyzer.numQubits, app.numQubits);
+});
+
+test('structure: onRender/onInspector/onCode keep every registered listener', () => {
+  const { app } = buildApp();
+  let a = 0; let b = 0;
+  app.onCode(() => { a += 1; });
+  app.onCode(() => { b += 1; });
+  app.notify();
+  ok(a >= 1 && b >= 1, 'both code listeners fire');
+});

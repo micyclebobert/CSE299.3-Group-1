@@ -61,7 +61,7 @@ export function initCanvasRenderer(app, canvas, ctx) {
       } else if (g.kind === 'swapCross') {
         ctx.strokeStyle = g.color; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(g.x1, g.y1); ctx.lineTo(g.x2, g.y2); ctx.stroke();
       } else if (g.kind === 'swapLine') {
-        ctx.strokeStyle = foreground; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(g.x1, g.y1); ctx.lineTo(g.x2, g.y2); ctx.stroke();
+        ctx.strokeStyle = g.color || foreground; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(g.x1, g.y1); ctx.lineTo(g.x2, g.y2); ctx.stroke();
       } else if (g.kind === 'gate') {
         ctx.fillStyle = g.color; ctx.strokeStyle = g.stroke; ctx.lineWidth = g.lineWidth || 1.5;
         ctx.fillRect(g.x, g.y, g.w, g.h); ctx.strokeRect(g.x, g.y, g.w, g.h);

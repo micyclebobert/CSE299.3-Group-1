@@ -42,17 +42,18 @@ export function initInspectorHistogramView(app, containerEl) {
     let shots;
     let hist;
     if (boundary && boundary.step !== undefined && typeof app.getStateAtStep === 'function') {
-      const state = app.getStateAtStep(boundary.step);
-      if (!state) {
-        histEl.textContent = 'No state at selected step.';
-        return;
-      }
       shots = Number.isFinite(app.shots) ? Math.floor(app.shots) : 1024;
-      // Cached per (circuit, step, shots): layout-driven re-renders must not resample.
+      // Cached per (circuit, step, shots, epoch): layout-driven re-renders must not resample
+      // (and must not replay the circuit just to look up the state).
       const circuit = app.currentCircuit;
       if (sampleCache && sampleCache.circuit === circuit && sampleCache.step === boundary.step && sampleCache.shots === shots && sampleCache.epoch === epochOf(app)) {
         hist = sampleCache.hist;
       } else {
+        const state = app.getStateAtStep(boundary.step);
+        if (!state) {
+          histEl.textContent = 'No state at selected step.';
+          return;
+        }
         hist = sampleFrom(state, shots);
         sampleCache = { circuit, step: boundary.step, shots, epoch: epochOf(app), hist };
       }

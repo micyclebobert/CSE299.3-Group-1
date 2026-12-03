@@ -1,11 +1,12 @@
 import { columnX, rowY } from '../editor/Layout.js';
+import { gridGeometry } from '../editor/gridGeometry.js';
 import { hasSpecialSymbol } from './gateSymbols.js';
 
-const DEFAULT_COL_WIDTH = 64;
-const DEFAULT_COL_GAP = 16;
-const DEFAULT_ROW_HEIGHT = 40;
-const DEFAULT_ROW_GAP = 8;
-const DEFAULT_LABEL_GUTTER = 40;
+const DEFAULT_COL_WIDTH = gridGeometry.colWidth;
+const DEFAULT_COL_GAP = gridGeometry.colGap;
+const DEFAULT_ROW_HEIGHT = gridGeometry.rowHeight;
+const DEFAULT_ROW_GAP = gridGeometry.rowGap;
+const DEFAULT_LABEL_GUTTER = gridGeometry.labelGutter;
 const MAX_LINEAR_ENTROPY = 0.5;
 // Peak glow opacity: keeps gates and target glyphs readable on maximally entangled rows.
 const GLOW_MAX_ALPHA = 0.22;
@@ -284,7 +285,7 @@ export function renderCircuit(circuit, theme, {
   }
 
   if (Number.isInteger(currentVirtualColumn) && currentVirtualColumn >= 0 && currentVirtualColumn < columns) {
-    const mx = lg + columnX(currentVirtualColumn, cw, cg);
+    const mx = lg + columnX(currentVirtualColumn, cw, cg) + cw / 2;
     gates.push({
       kind: 'currentColumnMarker',
       x1: txfX(mx),

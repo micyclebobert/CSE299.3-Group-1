@@ -110,6 +110,9 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
         cursor = { column: newColumn, row: newRow };
         // An empty cell is a valid cursor position; selectGate then just clears the gate selection.
         app.selectGate(newColumn, newRow);
+        // Show the keyboard cursor on the canvas (hover styling), including on empty cells.
+        app.setHoverCell(cursor);
+        app.draw();
       } else if (key === 'Escape') {
         abortDrag();
       } else if (key === 'Delete' || key === 'Backspace') {
@@ -127,7 +130,7 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
         ev.preventDefault();
         const entry = app.getSelectedEntry();
         if (entry) {
-          const cell = app.getSelectedCell() ?? { column: 0, row: 0 };
+          const cell = app.getSelectedCell() ?? cursor;
           const result = app.placeGateFromCell(cell, entry);
           if (result.conflict) {
             app.setStatus(result.reason);

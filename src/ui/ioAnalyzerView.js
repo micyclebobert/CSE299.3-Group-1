@@ -124,6 +124,10 @@ export function initIOAnalyzerView(app, ioInputRowsEl, ioOutputRowsEl, ioOutputE
 
     const stateBoundary = boundarySelect.value;
     const selectedStep = stateBoundary === 'step' ? (parseInt(stepInput.value, 10) || 0) : null;
+    if (selectedStep !== null && selectedStep < 0) {
+      app.setStatus('Step must be 0 or greater.');
+      return;
+    }
     const stepTrace = app.getStepTrace();
     const result = ioAnalyzer.analyze(
       flattenCircuit(app.currentCircuit),

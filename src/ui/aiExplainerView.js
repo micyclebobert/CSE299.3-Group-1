@@ -105,7 +105,13 @@ export function initAIExplainerView(app, aiOutput, AIExplainer, sparseSummary, c
 
   let explainer = null;
 
-  document.getElementById('btn-explain').addEventListener('click', async () => {
+  const explainBtn = document.getElementById('btn-explain');
+  let requestId = 0;
+  explainBtn.addEventListener('click', async () => {
+    if (explainBtn.disabled) return;
+    requestId += 1;
+    const mine = requestId;
+    explainBtn.disabled = true;
     aiOutput.textContent = 'Explaining…';
     try {
       const instructions = flattenCircuit(app.currentCircuit);
@@ -140,9 +146,11 @@ export function initAIExplainerView(app, aiOutput, AIExplainer, sparseSummary, c
           }\n`
         + `  summaries=${vcs.length}\n`
         + `  top-k: ${topKByColumn.join('; ')}\n\n`;
-      aiOutput.textContent = contextBlock + text;
+      if (mine === requestId) aiOutput.textContent = contextBlock + text;
     } catch (err) {
-      aiOutput.textContent = 'AI unavailable: ' + err.message;
+      if (mine === requestId) aiOutput.textContent = 'AI unavailable: ' + err.message;
+    } finally {
+      explainBtn.disabled = false;
     }
   });
 

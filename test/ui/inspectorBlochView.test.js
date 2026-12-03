@@ -27,31 +27,33 @@ const CY = 130;
 const R = 100;
 const DEPTH_OFFSET = R * 0.35;
 
-test('bloch projection includes y depth offset for |i> state', () => {
-  const { tx, ty } = projectBloch({ x: 0, y: 1, z: 0 }, CX, CY, R);
-  strictEqual(tx - CX, DEPTH_OFFSET, '|i> tx includes positive y depth offset');
-  strictEqual(ty - CY, DEPTH_OFFSET, '|i> ty is shifted down by the oblique y axis');
-});
-
-test('bloch projection uses opposite y depth offset for |-i> state', () => {
-  const { tx, ty } = projectBloch({ x: 0, y: -1, z: 0 }, CX, CY, R);
-  strictEqual(tx - CX, -DEPTH_OFFSET, '|-i> tx includes negative y depth offset');
-  strictEqual(ty - CY, -DEPTH_OFFSET, '|-i> ty is shifted up by the oblique y axis');
-});
-
-test('bloch projection depth offsets are symmetric for |i> vs |-i>', () => {
+test('bloch projection puts |i> below centre and |-i> above, symmetrically', () => {
   const i = projectBloch({ x: 0, y: 1, z: 0 }, CX, CY, R);
   const negI = projectBloch({ x: 0, y: -1, z: 0 }, CX, CY, R);
-  strictEqual(i.tx - CX, -(negI.tx - CX), 'depth offsets are equal and opposite');
+  strictEqual(i.tx, CX);
+  ok(i.ty > CY, '|i> is toward the viewer (down)');
+  ok(Math.abs((i.ty - CY) + (negI.ty - CY)) < 1e-9, 'opposite y mirrors through the centre');
+});
+
+test('bloch projection keeps every unit vector inside the sphere outline', () => {
+  for (let a = 0; a < 360; a += 7) {
+    for (let b = -90; b <= 90; b += 11) {
+      const ra = (a * Math.PI) / 180;
+      const rb = (b * Math.PI) / 180;
+      const v = { x: Math.cos(rb) * Math.cos(ra), y: Math.cos(rb) * Math.sin(ra), z: Math.sin(rb) };
+      const { tx, ty } = projectBloch(v, CX, CY, R);
+      ok(Math.hypot(tx - CX, ty - CY) <= R + 1e-9, `(${a},${b}) projects outside the outline`);
+    }
+  }
 });
 
 test('bloch projection still maps x and z for cardinal states', () => {
   const plusX = projectBloch({ x: 1, y: 0, z: 0 }, CX, CY, R);
   strictEqual(plusX.tx - CX, R, '+x maps to full radius horizontally');
   const plusZ = projectBloch({ x: 0, y: 0, z: 1 }, CX, CY, R);
-  strictEqual(plusZ.ty, CY - R, '+z maps up by full radius');
+  ok(plusZ.ty < CY && Math.abs(CY - plusZ.ty) <= R, '+z maps up, within the outline');
   const minusZ = projectBloch({ x: 0, y: 0, z: -1 }, CX, CY, R);
-  strictEqual(minusZ.ty, CY + R, '-z maps down by full radius');
+  ok(minusZ.ty > CY && Math.abs(minusZ.ty - CY) <= R, '-z maps down, within the outline');
 });
 
 test('initInspectorBlochView returns renderBloch', () => {

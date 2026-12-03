@@ -4,7 +4,8 @@
 // Inspector/readout methods mixed into AppController.
 // =============================================================================
 
-const HEAVY_AUTO_QUBITS = 14;
+// Per-qubit readouts are automatic up to 12 qubits (spec); above that they wait for a click.
+const HEAVY_AUTO_QUBITS = 12;
 
 export const appControllerInspector = {
   probabilities() { return this._inspector ? this._inspector.probabilities() : new Float64Array(0); },
@@ -43,19 +44,20 @@ export const appControllerInspector = {
     return this._inspector.topAmplitudes(k);
   },
   draw() {
-    if (!this._currentCircuit || !this._renderCb) return;
-    this._renderCb({
+    if (!this._currentCircuit || !this._renderCbs.length) return;
+    const gammas = this.purityGammas();
+    const payload = {
       circuit: this._currentCircuit,
-      purity: this.purityGammas(),
-      entropy: this.purityGammas(),
-      gamma: this.gammas(),
+      purity: gammas,
+      entropy: gammas,
       selectedCell: this.getSelectedCell(),
       currentVirtualColumn: this.getCurrentVirtualColumn(),
       breakpoints: this.getBreakpointColumns(),
       hoverCell: this._hoverCell,
       scale: this._viewScale,
       pointer: this._pointer ? { ...this._pointer } : { x: 0, y: 0 },
-    });
+    };
+    for (const cb of this._renderCbs) cb(payload);
   },
 };
 export { appControllerInspector as inspectorMethods };

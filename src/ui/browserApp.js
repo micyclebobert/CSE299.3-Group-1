@@ -87,9 +87,13 @@ export function browserApp() {
 
   if (codeEl) {
     // Unapplied edits in the focused editor are never clobbered by an unrelated refresh.
+    // Kept until the circuit itself changes, even if the editor loses focus (e.g. a Simulate click).
     let codeDirty = false;
+    let lastCircuit = app.currentCircuit;
     app.onCode(() => {
-      if (codeDirty && document.activeElement === codeEl) return;
+      const circuit = app.currentCircuit;
+      if (codeDirty && circuit === lastCircuit) return;
+      lastCircuit = circuit;
       codeDirty = false;
       codeEl.value = app.serialize();
       if (viewRefs.library) viewRefs.library.updateLabel();

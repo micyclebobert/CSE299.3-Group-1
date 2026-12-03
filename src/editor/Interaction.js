@@ -230,7 +230,7 @@ export class Interaction {
     const controls = [];
     let freeIndex = 0;
     for (let i = 0; i < controlCount; i++) {
-      controls.push({ row: freeRows[freeIndex++], on: true });
+      controls.push({ row: freeRows[freeIndex++], on: !(Array.isArray(gateEntry.controlOn) && gateEntry.controlOn[i] === false) });
     }
     let target2 = undefined;
     if (needsTarget2) {
@@ -341,6 +341,7 @@ export class Interaction {
     } : {
       name: gate.name,
       controls: gate.controls.length,
+      controlOn: gate.controls.map((c) => c.on),
       target2: gate.target2,
       parameterized: gate.thetaRad !== undefined,
       defaultTheta: gate.thetaRad,

@@ -10,7 +10,8 @@ const colWidth = 64;
 const colGap = 16;
 const rowHeight = 40;
 const rowGap = 8;
-const labelGutter = 56;
+// Wide enough for "q19" labels plus an 8 px gap before column 0 (box pins stay clear of labels).
+const labelGutter = 64;
 
 const colPitch = colWidth + colGap;
 const rowPitch = rowHeight + rowGap;

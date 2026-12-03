@@ -62,6 +62,12 @@ export const appControllerStructure = {
         if (!p.enabled) this._debugger.setPredicateBreakpointEnabled(p.id, false);
       }
     }
+    this._syncAuxQubitCounts(circuit);
+    // Large circuits are not simulated automatically: say so after every edit.
+    if (circuit.numQubits > 14) {
+      const adv = this.getQubitLimitStatus(circuit.numQubits).advisory;
+      if (adv) this._status(adv);
+    }
     this._validateSelection();
     if (record) this._history.push(circuit);
     this.refreshDebuggerTimeline();

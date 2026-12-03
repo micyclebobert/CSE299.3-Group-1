@@ -45,9 +45,9 @@ export class AppController {
     this._selectedEntry = null;
     this._selectedColumn = null;
     this._selectedRow = null;
-    this._renderCb = null;
-    this._inspectorCb = null;
-    this._codeCb = null;
+    this._renderCbs = [];
+    this._inspectorCbs = [];
+    this._codeCbs = [];
     this._editSubcircuitCb = null;
     this._changeCbs = [];
     this._viewScale = 1;
@@ -58,9 +58,10 @@ export class AppController {
     this._bindResize();
     this.resetCircuit(2);
   }
-  onRender(cb) { this._renderCb = cb; }
-  onInspector(cb) { this._inspectorCb = cb; }
-  onCode(cb) { this._codeCb = cb; }
+  // Each hook accepts any number of listeners; registering one never replaces another.
+  onRender(cb) { this._renderCbs.push(cb); }
+  onInspector(cb) { this._inspectorCbs.push(cb); }
+  onCode(cb) { this._codeCbs.push(cb); }
   // Any number of listeners for selection/circuit changes (Gate Properties, undo buttons).
   onChange(cb) { this._changeCbs.push(cb); }
   // Zoom is a pure render scale; pointer coordinates map back to unscaled "world" pixels.
@@ -92,9 +93,9 @@ export class AppController {
       scale: this._viewScale,
       pointer: this._pointer ? { ...this._pointer } : { x: 0, y: 0 },
     };
-    if (this._renderCb) this._renderCb(payload);
-    if (this._inspectorCb) this._inspectorCb(payload);
-    if (this._codeCb) this._codeCb(payload);
+    for (const cb of this._renderCbs) cb(payload);
+    for (const cb of this._inspectorCbs) cb(payload);
+    for (const cb of this._codeCbs) cb(payload);
     this._emitChange();
   }
   refreshDebuggerTimeline() {
@@ -325,7 +326,7 @@ export class AppController {
           btn.disabled = true;
           btn.title = `${entry.label} \u2022 unavailable: it would contain the subcircuit being edited`;
         }
-        if (entry.user) btn.title = `${entry.label} \u2022 ${entry.arity} rows \u2022 double-click to edit, right-click to delete`;
+        if (entry.user) btn.title = `${entry.label} \u2022 ${entry.arity} rows \u2022 double-click to edit, right-click or Delete key to delete`;
         row.appendChild(btn);
       }
       group.appendChild(row);
