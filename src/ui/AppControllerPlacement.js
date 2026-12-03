@@ -143,6 +143,7 @@ export const appControllerPlacement = {
       this._status(`Invalid selection coordinates column=${column} row=${row}.`);
       this._selectedColumn = null;
       this._selectedRow = null;
+      this.draw();
       this._emitChange();
       return { conflict: true, reason: 'coordinate out of range' };
     }
@@ -150,6 +151,7 @@ export const appControllerPlacement = {
       this._status(`Invalid selection coordinates column=${column} row=${row}.`);
       this._selectedColumn = null;
       this._selectedRow = null;
+      this.draw();
       this._emitChange();
       return { conflict: true, reason: 'coordinate out of range' };
     }
@@ -158,6 +160,7 @@ export const appControllerPlacement = {
       this._status(result.reason);
       this._selectedColumn = null;
       this._selectedRow = null;
+      this.draw();
       this._emitChange();
       return { conflict: true, reason: result.reason };
     }
@@ -187,6 +190,7 @@ export const appControllerPlacement = {
     }
     this._selectedColumn = newColumn;
     this._selectedRow = newRow;
+    this.draw();
     this._emitChange();
     return { conflict: false, noop: Boolean(result.noop) };
   },

@@ -261,7 +261,7 @@ export class AppController {
   setSelectedEntry(entry) { this._selectedEntry = entry; }
   // The armed palette entry and the selected canvas gate are independent.
   clearArmedEntry() { this._selectedEntry = null; this._emitChange(); }
-  clearSelection() { this._selectedEntry = null; this._selectedColumn = null; this._selectedRow = null; this._emitChange(); }
+  clearSelection() { this._selectedEntry = null; this._selectedColumn = null; this._selectedRow = null; this.draw(); this._emitChange(); }
   // Drops the cell selection when its gate no longer exists (undo, import, delete elsewhere).
   _validateSelection() {
     if (this._selectedColumn === null || this._selectedRow === null) return;
@@ -372,7 +372,18 @@ export class AppController {
       return { ok: false, error: err.message };
     }
   }
-  _status(msg) { if (this._statusEl) this._statusEl.textContent = msg; }
+  _status(msg) {
+    if (!this._statusEl) return;
+    this._statusEl.textContent = msg;
+    // Messages fade after a few seconds so they never keep covering the inspector.
+    if (typeof setTimeout !== 'function') return;
+    if (this._statusTimer) clearTimeout(this._statusTimer);
+    this._statusTimer = setTimeout(() => {
+      this._statusTimer = null;
+      if (this._statusEl && this._statusEl.textContent === msg) this._statusEl.textContent = '';
+    }, 6000);
+    if (this._statusTimer && typeof this._statusTimer.unref === 'function') this._statusTimer.unref();
+  }
   setStatus(msg) { this._status(msg); }
 }
 Object.assign(AppController.prototype, appControllerPlacement, appControllerGates, appControllerStructure, appControllerDebugger, appControllerInspector, appControllerShots);

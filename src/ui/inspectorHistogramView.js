@@ -17,6 +17,7 @@ export function initInspectorHistogramView(app, containerEl) {
 
   let boundary = null;
   let sampleCache = null;
+  const epochOf = (a) => (typeof a.getSampleEpoch === 'function' ? a.getSampleEpoch() : 0);
 
   function setBoundary(boundary_) {
     boundary = boundary_;
@@ -49,11 +50,11 @@ export function initInspectorHistogramView(app, containerEl) {
       shots = Number.isFinite(app.shots) ? Math.floor(app.shots) : 1024;
       // Cached per (circuit, step, shots): layout-driven re-renders must not resample.
       const circuit = app.currentCircuit;
-      if (sampleCache && sampleCache.circuit === circuit && sampleCache.step === boundary.step && sampleCache.shots === shots) {
+      if (sampleCache && sampleCache.circuit === circuit && sampleCache.step === boundary.step && sampleCache.shots === shots && sampleCache.epoch === epochOf(app)) {
         hist = sampleCache.hist;
       } else {
         hist = sampleFrom(state, shots);
-        sampleCache = { circuit, step: boundary.step, shots, hist };
+        sampleCache = { circuit, step: boundary.step, shots, epoch: epochOf(app), hist };
       }
     } else {
       hist = app.sampleShots ? app.sampleShots() : null;

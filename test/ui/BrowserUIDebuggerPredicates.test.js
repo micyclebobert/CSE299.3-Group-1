@@ -152,4 +152,21 @@ test('predicate step-eq matches exact step', () => {
   ok(addedPred(new Float64Array([0]), new Float64Array([0]), 2) === false);
 });
 
-export { initDebuggerPredicates as debuggerPredicates };
+test('initDebuggerPredicates wires controls found inside a detached container', () => {
+  const inner = new Map();
+  for (const id of ['bp-predicate-id', 'bp-predicate-type', 'bp-predicate-threshold', 'bp-add-predicate',
+    'bp-enable-predicate', 'bp-disable-predicate', 'bp-remove-predicate', 'bp-clear-all-predicates', 'bp-predicate-list']) {
+    inner.set(id, makeElement());
+  }
+  const container = { querySelector: (sel) => inner.get(sel.slice(1)) ?? null, appendChild() {} };
+  const app = buildApp();
+  let added = null;
+  app.addPredicateBreakpoint = (id) => { added = id; return true; };
+  inner.get('bp-predicate-id').value = 'detached';
+  inner.get('bp-predicate-type').value = 'step-eq';
+  inner.get('bp-predicate-threshold').value = '1';
+  initDebuggerPredicates(app, container);
+  inner.get('bp-add-predicate').listeners.get('click')[0]();
+  strictEqual(added, 'detached');
+});
+

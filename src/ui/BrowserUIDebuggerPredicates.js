@@ -9,15 +9,19 @@
 // =============================================================================
 
 export function initDebuggerPredicates(app, containerEl) {
-  const idEl = document.getElementById('bp-predicate-id');
-  const typeEl = document.getElementById('bp-predicate-type');
-  const thresholdEl = document.getElementById('bp-predicate-threshold');
-  const btnAdd = document.getElementById('bp-add-predicate');
-  const btnEnable = document.getElementById('bp-enable-predicate');
-  const btnDisable = document.getElementById('bp-disable-predicate');
-  const btnRemove = document.getElementById('bp-remove-predicate');
-  const btnClearAll = document.getElementById('bp-clear-all-predicates');
-  const listEl = document.getElementById('bp-predicate-list');
+  // Scope to the container so a not-yet-attached panel still wires up.
+  const find = (id) => (containerEl && typeof containerEl.querySelector === 'function'
+    ? containerEl.querySelector('#' + id)
+    : document.getElementById(id));
+  const idEl = find('bp-predicate-id');
+  const typeEl = find('bp-predicate-type');
+  const thresholdEl = find('bp-predicate-threshold');
+  const btnAdd = find('bp-add-predicate');
+  const btnEnable = find('bp-enable-predicate');
+  const btnDisable = find('bp-disable-predicate');
+  const btnRemove = find('bp-remove-predicate');
+  const btnClearAll = find('bp-clear-all-predicates');
+  const listEl = find('bp-predicate-list');
 
   if (!containerEl || !idEl || !typeEl || !thresholdEl || !btnAdd ||
       !btnEnable || !btnDisable || !btnRemove || !btnClearAll || !listEl) {

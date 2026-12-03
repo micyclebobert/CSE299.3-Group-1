@@ -20,6 +20,13 @@ export const appControllerShots = {
     this._shotCache = null;
     this.notify();
   },
+  getSampleEpoch() { return this._sampleEpoch ?? 0; },
+  // Explicit Sample click: draw fresh samples even for an unchanged (circuit, step, shots).
+  resample() {
+    this._sampleEpoch = (this._sampleEpoch ?? 0) + 1;
+    this._shotCache = null;
+    this.simulate();
+  },
   // Samples are cached per (trace, step, shots) so re-rendering a tab does not resample.
   sampleShots() {
     if (!this._stepTrace) return null;

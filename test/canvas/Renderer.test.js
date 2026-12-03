@@ -193,3 +193,11 @@ test('breakpoint and current-column markers are emitted after gates and centred 
   const bp = result.gates[bpIndex];
   strictEqual(bp.x + bp.w / 2, GRID.labelGutter + columnX(0, GRID.colWidth, GRID.colGap) + GRID.colWidth / 2);
 });
+
+test('renderCircuit caps row glow opacity so gate glyphs stay readable', () => {
+  const circuit = new Circuit({ numQubits: 2, columns: [] });
+  const purity = new Float64Array([0, 0.5]);
+  const result = renderCircuit(circuit, theme, { purity });
+  const glow = result.gates.find((d) => d.kind === 'rowGlow' && d.alpha > 0);
+  ok(glow.alpha <= 0.3, `glow alpha ${glow.alpha} must stay translucent`);
+});

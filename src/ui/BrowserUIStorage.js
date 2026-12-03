@@ -71,9 +71,11 @@ export function initStorageAndHash(app, codeEl) {
   function resetLocalStorage() {
     try {
       localStorage.removeItem(LS_KEY);
-      app.setStatus('localStorage cleared.');
+      app.setStatus('Saved circuit cleared from browser storage. The current circuit is unchanged.');
+      return true;
     } catch (err) {
       app.setStatus('localStorage clear failed: ' + err.message);
+      return false;
     }
   }
 
@@ -238,7 +240,6 @@ export function initStorageAndHash(app, codeEl) {
   if (btnLsReset) btnLsReset.addEventListener('click', () => {
     // Clears persisted data only; the circuit being edited is left untouched.
     resetLocalStorage();
-    app.setStatus('Saved browser data cleared. The current circuit is unchanged.');
   });
 
   initFromLocalStorage();

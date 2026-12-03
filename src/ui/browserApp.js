@@ -263,7 +263,7 @@ export function browserApp() {
 
   const btnSample = document.getElementById('btn-sample');
   if (btnSample) {
-    btnSample.addEventListener('click', () => { app.simulate(); });
+    btnSample.addEventListener('click', () => { app.resample(); });
   }
 
   const paletteEl = document.getElementById('gate-palette');

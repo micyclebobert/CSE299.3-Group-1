@@ -7,6 +7,8 @@ const DEFAULT_ROW_HEIGHT = 40;
 const DEFAULT_ROW_GAP = 8;
 const DEFAULT_LABEL_GUTTER = 40;
 const MAX_LINEAR_ENTROPY = 0.5;
+// Peak glow opacity: keeps gates and target glyphs readable on maximally entangled rows.
+const GLOW_MAX_ALPHA = 0.22;
 
 export function renderCircuit(circuit, theme, {
   colWidth,
@@ -101,7 +103,7 @@ export function renderCircuit(circuit, theme, {
   if (glowValues) {
     for (let q = 0; q < rows; q++) {
       const sl = glowValues[q] !== undefined ? glowValues[q] : 0;
-      const alpha = Math.min(Math.max(sl / MAX_LINEAR_ENTROPY, 0), 1);
+      const alpha = GLOW_MAX_ALPHA * Math.min(Math.max(sl / MAX_LINEAR_ENTROPY, 0), 1);
       if (alpha > 0) {
         gates.push({
           kind: 'rowGlow',

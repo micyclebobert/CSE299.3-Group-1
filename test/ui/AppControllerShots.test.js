@@ -99,3 +99,12 @@ test('shots: sampleShots returns a histogram Map after simulate', () => {
   for (const count of hist.values()) total += count;
   strictEqual(total, 8);
 });
+
+test('shots: resample() bumps the sample epoch so cached histograms are discarded', () => {
+  const { app } = buildApp();
+  const before = app.getSampleEpoch();
+  app.resample();
+  ok(app.getSampleEpoch() > before);
+  app.resample();
+  strictEqual(app.getSampleEpoch(), before + 2);
+});
