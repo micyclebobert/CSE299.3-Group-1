@@ -1,0 +1,4 @@
+Title: Commit worktree changes and merge accidental-pheasant + repeated-silverfish into main
+
+Summary:
+Committed the uncommitted changes in both the accidental-pheasant and repeated-silverfish worktrees (both at detached HEAD f2bc334, which was 2 commits ahead of main). Created/updated local branches for each worktree's commit, then merged both into main on branch main. Resolved merge conflicts in src/ai/AIBuilder.js and src/ai/AIExplainer.js (keeping health-check + model-fallback logic from accidental-pheasant and the num_ctx plumbing from repeated-silverfish). Removed both merged worktrees afterward. Verified `npm run lint` passes (213 files, 0 problems) and `npm test` passes except pre-existing, environment-related failures unrelated to this change (Qiskit cross-validation path error `C:\\C:\\...`, and a pre-existing `aiExplainerView` failure confirmed present on base commit c5b3c2b).
