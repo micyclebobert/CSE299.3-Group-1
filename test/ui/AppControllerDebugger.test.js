@@ -227,7 +227,11 @@ test('debugger: Play stops when a breakpoint is reached', async () => {
   app.addBreakpoint(2);
   app.reset();
   app.playPause();
-  await new Promise((resolve) => setTimeout(resolve, 1000));
+  // Poll instead of a fixed sleep so a loaded machine cannot flake the test.
+  const deadline = Date.now() + 5000;
+  while (app._playInterval !== null && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
   strictEqual(app.getDebuggerStep(), 2);
   strictEqual(app._playInterval, null);
 });

@@ -244,7 +244,7 @@ Files: `canvas/geom.js`, `canvas/Renderer.js`, `editor/Layout.js`, `editor/Inter
 
 ### M9 — `src/debugger/` — stepwise playback (discardable leaf)
 
-Files: `Debugger.js`, `DebuggerUI.js`, `BreakpointManager.js`, `debugger-playback.js`, `debugger-breakpoints.js`, `Timeline.js`.
+Files: `Debugger.js`, `DebuggerUI.js`, `BreakpointManager.js`, `DebuggerPlayback.js`, `DebuggerBreakpoints.js`, `Timeline.js`.
 
 **What it is:** Timeline scrubber, step buttons, breakpoint triggers reading `StepTrace`. Column breakpoints + predicate breakpoints via `findStepWhere`.
 

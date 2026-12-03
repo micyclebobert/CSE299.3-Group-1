@@ -1,7 +1,7 @@
 // =============================================================================
-// test/debugger/debugger-playback.test.js
+// test/debugger/DebuggerPlayback.test.js
 // -----------------------------------------------------------------------------
-// Mirrors src/debugger/debugger-playback.js 1:1 per CONVENTIONS.md #224
+// Mirrors src/debugger/DebuggerPlayback.js 1:1 per CONVENTIONS.md #224
 // =============================================================================
 
 import { test } from 'node:test';

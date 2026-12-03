@@ -44,6 +44,7 @@ test('cache set/get/has works', () => {
 test('createShell builds independent shell state on every call', () => {
   const a = main.createShell();
   const b = main.createShell();
-  for (const key of ['panelModel', 'history', 'interaction', 'catalog']) ok(a[key] && a[key] !== b[key] || key === 'catalog', key);
+  for (const key of ['panelModel', 'history', 'interaction', 'cache']) ok(a[key] && a[key] !== b[key], key);
+  ok(a.catalog && b.catalog, 'catalog is present');
   ok(a.panelModel !== b.panelModel && a.history !== b.history && a.interaction !== b.interaction);
 });

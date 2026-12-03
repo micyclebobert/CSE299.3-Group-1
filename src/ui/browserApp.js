@@ -1,6 +1,5 @@
 import { AppController } from './AppController.js';
 import { theme, themeCssVariables, createShell, Inspector, Debugger, DebuggerUI, AIBuilderUI, IOAnalyzerUI, AIExplainer, SparseSummary } from '../main.js';
-import { PANEL_LEFT, PANEL_MAIN, PANEL_RIGHT, PANEL_BOTTOM } from './panels.js';
 import { initLayout } from './layout.js';
 import { isEditableTarget } from './isEditableTarget.js';
 import { initCanvasRenderer } from './canvasRenderer.js';
@@ -306,20 +305,6 @@ export function browserApp() {
     });
   }
 
-  const panelTabs = [PANEL_LEFT, PANEL_MAIN, PANEL_RIGHT, PANEL_BOTTOM];
-  for (const id of panelTabs) {
-    const tab = document.getElementById('tab-' + id);
-    if (tab) {
-      tab.addEventListener('keydown', (ev) => {
-        if (ev.target !== tab) return;
-        if (ev.key === 'Enter' || ev.key === ' ') {
-          ev.preventDefault();
-          const toggle = document.querySelector('button[data-toggle="' + id + '"]');
-          if (toggle) toggle.click();
-        }
-      });
-    }
-  }
 
   const btnLayoutSave = document.getElementById('btn-layout-save');
   const btnLayoutLoad = document.getElementById('btn-layout-load');

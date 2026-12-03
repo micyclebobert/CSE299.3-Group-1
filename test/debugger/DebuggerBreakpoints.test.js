@@ -1,7 +1,7 @@
 // =============================================================================
-// test/debugger/debugger-breakpoints.test.js
+// test/debugger/DebuggerBreakpoints.test.js
 // -----------------------------------------------------------------------------
-// Mirrors src/debugger/debugger-breakpoints.js 1:1 per CONVENTIONS.md #224
+// Mirrors src/debugger/DebuggerBreakpoints.js 1:1 per CONVENTIONS.md #224
 // =============================================================================
 
 import { test } from 'node:test';

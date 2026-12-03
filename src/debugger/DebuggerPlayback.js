@@ -92,12 +92,8 @@ Object.assign(Debugger.prototype, {
     while (this.stepTrace.step < this.stepTrace.scheduleLength) {
       this.next();
       const hit = this.breakpointManager.checkBreakpoints(this.stepTrace.step);
-      if (hit !== null) {
-        if (this.callbacks.onBreakpointHit) {
-          this.callbacks.onBreakpointHit(hit, this.stepTrace.step);
-        }
-        return this.stepTrace.step;
-      }
+      // next() already reported the hit through onBreakpointHit; only stop here.
+      if (hit !== null) return this.stepTrace.step;
     }
     return this.stepTrace.step;
   },

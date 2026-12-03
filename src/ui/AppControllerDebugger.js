@@ -24,7 +24,7 @@ export const appControllerDebugger = {
     if (!this._debugger) return;
     this._debugger.reset();
     this.notify();
-    this._status('Reset to |0...\u232a at step 0.');
+    this._status('Rewound to |0...\u232a at step 0.');
   },
   step() {
     this.stepDebugger();
