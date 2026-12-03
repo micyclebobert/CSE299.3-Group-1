@@ -1,6 +1,7 @@
 import { AppController } from './AppController.js';
 import { theme, themeCssVariables, panelModel, history, interaction, catalog, Inspector, Debugger, DebuggerUI, AIBuilderUI, IOAnalyzerUI, AIExplainer, SparseSummary, cache } from '../main.js';
 import { PANEL_LEFT, PANEL_MAIN, PANEL_RIGHT, PANEL_BOTTOM } from './panels.js';
+import { initLayout } from './layout.js';
 import { initCanvasRenderer } from './canvasRenderer.js';
 import { initInspectorTabsView } from './inspectorTabsView.js';
 import { initInspectorStateView } from './inspectorStateView.js';
@@ -68,6 +69,8 @@ export function browserApp() {
     viewRefs.renderInspector = tabsView.renderInspector;
   }
 
+  const layout = initLayout({ app, panelModel, renderInspector: viewRefs.renderInspector });
+
   const gatePropsEl = document.getElementById('gate-properties');
   const gateControls = initGateControls(app, gatePropsEl);
 
@@ -130,89 +133,6 @@ export function browserApp() {
     if (!paletteEl) return;
     for (const btn of paletteEl.querySelectorAll('button[data-name]')) {
       btn.classList.toggle('selected', btn.dataset.name === selectedName);
-    }
-  }
-
-  function viewportForApp() {
-    const rect = (document.getElementById('app') || {}).getBoundingClientRect || {};
-    const w = rect.width || 1200;
-    const h = rect.height || 800;
-    return { x: 0, y: 0, w, h };
-  }
-
-  const BREAKPOINT_MAX = 900;
-  const narrowMQ = typeof window.matchMedia === 'function' ? window.matchMedia(`(max-width: ${BREAKPOINT_MAX}px)`) : { matches: false, addEventListener() {}, removeEventListener() {} };
-
-  const COLLAPSED_SIZE = 28;
-  const COLLAPSIBLE = new Set([PANEL_LEFT, PANEL_RIGHT, PANEL_BOTTOM]);
-
-  function applyLayout() {
-    const appEl = document.getElementById('app');
-    if (!appEl) return;
-    const vp = viewportForApp();
-    const isNarrow = narrowMQ.matches;
-    if (isNarrow) {
-      appEl.style.gridTemplateColumns = '';
-      appEl.style.gridTemplateRows = '';
-    } else {
-      const layout = panelModel.applyLayoutRects(vp);
-      const leftRegion = panelModel.getRegion(PANEL_LEFT);
-      const rightRegion = panelModel.getRegion(PANEL_RIGHT);
-      const bottomRegion = panelModel.getRegion(PANEL_BOTTOM);
-      const leftW = (leftRegion && leftRegion.visible) ? layout.leftW : COLLAPSED_SIZE;
-      const rightW = (rightRegion && rightRegion.visible) ? layout.rightW : COLLAPSED_SIZE;
-      const bottomH = (bottomRegion && bottomRegion.visible) ? layout.bottomH : COLLAPSED_SIZE;
-      const mainW = Math.max(0, vp.w - leftW - rightW);
-      const mainH = Math.max(0, vp.h - bottomH);
-      appEl.style.gridTemplateColumns = `${leftW}px ${mainW > 0 ? '1fr' : '0px'} ${rightW}px`;
-      appEl.style.gridTemplateRows = `${mainH > 0 ? '1fr' : '0px'} ${bottomH}px`;
-    }
-    for (const id of [PANEL_LEFT, PANEL_MAIN, PANEL_RIGHT, PANEL_BOTTOM]) {
-      const panel = document.getElementById('panel-' + id);
-      const region = panelModel.getRegion(id);
-      if (panel && region) {
-        panel.style.display = 'flex';
-        if (region.visible || !COLLAPSIBLE.has(id)) {
-          panel.classList.remove('collapsed');
-        } else {
-          panel.classList.add('collapsed');
-        }
-        for (const btn of document.querySelectorAll('button[data-toggle="' + id + '"]')) btn.classList.toggle('selected', region.visible);
-      }
-    }
-    app.draw();
-    positionResizeHandles();
-  }
-
-  function positionResizeHandles() {
-    const vp = viewportForApp();
-    const leftRegion = panelModel.getRegion(PANEL_LEFT);
-    const rightRegion = panelModel.getRegion(PANEL_RIGHT);
-    const bottomRegion = panelModel.getRegion(PANEL_BOTTOM);
-    const leftW = (leftRegion && leftRegion.visible) ? leftRegion.rect.w : COLLAPSED_SIZE;
-    const rightW = (rightRegion && rightRegion.visible) ? rightRegion.rect.w : COLLAPSED_SIZE;
-    const bottomH = (bottomRegion && bottomRegion.visible) ? bottomRegion.rect.h : COLLAPSED_SIZE;
-
-    const lh = document.getElementById('resize-left-main');
-    if (lh) {
-      lh.style.left = (leftW > 0) ? leftW + 'px' : '-4px';
-      lh.style.top = '0';
-      lh.style.bottom = bottomH + 'px';
-      lh.style.display = (leftW > 0) ? '' : 'none';
-    }
-    const rh = document.getElementById('resize-main-right');
-    if (rh) {
-      rh.style.right = (rightW > 0) ? rightW + 'px' : '-4px';
-      rh.style.top = '0';
-      rh.style.bottom = bottomH + 'px';
-      rh.style.display = (rightW > 0) ? '' : 'none';
-    }
-    const bh = document.getElementById('resize-main-bottom');
-    if (bh) {
-      bh.style.bottom = (bottomH > 0) ? bottomH + 'px' : '-4px';
-      bh.style.left = '0';
-      bh.style.right = '0';
-      bh.style.display = (bottomH > 0) ? '' : 'none';
     }
   }
 
@@ -349,7 +269,7 @@ export function browserApp() {
 
   for (const btn of document.querySelectorAll('.panel-toggle')) {
     btn.addEventListener('click', () => {
-      setTimeout(() => { applyLayout(); updatePaletteSelection(); }, 0);
+      setTimeout(() => { layout.applyLayout(); updatePaletteSelection(); }, 0);
     });
   }
 
@@ -408,7 +328,7 @@ export function browserApp() {
       const dx = ev.clientX - resizeStartX;
       const newWidth = Math.max(120, Math.min(500, resizeStartWidth + dx));
       panelModel.resizeRegion('left', { width: newWidth });
-      applyLayout();
+      layout.applyLayout();
       viewRefs.renderInspector();
     });
     window.addEventListener('pointerup', () => {
@@ -431,7 +351,7 @@ export function browserApp() {
       const dx = ev.clientX - resizeStartRX;
       const newWidth = Math.max(120, Math.min(500, resizeStartRWidth - dx));
       panelModel.resizeRegion('right', { width: newWidth });
-      applyLayout();
+      layout.applyLayout();
       viewRefs.renderInspector();
     });
     window.addEventListener('pointerup', () => {
@@ -454,7 +374,7 @@ export function browserApp() {
       const dy = ev.clientY - resizeStartBY;
       const newHeight = Math.max(80, Math.min(300, resizeStartBHeight - dy));
       panelModel.resizeRegion('bottom', { height: newHeight });
-      applyLayout();
+      layout.applyLayout();
       viewRefs.renderInspector();
     });
     window.addEventListener('pointerup', () => {
@@ -463,14 +383,10 @@ export function browserApp() {
     });
   }
 
-  window.addEventListener('resize', () => { applyLayout(); });
-
-  narrowMQ.addEventListener('change', () => { applyLayout(); });
-
   app.draw();
   if (codeEl) { codeEl.value = app.serialize(); }
   storage.setShareUrl(app);
   storage.setExportCode(app);
-  applyLayout();
+  layout.applyLayout();
   updatePaletteSelection();
 }
