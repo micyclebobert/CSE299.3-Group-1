@@ -9,6 +9,7 @@
 const DEFAULT_MODEL = 'qwen2.5:3b';
 const FALLBACK_MODEL = 'qwen2.5:0.5b';
 const DEFAULT_NUM_CTX = 4096;
+const PROMPT_VERSION = '1';
 const OLLAMA_BASE = 'http://localhost:11434';
 const OLLAMA_CHAT_ENDPOINT = `${OLLAMA_BASE}/api/chat`;
 const OLLAMA_TAGS_ENDPOINT = `${OLLAMA_BASE}/api/tags`;
@@ -42,7 +43,7 @@ const GATE_DESCRIPTIONS = {
  * @param {number} numQubits
  * @returns {string}
  */
-function buildPrompt(instructions, summaries, numQubits) {
+function buildPrompt(instructions, summaries, numQubits, options = {}) {
   const lines = [];
   lines.push(
     'You are a quantum computing tutor. Explain the following quantum circuit '
@@ -50,10 +51,22 @@ function buildPrompt(instructions, summaries, numQubits) {
   );
   lines.push(`The circuit acts on ${numQubits} qubit row(s) (little-endian indexing: row 0 is the least-significant bit).`);
   lines.push(`It contains ${instructions.length} gate instruction(s) across virtual columns.`);
+
+  const stateBoundary = options.stateBoundary || 'final';
+  const selectedStep = options.selectedStep;
+
+  let activeInstructions = instructions;
+  if (stateBoundary === 'step' && Number.isInteger(selectedStep)) {
+    activeInstructions = instructions.filter((instr) => instr.virtualColumn <= selectedStep);
+    lines.push(`Explaining up to virtual column ${selectedStep} (inclusive; boundary mode: step).`);
+  } else {
+    lines.push('Explaining the full circuit (boundary mode: final).');
+  }
   lines.push('');
+
   lines.push('Circuit instructions (applied left to right, virtual column by virtual column):');
 
-  for (const instr of instructions) {
+  for (const instr of activeInstructions) {
     const ctrl = (instr.controls || [])
       .map((c) => `${c.on ? '' : 'anti-'}${c.row}`)
       .join(', ');
@@ -68,7 +81,7 @@ function buildPrompt(instructions, summaries, numQubits) {
   lines.push('');
   lines.push('Sparse state summaries (top-k basis states by probability at key columns):');
   const seen = new Set();
-  for (const instr of instructions) {
+  for (const instr of activeInstructions) {
     const vc = instr.virtualColumn;
     if (seen.has(vc)) continue;
     seen.add(vc);
@@ -215,7 +228,8 @@ async function explainPrompt(prompt, options = {}) {
   const cache = options.cache;
   const canonicalJson = options.canonicalJson;
   const model = options.model || DEFAULT_MODEL;
-  const cacheKeyInput = canonicalJson ? `${canonicalJson}|${model}` : null;
+  const promptVersion = options.promptVersion || PROMPT_VERSION;
+  const cacheKeyInput = canonicalJson ? `${canonicalJson}|${promptVersion}|${model}` : null;
   const cacheKey = cache && cacheKeyInput !== null ? Cache.computeKey(cacheKeyInput) : null;
 
   if (cacheKey !== null && cache.has(cacheKey)) {
@@ -315,11 +329,14 @@ export class AIExplainer {
     const cache = options.cache;
     const canonicalJson = options.canonicalJson;
     const stateIdentity = options.stateIdentity;
+    const stateBoundary = options.stateBoundary || 'final';
+    const selectedStep = options.selectedStep;
     const model = options.model || DEFAULT_MODEL;
+    const promptVersion = options.promptVersion || PROMPT_VERSION;
     const cacheKeyInput =
       stateIdentity !== undefined && canonicalJson
-        ? `${canonicalJson}|${stateIdentity}|${model}`
-        : `${canonicalJson}|${model}`;
+        ? `${canonicalJson}|${stateIdentity}|${stateBoundary}|${selectedStep === undefined ? '' : selectedStep}|${promptVersion}|${model}`
+        : `${canonicalJson}|${stateBoundary}|${promptVersion}|${model}`;
     const cacheKey =
       cache && canonicalJson ? Cache.computeKey(cacheKeyInput) : null;
 
@@ -327,7 +344,10 @@ export class AIExplainer {
       return cache.get(cacheKey);
     }
 
-    const prompt = buildPrompt(instructions, summaries, numQubits);
+    const prompt = buildPrompt(instructions, summaries, numQubits, {
+      stateBoundary,
+      selectedStep,
+    });
 
     const healthCheck = options.healthCheck !== false;
     let lastErr;
