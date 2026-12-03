@@ -19,6 +19,7 @@ export class AppController {
     this._interaction = interaction;
     this._catalog = catalog;
     this._userEntries = [];
+    this._collapsedCategories = new Set();
     this._theme = theme;
     this._Inspector = Inspector;
     this._Debugger = Debugger || null;
@@ -235,12 +236,29 @@ export class AppController {
       byCat.get(entry.category).push(entry);
     }
     for (const [category, entries] of byCat) {
+      const group = document.createElement('div');
+      group.className = 'palette-group';
+
+      const collapsed = this._collapsedCategories.has(category);
       const h = document.createElement('div');
-      h.className = 'panel-title';
-      h.textContent = category;
-      this._paletteEl.appendChild(h);
+      h.className = 'panel-title palette-group-header';
+      h.dataset.category = category;
+      const label = document.createElement('span');
+      label.textContent = category;
+      const chevron = document.createElement('span');
+      chevron.className = 'palette-chevron';
+      chevron.textContent = collapsed ? '\u25b8' : '\u25be';
+      h.appendChild(label);
+      h.appendChild(chevron);
+      h.addEventListener('click', (ev) => {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        this._toggleCategory(category);
+      });
+      group.appendChild(h);
+
       const row = document.createElement('div');
-      row.style.display = 'grid';
+      row.className = 'palette-group-body';
+      row.style.display = collapsed ? 'none' : 'grid';
       row.style.gridTemplateColumns = 'repeat(2, minmax(0, 1fr))';
       row.style.gap = '6px';
       for (const entry of entries) {
@@ -253,8 +271,17 @@ export class AppController {
         if (entry.user) btn.title = `${entry.label} \u2022 ${entry.arity} rows \u2022 double-click to edit, right-click to delete`;
         row.appendChild(btn);
       }
-      this._paletteEl.appendChild(row);
+      group.appendChild(row);
+      this._paletteEl.appendChild(group);
     }
+  }
+  _toggleCategory(category) {
+    if (this._collapsedCategories.has(category)) {
+      this._collapsedCategories.delete(category);
+    } else {
+      this._collapsedCategories.add(category);
+    }
+    this._renderPalette();
   }
   _bindPalette() {
     this._paletteEl.addEventListener('click', (ev) => {

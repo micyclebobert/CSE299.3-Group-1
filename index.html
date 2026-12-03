@@ -36,6 +36,10 @@
     ::selection { background: var(--simqc-selection); color: var(--simqc-foreground); }
     #gate-palette { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
     .palette-row { display: contents; }
+    .palette-group { display: flex; flex-direction: column; gap: 6px; }
+    .palette-group-header { cursor: pointer; user-select: none; }
+    .palette-group-header:hover { color: var(--simqc-foreground); }
+    .palette-chevron { font-size: 10px; line-height: 1; }
     #code-view, #inspector { background: var(--simqc-panel-raised); border: 1px solid var(--simqc-border); border-radius: 3px; padding: 8px; overflow: auto; }
     #code-view { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
     .note { font-size: 12px; color: var(--simqc-text-muted); margin-top: 8px; }

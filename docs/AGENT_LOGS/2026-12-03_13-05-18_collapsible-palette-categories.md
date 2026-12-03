@@ -1,0 +1,4 @@
+Title: Collapsible gate palette categories
+
+Summary:
+Made the Core, Extensions, and Subcircuits groups in the left gate palette collapsible. `AppController._renderPalette()` now wraps each category in a `.palette-group` container with a clickable `.panel-title.palette-group-header` (label + chevron) that toggles the group body via `_toggleCategory()`. Collapsed state is tracked in a new `_collapsedCategories` Set on the controller so it persists across re-renders (e.g. when user subcircuit entries change). Header clicks call `stopPropagation()` to avoid re-arming the palette ghost selection. Added `.palette-group`, `.palette-group-header`, and `.palette-chevron` CSS to `index.html`. Full `npm test` passes (1162 pass, 0 fail, 22 Shor's skipped).
