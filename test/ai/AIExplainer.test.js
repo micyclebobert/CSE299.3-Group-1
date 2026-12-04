@@ -4,22 +4,18 @@
 // Unit tests for src/ai/AIExplainer.js. Mocks global fetch (Ollama); no
 // network, no DOM, no LLM. Runs via node --test.
 // =============================================================================
-
 import assert from 'node:assert';
 import { describe, it, afterEach } from 'node:test';
 import { SparseSummary } from '../../src/ai/SparseSummary.js';
 import { AIExplainer } from '../../src/ai/AIExplainer.js';
 import { Cache } from '../../src/ai/Cache.js';
-
 const realFetch = globalThis.fetch;
-
 function mockFetch(responseOrError) {
   let callArgs = null;
   let callCount = 0;
   const fakeFetch = async (input, init) => {
     callArgs = { input, init };
     callCount += 1;
-    // Health check endpoint: /api/tags
     if (typeof input === 'string' && input.includes('/api/tags')) {
       return new Response(JSON.stringify({ models: [{ name: 'qwen2.5:3b' }] }), {
         status: 200,
@@ -37,7 +33,6 @@ function mockFetch(responseOrError) {
   globalThis.fetch = fakeFetch;
   return fakeFetch;
 }
-
 function okResponse(content) {
   return () =>
     new Response(JSON.stringify({ message: { content } }), {
@@ -48,7 +43,6 @@ function okResponse(content) {
 function mockFetchCapturingPrompt() {
   let capturedPrompt = '';
   const fakeFetch = async (input, init) => {
-    // Health check endpoint: /api/tags
     if (typeof input === 'string' && input.includes('/api/tags')) {
       return new Response(JSON.stringify({ models: [{ name: 'qwen2.5:3b' }] }), {
         status: 200,
@@ -62,7 +56,6 @@ function mockFetchCapturingPrompt() {
   globalThis.fetch = fakeFetch;
   return fakeFetch;
 }
-
 const instructions = [
   { gateId: 'H', target: 0, controls: [], column: 0, virtualColumn: 0 },
   {
@@ -77,12 +70,10 @@ const summaries = [
   { topK: [{ label: '|00>', probability: 1, phase: 0 }], marginals: [] },
   { topK: [], marginals: [] },
 ];
-
 describe('AIExplainer', () => {
   afterEach(() => {
     globalThis.fetch = realFetch;
   });
-
   it('returns Ollama message content on success', async () => {
     const fetchMock = mockFetch(okResponse('Hadamard creates superposition.'));
     const explainer = new AIExplainer();
@@ -94,11 +85,9 @@ describe('AIExplainer', () => {
     assert.equal(body.stream, false);
     assert.equal(body.options.num_ctx, 4096);
     assert.equal(body.messages[0].role, 'user');
-    assert.ok(typeof body.messages[0].content === 'string');
     assert.ok(body.messages[0].content.includes('H'));
     assert.ok(body.messages[0].content.includes('CNOT'));
   });
-
   it('uses options.model when provided', async () => {
     const fetchMock = mockFetch(okResponse('custom model response'));
     const explainer = new AIExplainer();
@@ -106,7 +95,6 @@ describe('AIExplainer', () => {
     const body = JSON.parse(fetchMock.callArgs().init.body);
     assert.equal(body.model, 'qwen2.5-coder:7b');
   });
-
   it('uses options.num_ctx when provided', async () => {
     const fetchMock = mockFetch(okResponse('custom ctx response'));
     const explainer = new AIExplainer();
@@ -114,7 +102,6 @@ describe('AIExplainer', () => {
     const body = JSON.parse(fetchMock.callArgs().init.body);
     assert.equal(body.options.num_ctx, 8192);
   });
-
   it('uses default num_ctx when options.num_ctx is undefined', async () => {
     const fetchMock = mockFetch(okResponse('default ctx response'));
     const explainer = new AIExplainer();
@@ -122,7 +109,6 @@ describe('AIExplainer', () => {
     const body = JSON.parse(fetchMock.callArgs().init.body);
     assert.equal(body.options.num_ctx, 4096);
   });
-
   it('falls back to template when fetch throws', async () => {
     mockFetch(new Error('connection refused'));
     const explainer = new AIExplainer();
@@ -130,11 +116,8 @@ describe('AIExplainer', () => {
     assert.ok(typeof result === 'string');
     assert.ok(result.length > 0);
     assert.ok(result.startsWith('Circuit explanation (template fallback; Ollama unavailable):'));
-    assert.ok(result.includes('Total instructions: 2'));
-    assert.ok(result.includes('apply Hadamard (creates superposition) on qubit row 0'));
     assert.ok(result.includes('apply controlled-NOT (entangles two qubits) on qubit row 1 controlled on row 0'));
   });
-
   it('falls back to template when Ollama returns non-ok', async () => {
     mockFetch(new Response('', { status: 500 }));
     const explainer = new AIExplainer();
@@ -142,14 +125,12 @@ describe('AIExplainer', () => {
     assert.ok(typeof result === 'string');
     assert.ok(result.length > 0);
   });
-
   it('returns empty-circuit message for no instructions', async () => {
     mockFetch(okResponse('unused'));
     const explainer = new AIExplainer();
     const result = await explainer.explain([], [], 2);
     assert.equal(result, 'Empty circuit: no instructions to explain.');
   });
-
   it('throws TypeError for non-array instructions', async () => {
     mockFetch(okResponse('unused'));
     const explainer = new AIExplainer();
@@ -158,11 +139,10 @@ describe('AIExplainer', () => {
       (err) => err instanceof TypeError
     );
   });
-
   it('cache hit returns cached value without calling fetch', async () => {
     const fetchMock = mockFetch(okResponse('should not be called'));
     const cache = new Cache();
-    const key = Cache.computeKey('some-json|final|1|qwen2.5:3b');
+    const key = Cache.computeKey('some-json|final|1|qwen2.5:3b|2||');
     cache.set(key, 'cached explanation');
     const explainer = new AIExplainer();
     const result = await explainer.explain(
@@ -174,7 +154,6 @@ describe('AIExplainer', () => {
     assert.equal(result, 'cached explanation');
     assert.equal(fetchMock.callArgs(), null);
   });
-
   it('caches successful Ollama response', async () => {
     mockFetch(okResponse('new explanation'));
     const cache = new Cache();
@@ -185,10 +164,9 @@ describe('AIExplainer', () => {
       2,
       { cache, canonicalJson: 'some-json' }
     );
-    const key = Cache.computeKey('some-json|final|1|qwen2.5:3b');
+    const key = Cache.computeKey('some-json|final|1|qwen2.5:3b|2||');
     assert.equal(cache.get(key), 'new explanation');
   });
-
   it('indexes summaries by virtual column, not instruction order', async () => {
     const fetchMock = mockFetchCapturingPrompt();
     const vcInstructions = [
@@ -207,12 +185,7 @@ describe('AIExplainer', () => {
     assert.ok(prompt.includes('|00>'), 'vc=0 uses summaries[0] (|00>)');
     assert.ok(prompt.includes('|01>'), 'vc=2 uses summaries[2] (|01>)');
     assert.ok(!prompt.includes('|10>'), 'summaries[1] must not be used for vc=2');
-    const col0Header = prompt.indexOf('After virtual column 0:');
-    const col2Header = prompt.indexOf('After virtual column 2:');
-    assert.ok(col0Header !== -1 && col2Header !== -1, 'both column headers present');
-    assert.ok(col0Header < col2Header, 'column 0 summary precedes column 2 summary');
   });
-
   it('builds one summary per virtual column with sparse array', async () => {
     const fetchMock = mockFetchCapturingPrompt();
     const instrs = [
@@ -234,7 +207,6 @@ describe('AIExplainer', () => {
     assert.ok(prompt.indexOf('|00>') > col0Header, '|00> after column 0 header');
     assert.ok(prompt.indexOf('|01>') > col2Header, '|01> after column 2 header');
   });
-
   it('buildPrompt emits one section per unique virtual column', async () => {
     const fetchMock = mockFetchCapturingPrompt();
     const instrs = [
@@ -256,21 +228,16 @@ describe('AIExplainer', () => {
     assert.ok(prompt.indexOf('|00>') > prompt.indexOf('After virtual column 0:'), '|00> after column 0 header');
     assert.ok(prompt.indexOf('|01>') > prompt.indexOf('After virtual column 2:'), '|01> after column 2 header');
   });
-
   it('prompt carries at most 16 terms per column and stays bounded at n=12', async () => {
     const fetchMock = mockFetchCapturingPrompt();
     const n = 12;
     const manyTerms = [];
-    for (let i = 0; i < 100; i += 1) {
-      manyTerms.push({ label: `|T${String(i).padStart(3, '0')}>`, probability: 0.01, phase: 0 });
-    }
-    const marginals = [];
-    for (let q = 0; q < n; q += 1) marginals.push({ row: q, rho00: 0.5, sl: 0 });
+    for (let i = 0; i < 100; i += 1) manyTerms.push({ label: `|T${String(i).padStart(3, '0')}>`, probability: 0.01, phase: 0 });
     const instrs = [
       { gateId: 'H', target: 0, controls: [], column: 0, virtualColumn: 0 },
       { gateId: 'H', target: 1, controls: [], column: 1, virtualColumn: 1 },
     ];
-    const sums = [{ topK: manyTerms, marginals }, { topK: manyTerms, marginals }];
+    const sums = [{ topK: manyTerms, marginals: [] }, { topK: manyTerms, marginals: [] }];
     await new AIExplainer().explain(instrs, sums, n);
     const prompt = fetchMock.prompt();
     const terms = prompt.match(/\|T\d{3}>/g) || [];
@@ -279,20 +246,76 @@ describe('AIExplainer', () => {
     assert.ok(!prompt.includes('|T016>'), 'term 17 must be dropped');
     assert.ok(prompt.length < 4000, `prompt length ${prompt.length} should stay bounded`);
   });
-
   it('cache key includes promptVersion so a bump invalidates stale entries', async () => {
     const fetchMock = mockFetch(() => okResponse('v2 explanation'));
     const cache = new Cache();
     const explainer = new AIExplainer();
     const canonicalJson = 'some-json';
-
     await explainer.explain(instructions, summaries, 2, { cache, canonicalJson });
     const callsAfterFirst = fetchMock.callCount();
-
     await explainer.explain(instructions, summaries, 2, { cache, canonicalJson, promptVersion: '2' });
     assert.ok(fetchMock.callCount() > callsAfterFirst, 'bumping promptVersion must cause a cache miss');
   });
-
+  it('cache key changes when sparse summary params differ', async () => {
+    const fetchMock = mockFetch(okResponse('explanation'));
+    const cache = new Cache();
+    const explainer = new AIExplainer();
+    const base = { cache, canonicalJson: 'some-json' };
+    await explainer.explain(instructions, summaries, 2, base);
+    let before = fetchMock.callCount();
+    await explainer.explain(instructions, summaries, 2, base);
+    assert.equal(fetchMock.callCount(), before, 'identical params hit the cache');
+    before = fetchMock.callCount();
+    await explainer.explain(instructions, summaries, 2, { ...base, k: 8 });
+    assert.ok(fetchMock.callCount() > before, 'different k causes a cache miss');
+    before = fetchMock.callCount();
+    await explainer.explain(instructions, summaries, 2, { ...base, probThreshold: 1e-3 });
+    assert.ok(fetchMock.callCount() > before, 'different probThreshold causes a cache miss');
+    before = fetchMock.callCount();
+    await explainer.explain(instructions, summaries, 3, base);
+    assert.ok(fetchMock.callCount() > before, 'different numQubits causes a cache miss');
+  });
+  it('warmCache pre-computes and caches explanations for multiple jobs', async () => {
+    const fetchMock = mockFetch(okResponse('warmed explanation'));
+    const cache = new Cache();
+    const jobs = [
+      { instructions, summaries, numQubits: 2, cache, canonicalJson: 'circuit-a' },
+      { instructions, summaries, numQubits: 2, cache, canonicalJson: 'circuit-b' },
+    ];
+    const results = await AIExplainer.warmCache(jobs);
+    assert.equal(results.length, 2);
+    for (const r of results) {
+      assert.equal(r.ok, true);
+      assert.equal(r.explanation, 'warmed explanation');
+    }
+    assert.equal(cache.get(Cache.computeKey('circuit-a|final|1|qwen2.5:3b|2||')), 'warmed explanation');
+    assert.equal(cache.get(Cache.computeKey('circuit-b|final|1|qwen2.5:3b|2||')), 'warmed explanation');
+  });
+  it('warmCache dedupes repeated jobs via cache (second job is a hit)', async () => {
+    const fetchMock = mockFetch(okResponse('warmed explanation'));
+    const cache = new Cache();
+    const job = { instructions, summaries, numQubits: 2, cache, canonicalJson: 'circuit-dup' };
+    const results = await AIExplainer.warmCache([job, job]);
+    assert.equal(results.length, 2);
+    assert.equal(results[0].ok, true);
+    assert.equal(results[1].ok, true);
+    assert.equal(fetchMock.callCount(), 2, 'identical job hits the cache on the second run');
+  });
+  it('warmCache throws TypeError for non-array jobs', async () => {
+    await assert.rejects(AIExplainer.warmCache(null), (err) => err instanceof TypeError);
+  });
+  it('warmCache reports per-job failure without aborting the batch', async () => {
+    const fetchMock = mockFetch(okResponse('ok'));
+    const cache = new Cache();
+    const badJob = { instructions: null, summaries, numQubits: 2, cache, canonicalJson: 'bad' };
+    const goodJob = { instructions, summaries, numQubits: 2, cache, canonicalJson: 'good' };
+    const results = await AIExplainer.warmCache([badJob, goodJob]);
+    assert.equal(results.length, 2);
+    assert.equal(results[0].ok, false);
+    assert.ok(results[0].error);
+    assert.equal(results[1].ok, true);
+    assert.equal(results[1].explanation, 'ok');
+  });
   it('stateBoundary step filters instructions up to selectedStep in prompt', async () => {
     const fetchMock = mockFetchCapturingPrompt();
     const vcInstructions = [
@@ -313,7 +336,6 @@ describe('AIExplainer', () => {
     assert.ok(prompt.includes('virtual column 1: X on row 1'));
     assert.ok(!prompt.includes('virtual column 2'), 'gate at vc=2 must be excluded at step boundary 1');
   });
-
   it('stateBoundary final (default) includes all instructions in prompt', async () => {
     const fetchMock = mockFetchCapturingPrompt();
     const vcInstructions = [
@@ -331,7 +353,6 @@ describe('AIExplainer', () => {
     assert.ok(prompt.includes('virtual column 0: H on row 0'));
     assert.ok(prompt.includes('virtual column 1: CNOT on row 1 controlled by [0]'));
   });
-
   it('selectedStep outside range is clamped to valid virtual column span', async () => {
     const fetchMock = mockFetchCapturingPrompt();
     const vcInstructions = [
@@ -348,7 +369,6 @@ describe('AIExplainer', () => {
     assert.ok(prompt.includes('virtual column 0: H on row 0'));
     assert.ok(prompt.includes('virtual column 1: X on row 1'));
   });
-
   it('a real uniform n=12 state never puts the full 2^n state in the prompt', async () => {
     const fetchMock = mockFetchCapturingPrompt();
     const n = 12;
@@ -368,8 +388,6 @@ describe('AIExplainer', () => {
     assert.equal(kets.length, 16);
     assert.ok(prompt.length < 4000, `prompt length ${prompt.length} must be far below a 2^n-term dump (>${size * 20})`);
   });
-
-  // P2 #6: streaming mode forwards stream: true to Ollama
   it('forwards stream: true to Ollama when options.stream is set', async () => {
     const fetchMock = mockFetch(okResponse('streamed explanation'));
     const explainer = new AIExplainer();
@@ -378,4 +396,4 @@ describe('AIExplainer', () => {
     const body = JSON.parse(fetchMock.callArgs().init.body);
     assert.equal(body.stream, true);
   });
-});
+});

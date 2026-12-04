@@ -236,10 +236,13 @@ export class AIExplainer {
     const selectedStep = options.selectedStep;
     const model = options.model || DEFAULT_MODEL;
     const promptVersion = options.promptVersion || PROMPT_VERSION;
+    const k = options.k;
+    const probThreshold = options.probThreshold;
+    const sparseIdentity = `${numQubits}|${k === undefined ? '' : k}|${probThreshold === undefined ? '' : probThreshold}`;
     const cacheKeyInput =
       stateIdentity !== undefined && canonicalJson
-        ? `${canonicalJson}|${stateIdentity}|${stateBoundary}|${selectedStep === undefined ? '' : selectedStep}|${promptVersion}|${model}`
-        : `${canonicalJson}|${stateBoundary}|${promptVersion}|${model}`;
+        ? `${canonicalJson}|${stateIdentity}|${stateBoundary}|${selectedStep === undefined ? '' : selectedStep}|${promptVersion}|${model}|${sparseIdentity}`
+        : `${canonicalJson}|${stateBoundary}|${promptVersion}|${model}|${sparseIdentity}`;
     const cacheKey =
       cache && canonicalJson ? Cache.computeKey(cacheKeyInput) : null;
 
@@ -301,5 +304,58 @@ export class AIExplainer {
    */
   async explainPrompt(prompt, options = {}) {
     return explainPrompt(prompt, options);
+  }
+
+  /**
+   * Pre-compute (warm) explanations for multiple circuit inputs, populating
+   * the content-addressed cache so subsequent on-demand `explain()` calls hit
+   * the cache and skip the LLM.
+   *
+   * Each job mirrors `explain()`'s input: { instructions, summaries, numQubits,
+   *   ...explainOptions } where explainOptions may include cache, model,
+   *   canonicalJson, k, probThreshold, stateBoundary, selectedStep, etc.
+   * Defaults from `options` are merged into every job (per-job values win).
+   *
+   * Only successful Ollama responses are cached; template fallbacks and errors
+   * are not. Per-job results report success or failure without aborting the
+   * whole batch.
+   *
+   * @param {Array} jobs - warming jobs
+   * @param {object} [options] - default explain options applied to every job
+   * @returns {Promise<Array<{index:number, ok:true, explanation:string}|{index:number, ok:false, error:string}>>}
+   */
+  static async warmCache(jobs, options = {}) {
+    if (!Array.isArray(jobs)) {
+      throw new TypeError(
+        `AIExplainer.warmCache expects a jobs array, got: ${typeof jobs}`,
+      );
+    }
+    const explainer = new AIExplainer();
+    const results = [];
+    for (let i = 0; i < jobs.length; i += 1) {
+      const job = jobs[i];
+      if (!job || typeof job !== 'object' || Array.isArray(job)) {
+        results.push({ index: i, ok: false, error: 'job must be a non-null object' });
+        continue;
+      }
+      const merged = { ...options, ...job };
+      const { instructions, summaries, numQubits } = merged;
+      const explainOptions = { ...merged };
+      delete explainOptions.instructions;
+      delete explainOptions.summaries;
+      delete explainOptions.numQubits;
+      try {
+        const explanation = await explainer.explain(
+          instructions,
+          summaries,
+          numQubits,
+          explainOptions,
+        );
+        results.push({ index: i, ok: true, explanation });
+      } catch (err) {
+        results.push({ index: i, ok: false, error: err && err.message });
+      }
+    }
+    return results;
   }
 }
