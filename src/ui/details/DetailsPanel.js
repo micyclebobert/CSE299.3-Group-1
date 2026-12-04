@@ -18,7 +18,7 @@ import { renderGateCard } from './_gateCardView.js';
 import { renderColumnCard, renderRowCard, renderSummaryCard } from './_infoCardsView.js';
 import { blochMotion } from '../panel/blochMotion.js';
 import { prefersReducedMotion } from '../panel/_blochAnimator.js';
-import { gateParameterBounds } from '../../editor/gateCatalog.js';
+import { gateParameterBounds, hasFixedControlCount } from '../../editor/gateCatalog.js';
 
 export function DetailsPanel(root, app, { doc = document, timers, getNote = () => '', raf, now, reducedMotion } = {}) {
   const view = { unit: 'rad', setUnit: (u) => { view.unit = u; } };
@@ -58,7 +58,8 @@ export function DetailsPanel(root, app, { doc = document, timers, getNote = () =
         const model = gateCardModel(gate, {
           info, bounds: gateParameterBounds(gate.name), columnObj, numQubits: circuit.numQubits, column: kind.column, row: kind.row,
           replacements: app.replacementCandidates(kind.column, kind.row),
-          lockedControls: ((app.findEntry(gate.name) ?? {}).controls ?? 0) > 0,
+          // Same rule as the placement check: fixed-count gates (CNOT, CZ, Toffoli, Cu1, SWAP) cannot gain or lose a control.
+          lockedControls: hasFixedControlCount(app.findEntry(gate.name)),
         });
         renderGateCard(root, model, { doc, actions: gateActions(kind.column, kind.row), info, state: view, timers });
         return;

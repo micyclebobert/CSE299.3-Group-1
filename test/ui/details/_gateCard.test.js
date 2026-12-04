@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import { strictEqual, deepStrictEqual, ok } from 'assert';
 import { gateCardModel, freeRowsFor, matrixCells, blochAction, usedRowsOf } from '../../../src/ui/details/_gateCard.js';
 import { gateInfo } from '../../../src/gates/gateInfo.js';
+import { findGate, hasFixedControlCount } from '../../../src/editor/gateCatalog.js';
 
 const column = (...gates) => ({ gates });
 
@@ -68,6 +69,16 @@ test('missing metadata degrades to the gate name', () => {
   strictEqual(m.summary, '');
 });
 
+test('SWAP and the other fixed-count gates offer no add-control rows', () => {
+  ok(hasFixedControlCount(findGate('SWAP')));
+  ok(hasFixedControlCount(findGate('CNOT')));
+  ok(!hasFixedControlCount(findGate('H')));
+  ok(!hasFixedControlCount(findGate('Rx')));
+  ok(!hasFixedControlCount(null));
+  const swap = { name: 'SWAP', target: 0, target2: 1, controls: [] };
+  const m = gateCardModel(swap, { info: gateInfo.SWAP, columnObj: column(swap), numQubits: 3, column: 0, row: 0, lockedControls: hasFixedControlCount(findGate('SWAP')) });
+  deepStrictEqual(m.addableRows, []);
+});
 test('locked controls cannot be removed or added', () => {
   const g = { name: 'CNOT', target: 1, controls: [{ row: 0, on: true }] };
   const m = gateCardModel(g, { info: gateInfo.CNOT, columnObj: column(g), numQubits: 4, column: 0, row: 1, lockedControls: true });

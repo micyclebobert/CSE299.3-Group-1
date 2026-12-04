@@ -101,6 +101,12 @@ export function gateArity(name) {
   return entry ? entry.arity : 0;
 }
 
+// True when the simulator needs an exact control count (CNOT, CZ, Toffoli, Cu1) or a second target (SWAP):
+// such gates may have their controls moved or flipped, but never gain or lose one.
+export function hasFixedControlCount(entry) {
+  return Boolean(entry) && ((entry.controls ?? 0) > 0 || entry.target2 === true);
+}
+
 export function gateControlCount(name) {
   const entry = findGate(name);
   return entry ? entry.controls : 0;

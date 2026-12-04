@@ -8,7 +8,7 @@ import { Gate, GateColumn } from '../../circuit/GateColumn.js';
 import { gridGeometry } from '../../editor/gridGeometry.js';
 import { nearestFreeRows } from '../../editor/_freeRows.js';
 import { columnUsedRows, cycleControlList, moveControlList } from '../../editor/_controlEdit.js';
-import { gateControlCount, gateNeedsTarget2, isSubcircuit } from '../../editor/gateCatalog.js';
+import { gateControlCount, gateNeedsTarget2, isSubcircuit, hasFixedControlCount } from '../../editor/gateCatalog.js';
 
 export const AppControllerPlacement = {
   placeGateAt(column, row, gateName) {
@@ -137,8 +137,7 @@ export const AppControllerPlacement = {
     if (built.conflict) { this._status(built.reason); return built; }
     // CNOT / CZ / Toffoli / Cu1 / SWAP need an exact control count in the simulator: polarity and moves are fine, add / remove is not.
     const entry = this.findEntry(gate.name) ?? {};
-    const fixedCount = (entry.controls ?? 0) > 0 || entry.target2 === true;
-    if (fixedCount && built.controls.length !== gate.controls.length) {
+    if (hasFixedControlCount(entry) && built.controls.length !== gate.controls.length) {
       this._status(`${gate.name} needs exactly ${gate.controls.length} control${gate.controls.length === 1 ? '' : 's'}; move one or flip it to an anti-control, but do not add or remove one.`);
       return { conflict: true, reason: 'fixed-control-count' };
     }
