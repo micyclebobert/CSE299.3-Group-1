@@ -9,9 +9,9 @@
 
 export const DEBUG_BAR_BUTTONS = [
   ['debug.restart', '⏮', 'restart'],
-  ['debug.stepPrevious', '◀', 'back'],
+  ['debug.stepPrevious', '←', 'back'],
   ['debug.playPause', '▶', 'play'],
-  ['debug.step', '▷', 'step'],
+  ['debug.step', '→', 'step'],
   ['debug.runToEnd', '⏭', 'end'],
   ['debug.runToBreakpoint', '⏩', 'breakpoint'],
 ];

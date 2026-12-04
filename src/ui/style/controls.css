@@ -26,6 +26,10 @@ textarea { width: 100%; height: 140px; font-family: var(--simqc-font-mono); padd
 .toolbar { display: flex; gap: var(--simqc-space-1); flex-wrap: wrap; margin-bottom: 6px; }
 .toolbar-label { font-size: var(--simqc-font-size-xs); color: var(--simqc-text-muted); margin-right: 6px; align-self: center; }
 .panel-toggles { display: inline-flex; gap: 2px; margin-right: var(--simqc-space-2); }
+.panel-toggle svg { display: block; }
+.panel-toggle .pt-frame { fill: none; stroke: currentColor; stroke-width: 1.2; }
+.panel-toggle .pt-fill { fill: none; stroke: none; }
+.panel-toggle.selected .pt-fill { fill: currentColor; }
 .panel-toggle { font-size: var(--simqc-font-size-md); line-height: 1; padding: var(--simqc-space-1) 7px; background: transparent; }
 
 .tab-strip { display: flex; gap: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; margin-bottom: 6px; border-bottom: 1px solid var(--simqc-border); }
@@ -106,7 +110,7 @@ textarea { width: 100%; height: 140px; font-family: var(--simqc-font-mono); padd
 .debug-bar-dock { flex: 0 0 auto; display: flex; justify-content: center; }
 .debug-bar-dock[hidden] { display: none; }
 .debug-bar { display: flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: var(--simqc-space-1); padding: 3px 8px; background: var(--simqc-panel-raised); border: 1px solid var(--simqc-border); border-radius: 6px; box-shadow: 0 2px 8px var(--simqc-border); font-size: var(--simqc-font-size-sm); }
-.debug-bar-btn { min-width: 26px; padding: 2px 6px; }
+.debug-bar-btn { display: inline-flex; align-items: center; justify-content: center; line-height: 1; min-width: 26px; padding: 2px 6px; }
 .debug-track { position: relative; width: 180px; height: 22px; }
 .debug-ticks { position: absolute; left: 7.5px; right: 7.5px; top: 0; bottom: 0; pointer-events: none; }
 .debug-tick { position: absolute; bottom: 0; transform: translateX(-50%); width: 2px; height: 5px; background: var(--simqc-text-muted); opacity: 0.7; }
