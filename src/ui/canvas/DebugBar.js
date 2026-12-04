@@ -49,6 +49,7 @@ export function DebugBar(rootEl, registry, app, { doc = document } = {}) {
   scrub.max = '0';
   scrub.value = '0';
   scrub.setAttribute('aria-label', 'Debugger timeline scrubber');
+  scrub.title = 'Drag, or use the arrow keys, to move between steps';
   scrub.addEventListener('input', () => {
     const max = Number(scrub.max) || 0;
     const value = Math.min(max, Math.max(0, Math.floor(Number(scrub.value)) || 0));
@@ -75,6 +76,7 @@ export function DebugBar(rootEl, registry, app, { doc = document } = {}) {
       const t = make('span', `debug-tick ${cls}`);
       t.style.left = `${tickPercent(step, info.total)}%`;
       t.dataset.step = String(step);
+      t.title = cls === 'debug-tick-bp' ? `Breakpoint at step ${step}` : `Step ${step} changes the state`;
       ticks.appendChild(t);
     };
     for (const step of info.changed) add(step, 'debug-tick-changed');

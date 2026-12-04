@@ -77,3 +77,10 @@ test('refresh only rebuilds when the list changes', () => {
   view.refresh();
   strictEqual(view.list.children.length, 1);
 });
+
+test('toolbar and row controls carry hover titles that follow state', () => {
+  const { view, root } = setup(ITEMS);
+  ok(/Enable/.test(view.toggleAll.title));
+  ok(byClass(root, 'breakpoint-remove')[0].title.includes('Column breakpoint'));
+  ok(/Untick/.test(byClass(root, 'breakpoint-check')[0].title));
+});

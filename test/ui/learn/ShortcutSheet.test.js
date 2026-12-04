@@ -56,3 +56,10 @@ test('the sheet is aria-modal, wraps Tab inside itself and returns focus to the 
   sheet.close();
   strictEqual(opener.focused, true);
 });
+
+test('close button title mentions Esc', () => {
+  const { sheet, body } = setup();
+  sheet.open();
+  ok(/Esc/.test(byClass(body, 'shortcut-close')[0].title));
+  sheet.close();
+});

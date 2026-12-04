@@ -7,7 +7,7 @@
 // option. update() repaints from the AIStatus model.
 // =============================================================================
 
-import { elementFactory, labelled } from './_domHelpers.js';
+import { elementFactory, labelled, titled } from './_domHelpers.js';
 
 export function AIConnectionBar({ doc, aiStatus, onManage = () => {} }) {
   const make = elementFactory(doc);
@@ -15,10 +15,12 @@ export function AIConnectionBar({ doc, aiStatus, onManage = () => {} }) {
   const providerSelect = make('select', 'insights-provider');
   providerSelect.id = 'insights-provider';
   providerSelect.setAttribute('aria-label', 'AI provider');
+  titled(providerSelect, 'Which AI provider Generate and the AI analyses use: built-in local Ollama or a custom OpenAI-compatible endpoint');
   providerSelect.addEventListener('change', () => { aiStatus.setProvider(providerSelect.value); });
   const modelSelect = make('select', 'insights-model');
   modelSelect.id = 'insights-model';
   modelSelect.setAttribute('aria-label', 'AI model');
+  titled(modelSelect, 'Model used for AI requests. Disabled until the provider lists a model; your choice is remembered per provider');
   modelSelect.addEventListener('change', () => { aiStatus.setModel(modelSelect.value); });
   const chip = make('button', 'chip insights-ai-chip');
   chip.type = 'button';
@@ -26,6 +28,7 @@ export function AIConnectionBar({ doc, aiStatus, onManage = () => {} }) {
   chip.addEventListener('click', () => { aiStatus.refresh(); });
   const manageButton = make('button', 'insights-manage', 'Providers…');
   manageButton.type = 'button';
+  titled(manageButton, 'Add or remove custom OpenAI-compatible providers');
   manageButton.id = 'insights-manage';
   manageButton.addEventListener('click', () => { onManage(); });
   el.appendChild(labelled(make, 'Provider', providerSelect));

@@ -11,6 +11,8 @@ import { snapCell } from '../../editor/Interaction.js';
 import { readoutLegend, deferredReadoutLegend } from './readoutLegend.js';
 import { gridGeometry } from '../../editor/gridGeometry.js';
 import { columnUsedRows, controlOwnerAt } from '../../editor/_controlEdit.js';
+import { hitTest } from '../../editor/hitTest.js';
+import { cellRegionInfo, rulerHoverInfo, rowLabelHoverInfo } from './regionHoverInfo.js';
 import { initSelectionView } from './_selectionView.js';
 import { viewportOf, stickyOffsets } from './_stickyGutters.js';
 
@@ -270,20 +272,51 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
     return true;
   }
 
+  // Client-pixel box of a world-space rectangle (for ruler and row-label hover cards).
+  function worldBox(x, y, w, h) {
+    const rect = typeof canvas.getBoundingClientRect === 'function' ? canvas.getBoundingClientRect() : { left: 0, top: 0 };
+    const k = typeof app.viewScale === 'number' ? app.viewScale : 1;
+    return { left: rect.left + x * k, top: rect.top + y * k, right: rect.left + (x + w) * k, bottom: rect.top + (y + h) * k };
+  }
+
+  // Ruler strip / number and row label hover; returns true when a card was requested.
+  function headerHover(ev, world) {
+    const circuit = app.currentCircuit;
+    const hit = hitTest(world.x, world.y, { numQubits: circuit.numQubits ?? 0, numColumns: (circuit.columns ?? []).length });
+    const g = gridGeometry;
+    if (hit.region === 'ruler' && debuggerPresent() && hit.column >= 0) {
+      const strip = hit.zone === 'breakpoint';
+      const box = worldBox(g.labelGutter + hit.column * g.colPitch, strip ? 0 : g.rulerStrip, g.colWidth, strip ? g.rulerStrip : g.rulerHeight - g.rulerStrip);
+      hoverCard.point({ legend: rulerHoverInfo(hit.zone, hit.column) }, `ruler,${hit.zone},${hit.column}`, ev.clientX, ev.clientY, box);
+      return true;
+    }
+    if (hit.region === 'rowLabel') {
+      hoverCard.point({ legend: rowLabelHoverInfo(hit.row) }, `label,${hit.row}`, ev.clientX, ev.clientY, worldBox(0, g.rulerHeight + hit.row * g.rowPitch, g.labelGutter, g.rowHeight));
+      return true;
+    }
+    return false;
+  }
+
   // Highlights the gate under the pointer and (after a rest) shows its hover card.
   function updateHover(ev, world) {
     if (interaction.phase !== 'idle' || controlDrag || typeof app.setHoverCell !== 'function' || !app.currentCircuit) return;
     canvas.style.cursor = inRuler(world) && (debuggerPresent() || world.y >= gridGeometry.rulerStrip) ? 'pointer' : '';
     setRulerHover(debuggerPresent() && inRuler(world) && world.y < gridGeometry.rulerStrip ? cellAt(world).column : null);
     if (readoutHover(ev, world)) return;
+    if (hoverCard && headerHover(ev, world)) { setHover(null); return; }
     let hit = null;
+    let legend = null;
     if (!inRuler(world)) {
       const cell = cellAt(world);
       const sel = interaction.getSelectedGate(app.currentCircuit, cell.column, cell.row);
       if (!sel.conflict) hit = { cell, gate: sel.gate };
+      else if (hoverCard) legend = cellRegionInfo(app.currentCircuit, cell, app.getSelectedEntry());
+      if (legend) hit = { cell, gate: { legend } };
     }
-    setHover(hit ? { column: hit.cell.column, row: hit.cell.row } : null);
-    if (hoverCard) hoverCard.point(hit ? hit.gate : null, hit ? `${hit.cell.column},${hit.cell.row}` : null, ev.clientX, ev.clientY, hit ? cellAnchor(hit.cell) : null);
+    setHover(hit && !legend ? { column: hit.cell.column, row: hit.cell.row } : null);
+    if (!hoverCard) return;
+    const context = hit ? { column: hit.cell.column, subcircuits: app.currentCircuit.subcircuits } : null;
+    hoverCard.point(hit ? hit.gate : null, hit ? `${hit.cell.column},${hit.cell.row}${legend ? ',x' : ''}` : null, ev.clientX, ev.clientY, hit ? cellAnchor(hit.cell) : null, context);
   }
 
   canvas.addEventListener('pointerup', (ev) => {

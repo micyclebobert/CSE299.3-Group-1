@@ -28,3 +28,9 @@ test('button click and Ctrl/Cmd+Enter generate; a disabled button blocks the sho
   pane.button.fire('click');
   strictEqual(n, 2);
 });
+
+test('the Generate button and prompt have tooltips from the start, before any update()', () => {
+  const pane = GeneratePane({ doc: fakeDoc(), onGenerate() {} });
+  ok(/preview/.test(pane.button.title) && /Apply/.test(pane.button.title));
+  ok(/Ctrl\+Enter/.test(pane.prompt.title));
+});

@@ -315,3 +315,21 @@ test('pointer hover highlights the gate under it, clears off gates, and drives t
   strictEqual(calls.hover.at(-1), null);
   deepStrictEqual(points.at(-1), [null, null]);
 });
+
+test('hovering a row label, the ruler strip and a control dot requests region cards', () => {
+  const circuit = new Circuit({ numQubits: 3, columns: [new GateColumn({ gates: [new Gate({ name: 'X', target: 0, controls: [{ row: 2, on: true }] })] })] });
+  const { app, interaction } = hoverApp(() => false);
+  app.currentCircuit = circuit;
+  const canvas = makeElement();
+  const seen = [];
+  initPlacementView(app, canvas, interaction, { hoverCard: { point: (gate, key) => seen.push([gate && gate.legend && gate.legend.title, key]), hide() {} } });
+  const move = (x, y) => canvas.listeners.get('pointermove')[0]({ offsetX: x, offsetY: y });
+  const g = gridGeometry;
+  move(g.labelGutter / 2, g.rulerHeight + g.rowPitch + 4);
+  ok(/q1/.test(seen.at(-1)[0]));
+  move(g.labelGutter + 4, 2);
+  ok(/breakpoint/.test(seen.at(-1)[0]));
+  const dot = g.cellCenter(0, 2);
+  move(dot.x, dot.y);
+  ok(/Control/.test(seen.at(-1)[0]));
+});

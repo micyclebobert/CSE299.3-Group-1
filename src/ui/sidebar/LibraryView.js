@@ -17,8 +17,9 @@ export function LibraryView(root, library, { doc = document, run }) {
     if (text !== undefined) node.textContent = text;
     return node;
   };
-  const button = (label, commandId, ctx, cls = 'library-action') => {
+  const button = (label, commandId, ctx, cls = 'library-action', title = '') => {
     const b = el('button', cls, label);
+    if (title) b.title = title;
     b.type = 'button';
     b.dataset.action = commandId;
     b.setAttribute('aria-label', ctx && ctx.name ? `${label} ${ctx.name}` : label);
@@ -36,30 +37,32 @@ export function LibraryView(root, library, { doc = document, run }) {
     root.appendChild(box);
     return list;
   };
-  const row = (list, item, openId, actions) => {
+  const row = (list, item, openId, actions, nameTitle) => {
     const li = el('li', 'library-item');
     li.dataset.name = item.name;
-    const main = button(item.name, openId, { name: item.name }, 'library-name');
+    const main = button(item.name, openId, { name: item.name }, 'library-name', nameTitle);
     main.setAttribute('aria-label', `${actions[0][0]} ${item.name}`);
     li.appendChild(main);
-    li.appendChild(el('span', 'library-meta', [plural(item.qubits), dateText(item.savedAt)].filter(Boolean).join(' · ')));
-    for (const [label, id] of actions) li.appendChild(button(label, id, { name: item.name }));
+    const meta = el('span', 'library-meta', [plural(item.qubits), dateText(item.savedAt)].filter(Boolean).join(' · '));
+    meta.title = item.savedAt > 0 ? 'Number of qubits and the date it was last saved' : 'Number of qubits';
+    li.appendChild(meta);
+    for (const [label, id, title] of actions) li.appendChild(button(label, id, { name: item.name }, 'library-action', title));
     list.appendChild(li);
   };
   const empty = (list, text) => list.appendChild(el('li', 'small library-empty', text));
 
-  const circuitsList = section('Circuits', [button('Save', 'circuit.save', {})]);
-  const subList = section('Subcircuits', [button('Import', 'library.importSubcircuits', {}), button('Export', 'library.exportSubcircuits', {})]);
+  const circuitsList = section('Circuits', [button('Save', 'circuit.save', {}, 'library-action', 'Save the open circuit (Ctrl+S); the first save asks for a name')]);
+  const subList = section('Subcircuits', [button('Import', 'library.importSubcircuits', {}, 'library-action', 'Import subcircuits from a JSON file; a subcircuit with the same name is replaced'), button('Export', 'library.exportSubcircuits', {}, 'library-action', 'Download all subcircuits as simqc-subcircuits.json')]);
   root.appendChild(el('div', 'small library-note', 'Saved circuits and subcircuits stay in this browser (localStorage) and are never sent to a server.'));
 
   function render() {
     circuitsList.textContent = '';
     subList.textContent = '';
     const circuits = library.listCircuits();
-    for (const c of circuits) row(circuitsList, c, 'library.openCircuit', [['Open', 'library.openCircuit'], ['Rename', 'library.renameCircuit'], ['Delete', 'library.deleteCircuit']]);
+    for (const c of circuits) row(circuitsList, c, 'library.openCircuit', [['Open', 'library.openCircuit', 'Open this circuit; asks to save or discard unsaved changes first'], ['Rename', 'library.renameCircuit', 'Rename this saved circuit'], ['Delete', 'library.deleteCircuit', 'Delete this saved circuit after confirmation; cannot be undone']], 'Open this circuit; asks to save or discard unsaved changes first');
     if (circuits.length === 0) empty(circuitsList, 'No saved circuits. Press Ctrl+S to save the open one.');
     const subs = library.listSubcircuits();
-    for (const s of subs) row(subList, { ...s, savedAt: 0 }, 'library.insertSubcircuit', [['Insert', 'library.insertSubcircuit'], ['Edit', 'library.editSubcircuit'], ['Delete', 'library.deleteSubcircuit']]);
+    for (const s of subs) row(subList, { ...s, savedAt: 0 }, 'library.insertSubcircuit', [['Insert', 'library.insertSubcircuit', 'Arm this subcircuit, then click the canvas to place it'], ['Edit', 'library.editSubcircuit', 'Open this subcircuit for editing; Ctrl+S updates it'], ['Delete', 'library.deleteSubcircuit', 'Delete this subcircuit after confirmation, removing it from any subcircuit that uses it; cannot be undone']], 'Arm this subcircuit, then click the canvas to place it');
     if (subs.length === 0) empty(subList, 'No subcircuits. Use Save as Subcircuit or group a selection.');
   }
 

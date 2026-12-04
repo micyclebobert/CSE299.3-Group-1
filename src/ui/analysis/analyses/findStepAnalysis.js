@@ -23,6 +23,7 @@ export function firstStepWhere(condition, total, stateAt, numQubits) {
 export const findStepAnalysis = Object.freeze({
   id: 'findStep',
   title: 'Find step where…',
+  description: 'Find the first debugger step where a condition holds, such as a basis-state probability or row entanglement, and jump there',
   needsAI: false,
   applicable: (scope, ctx) => scope.numColumns > 0 && typeof ctx.askCondition === 'function',
   async run(scope, ctx) {
@@ -38,7 +39,7 @@ export const findStepAnalysis = Object.freeze({
     return {
       summary: step === 0 ? `"${label}" already holds at ${describe(0)}.` : `"${label}" first holds ${describe(step)}.`,
       highlights: { rows: [], columns: group ? [group.column] : [] },
-      actions: [{ label: 'Go to step', run: () => { ctx.goToStep?.(step); } }],
+      actions: [{ label: 'Go to step', title: 'Move the debugger to this step', run: () => { ctx.goToStep?.(step); } }],
     };
   },
 });

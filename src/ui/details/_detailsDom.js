@@ -41,9 +41,10 @@ export function termLine(doc, term, label, value) {
   return line;
 }
 
-export function rowSelect(doc, rows, selected, onChange, label) {
+export function rowSelect(doc, rows, selected, onChange, label, title) {
   const select = el(doc, 'select', 'details-select');
   select.setAttribute('aria-label', label);
+  if (title) select.title = title;
   for (const r of rows) {
     const opt = el(doc, 'option', '', `q${r}`);
     opt.value = String(r);

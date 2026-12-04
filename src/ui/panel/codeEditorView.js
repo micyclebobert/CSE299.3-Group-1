@@ -19,6 +19,7 @@ export function describeJsonError(text) {
 export function codeEditorView(app, codeEl, { errorEl, onApplied, onCircuit } = {}) {
   let dirty = false;
   let lastCircuit = app.currentCircuit;
+  codeEl.title = 'Circuit as JSON. Enter applies it, Shift+Enter inserts a new line; invalid JSON is flagged as you type, and a failed apply is also logged in Output';
 
   function showError(message) {
     if (!errorEl) return;

@@ -90,3 +90,11 @@ test('a one-line legend explains the arrow and entanglement, and hides with the 
   big.renderBloch(off);
   strictEqual(byClass(off, 'bloch-legend')[0].hidden, true);
 });
+
+test('sphere canvases explain the arrow and shared rotation without replacing the aria-label', () => {
+  const host = makeEl('div');
+  blochGridView(app(2), host, { doc: doc() }).renderBloch(host);
+  const canvas = host.all('canvas')[0];
+  ok(/reduced Bloch vector/.test(canvas.title) && /all spheres/.test(canvas.title));
+  ok(/drag to rotate/.test(canvas.attrs['aria-label']));
+});

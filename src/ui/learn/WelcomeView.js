@@ -44,11 +44,14 @@ export function WelcomeView(root, deps) {
     input.value = '2';
     input.className = 'welcome-qubit-input';
     input.setAttribute('aria-label', 'Number of qubits');
+    input.title = 'Number of qubits, at least 1; the browser may cap larger circuits';
     custom.appendChild(input);
-    custom.appendChild(button('Create', () => {
+    const create = button('Create', () => {
       const n = Math.floor(Number(input.value));
       if (Number.isFinite(n) && n >= 1) newCircuit(n);
-    }, 'selected'));
+    }, 'selected');
+    create.title = 'Start an empty circuit with this many qubits; asks to save or discard unsaved changes first';
+    custom.appendChild(create);
     s.appendChild(custom);
   }
 
@@ -65,7 +68,11 @@ export function WelcomeView(root, deps) {
     const s = section('Recent circuits');
     const names = recent().slice(-MAX_RECENT).reverse();
     if (names.length === 0) s.appendChild(el('div', 'small', 'Circuits you save will be listed here.'));
-    for (const name of names) s.appendChild(button(name, () => { openRecent(name); }, 'welcome-link'));
+    for (const name of names) {
+      const link = button(name, () => { openRecent(name); }, 'welcome-link');
+      link.title = `Open saved circuit "${name}"; asks to save or discard unsaved changes first`;
+      s.appendChild(link);
+    }
   }
 
   function walkthroughSection() {
@@ -101,6 +108,7 @@ export function WelcomeView(root, deps) {
     box.type = 'checkbox';
     box.checked = store.showOnStartup();
     box.addEventListener('change', () => { store.setShowOnStartup(box.checked === true); });
+    label.title = 'Open this Welcome tab each time SimQC starts';
     label.appendChild(box);
     label.appendChild(el('span', '', ' Show Welcome on startup'));
     root.appendChild(label);

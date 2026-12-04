@@ -15,6 +15,12 @@ export function elementFactory(doc) {
   };
 }
 
+// Sets the hover tooltip (title) on an element and returns it, so builders can chain.
+export function titled(el, text) {
+  if (text) el.title = text;
+  return el;
+}
+
 // A labelled control wrapper: <label class="insights-field"><span>text</span>control</label>.
 export function labelled(make, text, control, className = 'insights-field') {
   const wrap = make('label', className);

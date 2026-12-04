@@ -17,6 +17,7 @@ const NEAR = 0.5;
 export const verifyAnalysis = Object.freeze({
   id: 'verify',
   title: 'Verify',
+  description: 'Compare the state at the current step with known states (Bell, GHZ, QFT, basis states) and report the match or nearest one',
   needsAI: false,
   applicable: (scope, ctx) => !!ctx.analytic && !!ctx.app,
   async run(scope, ctx) {

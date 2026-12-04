@@ -41,7 +41,9 @@ export function initInspectorStateView(app, container, { doc = typeof document =
     hide.type = 'checkbox';
     hide.checked = ui.hideZero;
     hide.addEventListener('change', () => { ui.hideZero = hide.checked; renderTable(); });
-    bar.appendChild(control('Hide ~0 amplitudes', hide));
+    const hideWrap = control('Hide ~0 amplitudes', hide);
+    hideWrap.title = 'Hide basis states whose probability is at most 1e-9';
+    bar.appendChild(hideWrap);
     const sort = el('select');
     for (const [value, label] of [['index', 'Sort by index'], ['prob', 'Sort by probability']]) {
       const opt = el('option', '', label);
@@ -49,12 +51,14 @@ export function initInspectorStateView(app, container, { doc = typeof document =
       sort.appendChild(opt);
     }
     sort.setAttribute('aria-label', 'Sort order');
+    sort.title = 'List basis states by index or from most to least probable';
     sort.addEventListener('change', () => { ui.sort = sort.value; renderTable(); });
     bar.appendChild(sort);
     const search = el('input', 'state-search');
     search.type = 'search';
     search.placeholder = 'Filter kets, e.g. 101';
     search.setAttribute('aria-label', 'Filter basis states by ket');
+    search.title = 'Show only kets whose bits contain this pattern; 10 matches |101> and |010>. Non-binary characters are ignored';
     search.addEventListener('input', () => { ui.filter = search.value; renderTable(); });
     bar.appendChild(search);
     const mode = el('button', '', 'Exact');
@@ -63,6 +67,7 @@ export function initInspectorStateView(app, container, { doc = typeof document =
     mode.addEventListener('click', () => { ui.exact = !ui.exact; mode.textContent = ui.exact ? 'Exact' : 'Decimals'; renderTable(); });
     bar.appendChild(mode);
     bitChip = el('span', 'chip', bitOrderLegend(app.numQubits));
+    bitChip.title = 'Ket bit order: q0 (the top row) is the rightmost bit';
     bar.appendChild(bitChip);
     return bar;
   }
@@ -71,6 +76,7 @@ export function initInspectorStateView(app, container, { doc = typeof document =
     const picked = app.getHighlightBasis ? app.getHighlightBasis() === e.index : false;
     const row = el('div', picked ? 'state-row selected' : 'state-row');
     row.setAttribute('role', 'button');
+    row.title = picked ? 'Click to clear the marked basis state' : 'Click to mark this basis state on the canvas rows and show it in Details';
     row.setAttribute('tabindex', '0');
     row.dataset.index = String(e.index);
     const pick = () => {
@@ -84,11 +90,13 @@ export function initInspectorStateView(app, container, { doc = typeof document =
     const track = el('span', 'state-bar');
     const fill = el('span', 'state-bar-fill');
     fill.style.width = `${(Math.sqrt(Math.min(1, e.prob)) * 100).toFixed(1)}%`;
+    track.title = `Magnitude |α| = ${Math.sqrt(Math.max(0, e.prob)).toFixed(4)}`;
     track.appendChild(fill);
     row.appendChild(track);
     const phase = el('span', 'state-phase');
     const disc = el('span', 'phase-disc');
     if (e.prob > ZERO_EPS) disc.style.backgroundColor = `hsl(${phaseHue(e.re, e.im).toFixed(0)} 70% 55%)`;
+    disc.title = 'Disc colour = phase angle of the amplitude (hue 0-360 degrees)';
     phase.appendChild(disc);
     phase.appendChild(el('span', '', phaseText(e, ui.exact)));
     row.appendChild(phase);
@@ -101,8 +109,9 @@ export function initInspectorStateView(app, container, { doc = typeof document =
     if (!tableEl) return;
     tableEl.textContent = '';
     const head = el('div', 'state-row state-head');
+    const headCell = (label) => { const c = el('span', '', label); c.title = 'Bar length = magnitude |α| = √probability'; return c; };
     const terms = { Ket: 'bit-order', Phase: 'phase', Amplitude: 'amplitude', 'Prob.': 'probability' };
-    for (const label of ['Ket', 'Magnitude', 'Phase', 'Amplitude', 'Prob.']) head.appendChild(terms[label] ? markTerm(el('span', '', label), terms[label]) : el('span', '', label));
+    for (const label of ['Ket', 'Magnitude', 'Phase', 'Amplitude', 'Prob.']) head.appendChild(terms[label] ? markTerm(el('span', '', label), terms[label]) : headCell(label));
     tableEl.appendChild(head);
     if (bitChip) bitChip.textContent = bitOrderLegend(app.numQubits);
     const { entries, truncated, total } = collectEntries(app);
@@ -116,19 +125,23 @@ export function initInspectorStateView(app, container, { doc = typeof document =
 
   function renderAdvanced() {
     advancedEl.textContent = '';
-    advancedEl.appendChild(el('summary', '', 'Advanced: reduced density matrices'));
+    const summary = el('summary', '', 'Advanced: reduced density matrices');
+    summary.title = 'The state of each row on its own, with the other rows traced out';
+    advancedEl.appendChild(summary);
     const n = app.numQubits;
     if (typeof app.heavyReadoutsEnabled === 'function' && !app.heavyReadoutsEnabled()) {
       const note = el('div', 'state-note', `Reduced density matrices are off for ${n} qubits (slow). `);
       const btn = el('button', '', 'Compute now');
       btn.type = 'button';
+      btn.title = 'Compute the reduced density matrices now; this can be slow for many rows';
       btn.addEventListener('click', () => app.enableHeavyReadouts());
       note.appendChild(btn);
       advancedEl.appendChild(note);
       return;
     }
     const grid = el('div', 'state-rho');
-    for (const label of ['Row', 'ρ00', 'ρ11', 'Re ρ01', 'Im ρ01']) grid.appendChild(el('span', 'state-head', label));
+    const tips = { Row: 'Row index (q0 is the top row)', 'ρ00': 'Probability this row reads 0', 'ρ11': 'Probability this row reads 1', 'Re ρ01': 'Real part of the off-diagonal coherence', 'Im ρ01': 'Imaginary part of the off-diagonal coherence' };
+    for (const label of Object.keys(tips)) { const h = el('span', 'state-head', label); h.title = tips[label]; grid.appendChild(h); }
     for (let q = 0; q < n; q += 1) {
       const dm = app.densityMatrix(q);
       for (const v of [`q${q}`, dm.rho00.toFixed(4), dm.rho11.toFixed(4), dm.re01.toFixed(4), dm.im01.toFixed(4)]) grid.appendChild(el('span', '', v));

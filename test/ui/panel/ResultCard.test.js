@@ -27,7 +27,9 @@ test('header shows title, scope chip, Local/AI badge and the summary', () => {
 test('copy, re-run and dismiss buttons call their handlers', () => {
   const { c, calls } = card(result());
   const labels = c.el.children[0].children.filter((b) => b.tagName === 'button');
-  deepStrictEqual(labels.map((b) => b.title), ['Copy result', 'Run again', 'Dismiss']);
+  deepStrictEqual(labels.map((b) => b.attrs['aria-label']), ['Copy result', 'Run again', 'Dismiss']);
+  ok(labels.every((b) => b.title.length > 20 && b.title !== b.attrs['aria-label']));
+  ok(/again/.test(labels[1].title));
   for (const b of labels) b.fire('click');
   deepStrictEqual(calls, ['copy', 'rerun', 'dismiss']);
 });
@@ -80,4 +82,16 @@ test('update re-renders with pending and error states', () => {
   strictEqual(byClass(c.el, 'result-status')[0].textContent, 'Failed');
   ok(c.el.className.includes('result-error'));
   strictEqual(c.result.summary, 'boom');
+});
+
+test('action buttons show their optional title; chips and status explain themselves', () => {
+  const { c } = card(result({ actions: [{ label: 'Go', title: 'Jump there', run() {} }, { label: 'Plain', run() {} }] }));
+  const [go, plain] = byClass(c.el, 'result-action');
+  strictEqual(go.title, 'Jump there');
+  ok(!plain.title);
+  ok(byClass(c.el, 'result-scope')[0].title.length > 10);
+  ok(/Computed/.test(byClass(c.el, 'result-source')[0].title));
+  c.update(result({ source: 'ai', status: 'pending' }));
+  ok(/AI/.test(byClass(c.el, 'result-source')[0].title));
+  ok(byClass(c.el, 'result-status')[0].title.length > 5);
 });

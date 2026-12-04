@@ -1,5 +1,5 @@
 import { test } from 'node:test';
-import { strictEqual, deepStrictEqual, throws } from 'assert';
+import { strictEqual, deepStrictEqual, throws, ok } from 'assert';
 import { AnalysisRegistry } from '../../../src/ui/analysis/AnalysisRegistry.js';
 import { CommandRegistry } from '../../../src/ui/commands/CommandRegistry.js';
 import { Scope } from '../../../src/ui/analysis/Scope.js';
@@ -59,4 +59,21 @@ test('a null return means cancelled: no result, no command output', async () => 
   cmds.run('analyze.c', {});
   await new Promise((r) => setTimeout(r, 0));
   strictEqual(got.length, 0);
+});
+
+test('description passes through to get() and list()', () => {
+  const r = new AnalysisRegistry();
+  r.register({ id: 'a', title: 'A', description: 'Does A', run: async () => ({}) });
+  strictEqual(r.get('a').description, 'Does A');
+  strictEqual(r.list()[0].description, 'Does A');
+});
+
+test('every shipped analysis has a non-empty description', async () => {
+  const names = ['explain', 'explainAI', 'findStep', 'generate', 'influence', 'verify'];
+  for (const n of names) {
+    const mod = await import(`../../../src/ui/analysis/analyses/${n}Analysis.js`);
+    const a = mod[`${n}Analysis`];
+    ok(typeof a.description === 'string' && a.description.length > 20, n);
+    ok(!/wire/i.test(a.description), n);
+  }
 });

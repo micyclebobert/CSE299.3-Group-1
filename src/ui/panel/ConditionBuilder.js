@@ -50,16 +50,20 @@ export function ConditionBuilder({ doc = document, getNumQubits = () => 1, onSub
   root.setAttribute('aria-label', 'Condition builder');
   const kind = make('select', 'condition-kind');
   kind.setAttribute('aria-label', 'Condition type');
+  kind.title = 'What to test: a basis-state probability, the chance a row reads 1, row entanglement, or a step number';
   for (const k of kinds) { const o = make('option', '', KIND_LABELS[k]); o.value = k; kind.appendChild(o); }
   kind.value = kinds[0];
   const basis = make('input', 'condition-basis');
   basis.type = 'text';
   basis.setAttribute('aria-label', 'Basis state in binary');
+  basis.title = 'Basis state as binary digits, highest row first (q0 is the rightmost digit), one digit per row';
   const row = make('input', 'condition-row');
   row.type = 'number';
   row.setAttribute('aria-label', 'Row');
+  row.title = 'Row number; 0 is the top row';
   const op = make('select', 'condition-op');
   op.setAttribute('aria-label', 'Comparison');
+  op.title = 'Whether the value must be above or below the threshold';
   for (const [v, t] of [['>', 'is above'], ['<', 'is below']]) { const o = make('option', '', t); o.value = v; op.appendChild(o); }
   op.value = '>';
   const value = make('input', 'condition-value');
@@ -69,8 +73,10 @@ export function ConditionBuilder({ doc = document, getNumQubits = () => 1, onSub
   error.setAttribute('role', 'alert');
   const apply = make('button', 'condition-apply', applyLabel);
   apply.type = 'button';
+  apply.title = 'Check the condition and continue';
   const cancel = make('button', 'condition-cancel', 'Cancel');
   cancel.type = 'button';
+  cancel.title = 'Close this form without running';
   for (const e of [kind, basis, row, op, value, apply, cancel, error]) root.appendChild(e);
 
   const show = (el, on) => { el.style.display = on ? '' : 'none'; };
@@ -79,6 +85,7 @@ export function ConditionBuilder({ doc = document, getNumQubits = () => 1, onSub
     show(basis, k === 'basisProb');
     show(row, k === 'qubitP1' || k === 'entanglement');
     show(op, k !== 'step');
+    value.title = k === 'step' ? 'Step number: 0 is the initial state, 1 is after the first column' : k === 'entanglement' ? 'Linear entropy S_L threshold, 0 (not entangled) to 0.5 (maximally entangled)' : 'Probability threshold from 0 to 1';
     value.setAttribute('aria-label', k === 'step' ? 'Step' : k === 'entanglement' ? 'Linear entropy S_L between 0 and 0.5' : 'Value between 0 and 1');
     value.min = '0';
     value.max = k === 'entanglement' ? String(MAX_LINEAR_ENTROPY) : k === 'step' ? '' : '1';

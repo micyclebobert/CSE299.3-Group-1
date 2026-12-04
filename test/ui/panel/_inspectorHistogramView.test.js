@@ -46,7 +46,7 @@ function mockDom(dpr, cssW) {
     textAlign: '',
     fillStyle: '',
   };
-  const canvas = { width: 0, height: 0, style: {}, getContext: () => ctx, clientWidth: 0 };
+  const canvas = { width: 0, height: 0, style: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, getContext: () => ctx, clientWidth: 0 };
   function makeDiv() {
     const children = [];
     let ownText = '';
@@ -205,4 +205,15 @@ test('renderShots with a bound boundary step that has no state shows a message',
   } finally {
     restore();
   }
+});
+
+test('the histogram canvas explains bars, labels and that sampling does not collapse the state', () => {
+  const { canvas, restore } = mockDom(1, 400);
+  try {
+    const app = { shots: 100, sampleShots: () => new Map([[0, 100]]), ketLabels: () => ['|0>', '|1>'] };
+    const containerEl = { clientWidth: 400, children: [], appendChild(child) { this.children.push(child); return child; } };
+    initInspectorHistogramView(app, containerEl).renderShots();
+    ok(/100 shots/.test(canvas.title) && /does not collapse/.test(canvas.title));
+    strictEqual(canvas.attrs['aria-label'], canvas.title);
+  } finally { restore(); }
 });

@@ -18,7 +18,7 @@
   <header id="titlebar" class="titlebar">
     <span class="titlebar-brand">&#9670; SimQC</span>
     <span id="doc-name" class="doc-name titlebar-doc"></span>
-    <button type="button" id="titlebar-search" class="titlebar-search" data-command="palette.open" aria-label="Search commands">Search commands&hellip; <kbd>Ctrl+Shift+P</kbd></button>
+    <button type="button" id="titlebar-search" class="titlebar-search" data-command="palette.open" title="Open the command palette to search and run any command (Ctrl+Shift+P)" aria-label="Search commands">Search commands&hellip; <kbd>Ctrl+Shift+P</kbd></button>
   </header>
   <div id="workbench">
   <nav id="activity-bar" class="activity-bar" role="tablist" aria-orientation="vertical" aria-label="Side bar views"></nav>
@@ -47,9 +47,9 @@
       </div>
       <div class="toolbar" id="main-toolbar" role="toolbar" aria-label="Editor actions">
         <span class="panel-toggles" role="group" aria-label="Toggle panels">
-          <button class="panel-toggle selected" data-toggle="left" title="Toggle Gate Palette" aria-label="Toggle Gate Palette panel"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="pt-frame" x="1.5" y="2.5" width="13" height="11" rx="1.5"/><rect class="pt-fill" x="2.5" y="3.5" width="4" height="9"/></svg></button>
-          <button class="panel-toggle selected" data-toggle="bottom" title="Toggle Inspector" aria-label="Toggle Inspector panel"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="pt-frame" x="1.5" y="2.5" width="13" height="11" rx="1.5"/><rect class="pt-fill" x="2.5" y="8.5" width="11" height="4"/></svg></button>
-          <button class="panel-toggle selected" data-toggle="right" title="Toggle Details" aria-label="Toggle Details panel"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="pt-frame" x="1.5" y="2.5" width="13" height="11" rx="1.5"/><rect class="pt-fill" x="9.5" y="3.5" width="4" height="9"/></svg></button>
+          <button class="panel-toggle selected" data-toggle="left" title="Show or hide the side bar" aria-label="Toggle Gate Palette panel"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="pt-frame" x="1.5" y="2.5" width="13" height="11" rx="1.5"/><rect class="pt-fill" x="2.5" y="3.5" width="4" height="9"/></svg></button>
+          <button class="panel-toggle selected" data-toggle="bottom" title="Show or hide the bottom panel" aria-label="Toggle Inspector panel"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="pt-frame" x="1.5" y="2.5" width="13" height="11" rx="1.5"/><rect class="pt-fill" x="2.5" y="8.5" width="11" height="4"/></svg></button>
+          <button class="panel-toggle selected" data-toggle="right" title="Show or hide the details panel" aria-label="Toggle Details panel"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="pt-frame" x="1.5" y="2.5" width="13" height="11" rx="1.5"/><rect class="pt-fill" x="9.5" y="3.5" width="4" height="9"/></svg></button>
         </span>
         <span class="toolbar-group" role="group" aria-label="Run">
           <button id="btn-simulate" class="primary" title="Run the whole circuit and show the final state">Run to end</button>
@@ -58,25 +58,25 @@
         <span class="toolbar-sep" aria-hidden="true"></span>
         <span class="toolbar-group" role="group" aria-label="Qubits and columns">
           <button id="btn-add-row" title="Add a qubit row" aria-label="Add qubit">+ Qubit</button>
-          <button id="btn-remove-row" title="Remove the last qubit row" aria-label="Remove qubit">&minus; Qubit</button>
+          <button id="btn-remove-row" title="Remove the last qubit row; refused while a gate uses that row or when only one row is left" aria-label="Remove qubit">&minus; Qubit</button>
           <button id="btn-add-col" title="Add a column" aria-label="Add column">+ Column</button>
-          <button id="btn-remove-col" title="Remove the last column" aria-label="Remove column">&minus; Column</button>
+          <button id="btn-remove-col" title="Remove the last column and any gates in it; Undo restores it" aria-label="Remove column">&minus; Column</button>
         </span>
         <span class="toolbar-sep" aria-hidden="true"></span>
         <span class="toolbar-group" role="group" aria-label="File and history">
           <button id="btn-new-circuit" title="Start a new circuit (prompts to save the current one)">New</button>
-          <button id="btn-save-circuit" title="Save as a subcircuit (Ctrl+S)">Save</button>
+          <button id="btn-save-circuit" title="Save the circuit to the Library, or update the subcircuit being edited. Asks for a name the first time; an empty circuit is refused">Save</button>
           <button id="btn-undo" class="icon-btn" title="Undo" aria-label="Undo">↶</button>
           <button id="btn-redo" class="icon-btn" title="Redo" aria-label="Redo">↷</button>
         </span>
         <span class="toolbar-sep" aria-hidden="true"></span>
         <span class="toolbar-group" role="group" aria-label="Clear and theme">
-          <button id="btn-clear" class="danger" title="Clear Circuit" aria-label="Clear circuit">Clear</button>
+          <button id="btn-clear" class="danger" title="Remove every gate and column (qubit rows are kept); Undo restores them" aria-label="Clear circuit">Clear</button>
           <button id="btn-theme" class="theme-toggle icon-btn" title="Toggle light/dark theme" aria-label="Toggle light/dark theme">◐</button>
         </span>
         <span class="zoom-controls" role="group" aria-label="Zoom">
           <button type="button" id="btn-zoom-out" class="icon-btn" aria-label="Zoom out">&minus;</button>
-          <span id="zoom-readout" class="zoom-readout" aria-live="polite">100%</span>
+          <span id="zoom-readout" class="zoom-readout" aria-live="polite" title="Current canvas zoom">100%</span>
           <button type="button" id="btn-zoom-in" class="icon-btn" aria-label="Zoom in">+</button>
           <button type="button" id="btn-zoom-reset" class="icon-btn" aria-label="Reset zoom">1:1</button>
         </span>
@@ -85,7 +85,7 @@
       </div>
       <div class="editor-body" id="editor-body" role="tabpanel" aria-label="Circuit editor">
         <div class="editor-scroll" id="editor-scroll">
-          <canvas id="circuit" role="application" aria-label="Quantum circuit editor canvas. Arrow keys move the cursor." aria-describedby="canvas-live" tabindex="0" title="Quantum circuit grid: select a gate in the palette, then click a cell to place it. Drag a placed gate to move it; arrow keys move the cursor.">Your browser does not support the HTML canvas element, which is required for the circuit editor.</canvas>
+          <canvas id="circuit" role="application" aria-label="Quantum circuit editor canvas. Arrow keys move the cursor." aria-describedby="canvas-live" tabindex="0" title="Circuit grid: click a cell to place the armed gate (pick one in the palette). Drag a placed gate to move it; right-click for the context menu. Arrow keys move the cursor and Enter places the armed gate">Your browser does not support the HTML canvas element, which is required for the circuit editor.</canvas>
         </div>
         <div id="canvas-live" class="sr-only" role="status" aria-live="polite"></div>
         <div id="tab-welcome" class="tab-content welcome" role="tabpanel" aria-label="Welcome" tabindex="0"></div>
@@ -101,12 +101,12 @@
       <button type="button" class="panel-toggle panel-expand" data-toggle="bottom" title="Expand bottom panel" aria-label="Expand bottom panel">&#9652;</button>
       <div class="panel-head">
         <div class="tab-strip" id="tab-strip" role="tablist" aria-label="Bottom panel tabs">
-          <button class="tab active" data-tab="state" id="tabbtn-state" role="tab" aria-selected="true" aria-controls="tab-state" tabindex="0">State</button>
-          <button class="tab" data-tab="bloch" id="tabbtn-bloch" role="tab" aria-selected="false" aria-controls="tab-bloch" tabindex="-1">Bloch Spheres</button>
-          <button class="tab" data-tab="shots" id="tabbtn-shots" role="tab" aria-selected="false" aria-controls="tab-shots" tabindex="-1">Shots</button>
-          <button class="tab" data-tab="output" id="tabbtn-output" role="tab" aria-selected="false" aria-controls="tab-output" tabindex="-1">Output</button>
-          <button class="tab" data-tab="code" id="tabbtn-code" role="tab" aria-selected="false" aria-controls="tab-code" tabindex="-1">Code</button>
-          <button class="tab" data-tab="insights" id="tabbtn-insights" role="tab" aria-selected="false" aria-controls="tab-insights" tabindex="-1">Insights</button>
+          <button class="tab active" data-tab="state" id="tabbtn-state" role="tab" aria-selected="true" aria-controls="tab-state" tabindex="0" title="Basis states and their amplitudes at the current debugger step">State</button>
+          <button class="tab" data-tab="bloch" id="tabbtn-bloch" role="tab" aria-selected="false" aria-controls="tab-bloch" tabindex="-1" title="One Bloch sphere per qubit row at the current step (computed on demand)">Bloch Spheres</button>
+          <button class="tab" data-tab="shots" id="tabbtn-shots" role="tab" aria-selected="false" aria-controls="tab-shots" tabindex="-1" title="Histogram of sampled measurement outcomes at the current step">Shots</button>
+          <button class="tab" data-tab="output" id="tabbtn-output" role="tab" aria-selected="false" aria-controls="tab-output" tabindex="-1" title="Log of status messages and errors, with timestamps">Output</button>
+          <button class="tab" data-tab="code" id="tabbtn-code" role="tab" aria-selected="false" aria-controls="tab-code" tabindex="-1" title="Circuit JSON, share and import, and the exported code">Code</button>
+          <button class="tab" data-tab="insights" id="tabbtn-insights" role="tab" aria-selected="false" aria-controls="tab-insights" tabindex="-1" title="Analyses of the selected rows and columns, or of the whole circuit, at the current step">Insights</button>
         </div>
       </div>
       <div id="tab-state" class="tab-content active" role="tabpanel" aria-labelledby="tabbtn-state" tabindex="0">
@@ -116,9 +116,9 @@
       <div id="tab-shots" class="tab-content" role="tabpanel" aria-labelledby="tabbtn-shots" tabindex="0">
         <div class="toolbar">
           <label for="shots-input" class="toolbar-label">Shots:</label>
-          <input id="shots-input" type="number" value="1024" min="1" aria-label="Number of shots for sampling">
-          <button id="btn-sample" title="Draw fresh samples at the current step">Sample</button>
-          <button id="btn-measure-once" title="Collapse a copy of the state once and log the outcome">Measure once</button>
+          <input id="shots-input" type="number" value="1024" min="1" aria-label="Number of shots for sampling" title="Number of shots, 1 to 100000 (decimals round down). Applies on Enter or when you leave the box; out-of-range values are refused">
+          <button id="btn-sample" title="Draw a new set of shots at the current step; the state is not changed">Sample</button>
+          <button id="btn-measure-once" title="Take one measurement at the current step and log it; the shown state is not collapsed">Measure once</button>
         </div>
         <div id="measure-log" class="measure-log" aria-live="polite"></div>
         <div id="shots-histogram"></div>
@@ -130,35 +130,35 @@
 
       <div id="tab-code" class="tab-content" role="tabpanel" aria-labelledby="tabbtn-code" tabindex="0">
         <details class="section" open>
-          <summary>Circuit JSON</summary>
+          <summary title="Show or hide the Circuit JSON editor and its buttons">Circuit JSON</summary>
           <div class="toolbar">
-            <button id="btn-copy">Copy JSON</button>
-            <button id="btn-import">Import JSON</button>
-            <button id="btn-export">Download JSON</button>
-            <button id="btn-share">Share URL</button>
+            <button id="btn-copy" title="Copy the Circuit JSON text to the clipboard">Copy JSON</button>
+            <button id="btn-import" title="Replace the circuit with the JSON in the Circuit JSON box; invalid JSON is reported in the status line">Import JSON</button>
+            <button id="btn-export" title="Download the circuit as circuit.simqc.json">Download JSON</button>
+            <button id="btn-share" title="Generate a link that reopens this circuit, shown in the Shareable URL field">Share URL</button>
           </div>
-          <textarea id="code-view" spellcheck="false" aria-label="Canonical circuit JSON editor">{}</textarea>
+          <textarea id="code-view" spellcheck="false" aria-label="Canonical circuit JSON editor" title="Canonical circuit JSON. Enter applies it; Shift+Enter inserts a new line">{}</textarea>
           <div id="code-error" class="code-error" role="alert" hidden></div>
           <div class="note">Canonical SimQC v1 JSON. Edit and press Enter to apply. Errors appear here and in the Output tab.</div>
           <div id="copy-feedback" class="copy-feedback"></div>
         </details>
         <details class="section" open>
-          <summary>Share and import</summary>
+          <summary title="Show or hide the shareable link and file import">Share and import</summary>
           <div class="share-row">
             <label for="share-url">Shareable URL:</label>
-            <input id="share-url" type="text" readonly placeholder="Shareable URL appears here" aria-label="Shareable URL">
-            <button id="btn-copy-share-url">Copy</button>
+            <input id="share-url" type="text" readonly placeholder="Shareable URL appears here" aria-label="Shareable URL" title="Read-only link that reopens this circuit">
+            <button id="btn-copy-share-url" title="Copy the Shareable URL to the clipboard">Copy</button>
           </div>
           <div class="import-row">
             <label for="file-picker">Import from file:</label>
-            <input id="file-picker" type="file" accept=".json" aria-label="Import circuit JSON file">
-            <button id="btn-import-file">Import File</button>
+            <input id="file-picker" type="file" accept=".json" aria-label="Import circuit JSON file" title="Circuit JSON file to load; Import File replaces the circuit with it">
+            <button id="btn-import-file" title="Replace the circuit with the chosen file">Import File</button>
           </div>
           <div id="import-feedback" class="copy-feedback"></div>
         </details>
         <details class="section">
-          <summary>Exported code</summary>
-          <textarea id="exported-code-view" spellcheck="false" aria-label="Exported circuit code">{}</textarea>
+          <summary title="Show or hide the generated code listing">Exported code</summary>
+          <textarea id="exported-code-view" spellcheck="false" aria-label="Exported circuit code" title="Generated listing of the circuit; editing it does not change the circuit">{}</textarea>
           <div class="note">Exported code view of the current circuit.</div>
         </details>
       </div>
@@ -171,18 +171,18 @@
   </div>
   <footer id="statusbar" class="statusbar" aria-label="Status bar"></footer>
   </div>
-  <div id="status" class="status" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div id="status" class="status" role="status" aria-live="polite" aria-atomic="true" title="Click to dismiss; hovering or focusing keeps it open"></div>
 
   <dialog id="save-dialog" class="save-dialog" aria-labelledby="save-dialog-title">
     <form method="dialog">
       <div class="panel-title" id="save-dialog-title">Save circuit</div>
       <p class="muted" id="save-dialog-message"></p>
-      <div class="field"><label for="save-dialog-name" class="toolbar-label">Name:</label><input id="save-dialog-name" type="text" autocomplete="off" placeholder="e.g. My Oracle"></div>
+      <div class="field"><label for="save-dialog-name" class="toolbar-label">Name:</label><input id="save-dialog-name" type="text" autocomplete="off" placeholder="e.g. My Oracle" title="Name to save under"></div>
       <div id="save-dialog-error" class="copy-feedback" aria-live="polite"></div>
       <div class="row dialog-actions">
-        <button value="save" id="save-dialog-save" class="selected">Save</button>
-        <button value="discard" id="save-dialog-discard">Discard</button>
-        <button value="cancel" formnovalidate>Cancel</button>
+        <button value="save" id="save-dialog-save" class="selected" title="Save under this name (Enter also saves); asks before overwriting an existing item">Save</button>
+        <button value="discard" id="save-dialog-discard" title="Discard the unsaved changes and continue; only offered when unsaved work would be lost">Discard</button>
+        <button value="cancel" formnovalidate title="Close this dialog without changing anything">Cancel</button>
       </div>
     </form>
   </dialog>

@@ -17,3 +17,12 @@ test('elementFactory sets class and text; labelled wraps a control; paneShell ad
   strictEqual(pane.el.children[1], pane.body);
   strictEqual(byClass(pane.el, 'insights-pane-body').length, 1);
 });
+
+test('titled sets the tooltip, returns the element and ignores empty text', async () => {
+  const { titled } = await import('../../../src/ui/panel/_domHelpers.js');
+  const e = elementFactory(fakeDoc())('p');
+  strictEqual(titled(e, 'Hello'), e);
+  strictEqual(e.title, 'Hello');
+  strictEqual(titled(e, '').title, 'Hello');
+  strictEqual(titled(e, undefined).title, 'Hello');
+});

@@ -26,6 +26,17 @@ test('tooltips include the shortcut and bound buttons run the command', () => {
   strictEqual(commandButtonTitle(reg, reg.get('plain')), 'Plain');
 });
 
+test('an authored title is kept and gets the shortcut appended once', () => {
+  const reg = new CommandRegistry();
+  reg.register({ id: 'run', title: 'Simulate', buttonId: 'r', keybinding: 'Ctrl+Enter', run() {} });
+  const el = button();
+  el.title = 'Run the whole circuit and show the final state';
+  const doc = { getElementById: () => el };
+  bindCommandButtons(reg, doc);
+  bindCommandButtons(reg, doc);
+  strictEqual(el.title, 'Run the whole circuit and show the final state (Ctrl+Enter)');
+});
+
 test('data-command elements run their registered command on click', () => {
   const reg = new CommandRegistry();
   let runs = 0;

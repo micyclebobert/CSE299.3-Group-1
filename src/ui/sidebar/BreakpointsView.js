@@ -25,9 +25,9 @@ export function BreakpointsView(rootEl, app, { doc = document } = {}) {
     return b;
   };
   const toolbar = make('div', 'breakpoint-toolbar');
-  const add = button('btn-add-conditional-breakpoint', 'Add conditional…', 'Break when a condition on the state holds', () => openBuilder());
-  const toggleAll = button('btn-toggle-all-breakpoints', 'Disable all', 'Disable or enable every breakpoint', () => { app.setAllBreakpointsEnabled(!allEnabled()); });
-  const clear = button('btn-clear-breakpoints', 'Remove all', 'Remove every breakpoint', () => { app.clearAllBreakpoints(); app.notify(); });
+  const add = button('btn-add-conditional-breakpoint', 'Add conditional…', 'Pause the run when a condition on the state holds, for example a row being |1⟩', () => openBuilder());
+  const toggleAll = button('btn-toggle-all-breakpoints', 'Disable all', 'Disable every breakpoint without removing them', () => { app.setAllBreakpointsEnabled(!allEnabled()); });
+  const clear = button('btn-clear-breakpoints', 'Remove all', 'Remove every breakpoint; this cannot be undone', () => { app.clearAllBreakpoints(); app.notify(); });
   for (const b of [add, toggleAll, clear]) toolbar.appendChild(b);
   const host = make('div', 'breakpoint-builder');
   host.style.display = 'none';
@@ -54,12 +54,14 @@ export function BreakpointsView(rootEl, app, { doc = document } = {}) {
     check.type = 'checkbox';
     check.checked = bp.enabled;
     check.setAttribute('aria-label', `Enable ${bp.label}`);
+    check.title = bp.enabled ? 'Untick to ignore this breakpoint without removing it' : 'Tick to enable this breakpoint again';
     check.addEventListener('change', () => { app.setBreakpointEnabled(bp.id, !bp.enabled); });
     const label = make('span', 'breakpoint-label', bp.label);
+    label.title = 'Jump the debugger to this breakpoint (needs a debug run in progress)';
     label.addEventListener('click', () => { app.seekToBreakpoint(bp.id); });
     const remove = make('button', 'breakpoint-remove', '×');
     remove.type = 'button';
-    remove.title = 'Remove breakpoint';
+    remove.title = `Remove breakpoint ${bp.label}`;
     remove.setAttribute('aria-label', `Remove ${bp.label}`);
     remove.addEventListener('click', () => { app.removeBreakpointById(bp.id); });
     for (const e of [check, label, remove]) r.appendChild(e);
@@ -76,6 +78,7 @@ export function BreakpointsView(rootEl, app, { doc = document } = {}) {
     if (items.length === 0) list.appendChild(make('div', 'breakpoint-empty', 'No breakpoints. Click the strip above a column number to add one, or use "Add conditional…".'));
     for (const bp of items) list.appendChild(row(bp));
     toggleAll.textContent = items.length > 0 && allEnabled() ? 'Disable all' : 'Enable all';
+    toggleAll.title = toggleAll.textContent === 'Disable all' ? 'Disable every breakpoint without removing them' : 'Enable every breakpoint';
     toggleAll.disabled = items.length === 0;
     clear.disabled = items.length === 0;
   }

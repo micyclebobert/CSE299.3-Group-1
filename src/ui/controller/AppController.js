@@ -15,6 +15,7 @@ import { AppControllerDetails } from './AppControllerDetails.js';
 import { AppControllerSelection } from './AppControllerSelection.js';
 import { Toast } from '../shell/Toast.js';
 import { decoratePaletteButton } from '../sidebar/_paletteButton.js';
+import { paletteTooltip } from '../sidebar/paletteTooltip.js';
 export class AppController {
   // Properties prefixed with `_` are private and must not be accessed directly
   // from browser views or tests. Use the public getters below instead.
@@ -230,6 +231,7 @@ export class AppController {
         h.setAttribute('role', 'button');
         h.setAttribute('tabindex', '0');
         h.setAttribute('aria-expanded', String(!collapsed));
+        h.setAttribute('title', `${collapsed ? 'Expand' : 'Collapse'} the ${category} gates (Enter or Space also toggles)`);
       }
       h.dataset.category = category;
       const label = document.createElement('span');
@@ -258,17 +260,10 @@ export class AppController {
       for (const entry of entries) {
         const btn = document.createElement('button');
         decoratePaletteButton(btn, entry);
-        btn.title = `${entry.category} \u2022 arity ${entry.arity}${
-          entry.parameterized ? ` \u2022 \u03b8=${entry.defaultTheta.toFixed(2)}rad` : ''
-        }`;
+        btn.title = paletteTooltip(entry, this._gateInfo);
         btn.dataset.name = entry.name;
         if (this._selectedEntry && this._selectedEntry.name === entry.name && btn.classList) btn.classList.add('selected');
-        if (entry.builtin) btn.title = `${entry.label} \u2022 ${entry.arity} rows \u2022 built-in, double-click to edit a copy`;
-        if (entry.disabled) {
-          btn.disabled = true;
-          btn.title = `${entry.label} \u2022 unavailable: it would contain the subcircuit being edited`;
-        }
-        if (entry.user) btn.title = `${entry.label} \u2022 ${entry.arity} rows \u2022 double-click to edit, right-click or Delete key to delete`;
+        if (entry.disabled) btn.disabled = true;
         row.appendChild(btn);
       }
       group.appendChild(row);

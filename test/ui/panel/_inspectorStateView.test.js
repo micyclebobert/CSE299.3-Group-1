@@ -87,3 +87,20 @@ test('without an inspector source the table says readouts are unavailable', () =
   ok(textOf(root).includes('State readouts unavailable (inspector module not loaded)'));
   ok(!textOf(root).includes('No basis states match'));
 });
+
+test('controls, magnitude bars, rows and density-matrix headers carry accurate tooltips', () => {
+  const { app } = appWith(bell);
+  const root = makeEl('div');
+  initInspectorStateView(app, root, { doc }).renderState();
+  const titles = [];
+  const walk = (e) => { if (e.title) titles.push(e.title); for (const c of e.children ?? []) walk(c); };
+  walk(root);
+  const has = (re) => titles.some((t) => re.test(t));
+  ok(has(/1e-9/), 'hide threshold');
+  ok(has(/10 matches/), 'filter rule');
+  ok(has(/rightmost bit/), 'bit order chip');
+  ok(has(/Magnitude \|α\| = 0\.7071/), 'bar value');
+  ok(has(/phase angle/), 'phase disc');
+  ok(has(/traced out/), 'density matrix summary');
+  ok(has(/off-diagonal/), 'rho01 headers');
+});

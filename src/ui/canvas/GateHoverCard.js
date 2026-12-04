@@ -18,6 +18,7 @@ export class GateHoverCard {
     this._setTimer = setTimer;
     this._clearTimer = clearTimer;
     this._timer = null;
+    this._context = null;
     this._key = null;
     this._el = doc.createElement('div');
     this._el.className = 'gate-hover-card';
@@ -30,7 +31,13 @@ export class GateHoverCard {
     this._theta.className = 'gate-hover-theta';
     this._el.appendChild(this._title);
     this._el.appendChild(this._body);
+    this._lines = doc.createElement('div');
+    this._lines.className = 'gate-hover-lines';
+    this._hint = doc.createElement('div');
+    this._hint.className = 'gate-hover-hint';
     this._el.appendChild(this._theta);
+    this._el.appendChild(this._lines);
+    this._el.appendChild(this._hint);
     if (doc.body) doc.body.appendChild(this._el);
   }
 
@@ -39,7 +46,7 @@ export class GateHoverCard {
 
   // Called on every pointer move over a gate; the card appears once the pointer rests on the same gate.
   // `anchor` ({left, top, right, bottom} in client pixels) is the hovered gate box the card must not cover.
-  point(gate, key, clientX, clientY, anchor = null) {
+  point(gate, key, clientX, clientY, anchor = null, context = null) {
     if (!gate) { this.hide(); return; }
     if (key === this._key) {
       if (this.visible && !anchor) this._place(clientX, clientY);
@@ -48,6 +55,7 @@ export class GateHoverCard {
     this.hide();
     this._key = key;
     this._anchor = anchor;
+    this._context = context;
     this._timer = this._setTimer(() => { this._timer = null; this._show(gate, clientX, clientY); }, this._delayMs);
   }
 
@@ -58,12 +66,17 @@ export class GateHoverCard {
   }
 
   _show(gate, clientX, clientY) {
-    const info = gate.legend || gateHoverInfo(gate, this._gateInfo);
+    const info = gate.legend || gateHoverInfo(gate, this._gateInfo, this._context);
     if (!info) return;
     this._title.textContent = info.title;
     this._body.textContent = info.description;
     this._theta.textContent = info.theta === null ? '' : formatTheta(info.theta);
     this._theta.style.display = info.theta === null ? 'none' : 'block';
+    const lines = info.lines ?? [];
+    this._lines.textContent = lines.join('\n');
+    this._lines.style.display = lines.length ? 'block' : 'none';
+    this._hint.textContent = info.hint ?? '';
+    this._hint.style.display = info.hint ? 'block' : 'none';
     this._el.style.display = 'block';
     this._place(clientX, clientY);
   }

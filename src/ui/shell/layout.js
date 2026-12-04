@@ -16,6 +16,7 @@ export function adaptiveBottomHeight(appHeight) {
   return Math.max(BOTTOM_MIN, Math.min(wanted, Math.round(appHeight * 0.5)));
 }
 
+const SASH_HINT = (what) => `Drag to resize the ${what}. Arrow keys nudge it (Shift for bigger steps); Home and End jump to its limits`;
 const setAttr = (el, name, value) => { if (el && typeof el.setAttribute === 'function') el.setAttribute(name, String(value)); };
 const COLLAPSIBLE = new Set([PANEL_LEFT, PANEL_RIGHT, PANEL_BOTTOM]);
 
@@ -145,10 +146,11 @@ export function layout({ app, panelModel, renderInspector, onLayout }) {
 
   // One drag-to-resize binding per splitter. Capture is taken on pointerdown and released
   // with the same pointer id, so unrelated clicks never touch pointer capture.
-  function bindResize(handleId, { regionId, axis, dimension, direction, min, max, fallback, label }) {
+  function bindResize(handleId, { regionId, axis, dimension, direction, min, max, fallback, label, hint }) {
     const handle = document.getElementById(handleId);
     if (!handle) return;
     setAttr(handle, 'aria-label', label);
+    setAttr(handle, 'title', hint);
     setAttr(handle, 'aria-valuemin', min);
     setAttr(handle, 'aria-valuemax', max);
     const current = () => { const region = panelModel.getRegion(regionId); return region ? region.rect[sizeKey] : fallback; };
@@ -192,9 +194,9 @@ export function layout({ app, panelModel, renderInspector, onLayout }) {
     window.addEventListener('pointercancel', end);
   }
 
-  bindResize('resize-left-main', { regionId: 'left', axis: 'x', dimension: 'width', direction: 1, min: 120, max: 500, fallback: 260, label: 'Resize side bar' });
-  bindResize('resize-main-right', { regionId: 'right', axis: 'x', dimension: 'width', direction: -1, min: 120, max: 500, fallback: 260, label: 'Resize details panel' });
-  bindResize('resize-main-bottom', { regionId: 'bottom', axis: 'y', dimension: 'height', direction: -1, min: 80, max: 520, fallback: 260, label: 'Resize bottom panel' });
+  bindResize('resize-left-main', { regionId: 'left', axis: 'x', dimension: 'width', direction: 1, min: 120, max: 500, fallback: 260, label: 'Resize side bar', hint: SASH_HINT('side bar') });
+  bindResize('resize-main-right', { regionId: 'right', axis: 'x', dimension: 'width', direction: -1, min: 120, max: 500, fallback: 260, label: 'Resize details panel', hint: SASH_HINT('details panel') });
+  bindResize('resize-main-bottom', { regionId: 'bottom', axis: 'y', dimension: 'height', direction: -1, min: 80, max: 520, fallback: 260, label: 'Resize bottom panel', hint: SASH_HINT('bottom panel') });
 
   // Narrow screens: a drawer closes when the editor is used (so an armed gate can be placed right away).
   const editorBody = document.getElementById('editor-body');

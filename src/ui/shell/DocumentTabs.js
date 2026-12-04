@@ -20,6 +20,13 @@ export function DocumentTabs(stripEl, { doc = document, library, breadcrumbEl = 
   const current = () => (library ? library.documentInfo() : { name: 'Untitled', dirty: false });
   const model = () => documentTabsModel({ ...state, current: current() });
 
+  // Titles say what a click does: parent tabs return to that circuit (after the unsaved-work prompt).
+  function tabTitle(tab) {
+    if (tab.id === WELCOME_TAB) return 'Start page: new circuit, examples, recent circuits and walkthroughs';
+    if (parseParentTab(tab.id) !== null) return `Parent circuit ${tab.label}: click to return to it (asks to save unsaved changes first)`;
+    return tab.closable ? `Subcircuit ${tab.label} being edited` : `The circuit you are editing: ${tab.label}`;
+  }
+
   function build(tab) {
     const btn = doc.createElement('button');
     btn.className = `tab${tab.active ? ' active' : ''}`;
@@ -30,6 +37,7 @@ export function DocumentTabs(stripEl, { doc = document, library, breadcrumbEl = 
     btn.setAttribute('aria-controls', tab.id === WELCOME_TAB ? 'tab-welcome' : 'editor-body');
     const label = doc.createElement('span');
     label.textContent = tab.label;
+    btn.title = tabTitle(tab);
     btn.appendChild(label);
     if (tab.dirty) {
       const dot = doc.createElement('span');
@@ -44,6 +52,7 @@ export function DocumentTabs(stripEl, { doc = document, library, breadcrumbEl = 
       close.dataset.close = tab.id;
       close.setAttribute('role', 'button');
       close.setAttribute('aria-label', `Close ${tab.label}`);
+      close.title = tab.id === DOC_TAB ? `Close ${tab.label} and return to the parent circuit` : `Close ${tab.label}`;
       close.textContent = '×';
       btn.appendChild(close);
     }

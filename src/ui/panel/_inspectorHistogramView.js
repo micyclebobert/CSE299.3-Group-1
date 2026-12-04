@@ -110,6 +110,9 @@ export function initInspectorHistogramView(app, containerEl) {
     canvas.style.margin = '2px auto';
     canvas.style.width = drawW + 'px';
     canvas.style.height = CSS_H + 'px';
+    const hint = `Histogram of sampled outcomes: bar height = how many of the ${shots} shots gave each outcome, labelled |q_{n-1}…q_0⟩ with q0 the rightmost bit. Sampling does not collapse the state`;
+    canvas.title = hint;
+    canvas.setAttribute('aria-label', hint);
     histEl.appendChild(canvas);
     const ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

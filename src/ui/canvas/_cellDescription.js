@@ -20,6 +20,8 @@ export function describeCell(circuit, cell, gateInfo) {
   const where = `Column ${cell.column + 1}, qubit row ${cell.row}`;
   const column = circuit.columns[cell.column];
   const gate = column ? column.gates.find((g) => occupies(g, cell.row)) : null;
-  return gate ? `${where}: ${describeGate(Array.isArray(gate.controls) ? gate : { controls: [], ...gate }, gateInfo)}.` : `${where}: empty.`;
+  const ctl = gate && (gate.controls ?? []).find((c) => c.row === cell.row);
+  const role = ctl ? ` (${ctl.on === false ? 'anti-control' : 'control'} dot here)` : '';
+  return gate ? `${where}${role}: ${describeGate(Array.isArray(gate.controls) ? gate : { controls: [], ...gate }, gateInfo)}.` : `${where}: empty.`;
 }
 

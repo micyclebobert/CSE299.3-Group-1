@@ -14,6 +14,7 @@ export function ExamplesView(root, examples, { doc = document, onOpen } = {}) {
   search.className = 'examples-search';
   search.placeholder = 'Filter examples…';
   search.setAttribute('aria-label', 'Filter examples');
+  search.title = 'Filter by title, description or tag';
   const list = doc.createElement('div');
   list.className = 'examples-list';
   list.setAttribute('role', 'list');

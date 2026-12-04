@@ -77,6 +77,7 @@ export function blochGridView(app, defaultEl, { doc = typeof document === 'undef
       canvas.style.width = `${size}px`;
       canvas.style.height = `${size}px`;
       canvas.setAttribute('aria-label', `Bloch sphere for q${q}; drag to rotate`);
+      canvas.title = `Row q${q} on its own: the arrow is its reduced Bloch vector, and a short arrow means it is entangled with other rows. Drag to rotate all spheres together`;
       bindDrag(canvas);
       const caption = el('div', 'bloch-caption');
       cellEl.appendChild(canvas);
@@ -125,6 +126,7 @@ export function blochGridView(app, defaultEl, { doc = typeof document === 'undef
       const note = el('div', 'state-note', `Bloch spheres are off for ${n} qubits (slow). `);
       const btn = el('button', '', 'Compute now');
       btn.type = 'button';
+      btn.title = 'Compute the Bloch spheres now; this can be slow for many rows';
       btn.addEventListener('click', () => app.enableHeavyReadouts());
       note.appendChild(btn);
       gridEl.appendChild(note);

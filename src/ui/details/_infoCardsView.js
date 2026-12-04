@@ -52,6 +52,7 @@ export function renderRowCard(root, model, { doc }) {
   canvas.style.width = `${SPHERE_SIZE}px`;
   canvas.style.height = `${SPHERE_SIZE}px`;
   canvas.setAttribute('aria-label', `Bloch sphere for ${model.title}`);
+  canvas.title = 'Bloch sphere: the arrow points up for |0⟩ and down for |1⟩; a short arrow means this row is entangled with others or mixed';
   const ctx = canvas.getContext('2d');
   if (ctx) { if (ctx.setTransform) ctx.setTransform(dpr, 0, 0, dpr, 0, 0); paintBlochSphere(ctx, { size: SPHERE_SIZE, vector: model.bloch, entropy: model.entropy }); }
   const odds = section(doc, 'Measurement odds', 'probability');

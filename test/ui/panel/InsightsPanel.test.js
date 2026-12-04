@@ -72,7 +72,7 @@ test('hovering a card highlights its rows/columns; dismissing clears the highlig
   const card = byClass(panel.results, 'result-card')[0];
   card.fire('mouseenter');
   deepStrictEqual(log.highlights.at(-1), { rows: [0], columns: [1] });
-  const dismiss = byClass(card, 'result-btn').find((b) => b.title === 'Dismiss');
+  const dismiss = byClass(card, 'result-btn').find((b) => b.attrs['aria-label'] === 'Dismiss');
   dismiss.fire('click');
   strictEqual(log.highlights.at(-1), null);
   strictEqual(panel.entries.length, 0);
@@ -83,7 +83,7 @@ test('copy writes the result text; re-run replaces the card in place', async () 
   const { panel, log } = setup();
   await panel.run('local');
   const card = byClass(panel.results, 'result-card')[0];
-  const btn = (t) => byClass(card, 'result-btn').find((b) => b.title === t);
+  const btn = (t) => byClass(card, 'result-btn').find((b) => b.attrs['aria-label'] === t);
   btn('Copy result').fire('click');
   await tick();
   ok(log.copied[0].startsWith('Local one ('));
@@ -228,4 +228,15 @@ test('the generate pane appears only when Generate circuit applies', () => {
   strictEqual(withGen.panel.generatePane.style.display, '');
   const without = setup();
   strictEqual(without.panel.generatePane.style.display, 'none');
+});
+
+test('scope chip and enabled analysis buttons get tooltips; disabled AI buttons keep the no-model hint', async () => {
+  const { panel } = setup({ analyses: [
+    { id: 'local', title: 'Local one', description: 'Does the local thing', run: async () => ({}) },
+    { id: 'ai', title: 'AI one', needsAI: true, description: 'Does the AI thing', run: async () => ({}) },
+  ] });
+  ok(/selected/.test(panel.scopeChip.title));
+  const [local, ai] = panel.actions.children;
+  strictEqual(local.title, 'Does the local thing');
+  ok(ai.disabled && /No model/.test(ai.title));
 });

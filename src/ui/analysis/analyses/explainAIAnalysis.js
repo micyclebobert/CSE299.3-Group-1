@@ -13,6 +13,7 @@ import { columnGroups, scopedGroups, stateAfter } from '../_analysisSupport.js';
 export const explainAIAnalysis = Object.freeze({
   id: 'explainAI',
   title: 'Explain with AI',
+  description: 'Ask the selected AI model to explain the columns in scope. Sends the gate list plus the top basis states (probability, phase) and per-row entanglement after each column; the exact prompt is shown in the result',
   needsAI: true,
   applicable: (scope, ctx) => scope.numColumns > 0 && !!ctx.app && !!ctx.ai?.Explainer && !!ctx.ai?.SparseSummary,
   async run(scope, ctx) {

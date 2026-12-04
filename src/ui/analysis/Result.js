@@ -5,7 +5,7 @@
 // text (string), items (string[]) or table ({columns:string[], rows:string[][]}).
 //   { id, title, scopeText, source:'local'|'ai', status:'ok'|'error'|'pending',
 //     summary, sections:[{heading, text|items|table, collapsed?}], highlights:{rows,columns},
-//     actions:[{label, run:()=>void}] }  (actions are buttons on the result card)
+//     actions:[{label, title?, run:()=>void}] }  (actions are buttons on the result card)
 // =============================================================================
 
 const SOURCES = ['local', 'ai'];
@@ -42,7 +42,7 @@ export const Result = Object.freeze({
       summary: str(r.summary),
       sections: (Array.isArray(r.sections) ? r.sections : []).map(normalizeSection).filter(Boolean),
       highlights: { rows: ints(highlights.rows), columns: ints(highlights.columns) },
-      actions: (Array.isArray(r.actions) ? r.actions : []).filter((a) => a && typeof a.label === 'string' && typeof a.run === 'function').map((a) => ({ label: a.label, run: a.run })),
+      actions: (Array.isArray(r.actions) ? r.actions : []).filter((a) => a && typeof a.label === 'string' && typeof a.run === 'function').map((a) => (typeof a.title === 'string' && a.title ? { label: a.label, title: a.title, run: a.run } : { label: a.label, run: a.run })),
     };
   },
 

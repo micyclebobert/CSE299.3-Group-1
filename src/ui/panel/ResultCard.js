@@ -10,6 +10,7 @@
 // =============================================================================
 
 import { renderMarkdown } from './_markdownPreview.js';
+import { titled } from './_domHelpers.js';
 
 function hasHighlights(result) {
   return result.highlights.rows.length + result.highlights.columns.length > 0;
@@ -25,10 +26,10 @@ export function ResultCard(result, { doc = document, onDismiss = () => {}, onRer
     if (text !== undefined) e.textContent = text;
     return e;
   };
-  const iconButton = (glyph, label, handler) => {
+  const iconButton = (glyph, label, tip, handler) => {
     const b = make('button', 'icon-btn result-btn', glyph);
     b.type = 'button';
-    b.title = label;
+    b.title = tip;
     b.setAttribute('aria-label', label);
     b.addEventListener('click', handler);
     return b;
@@ -68,12 +69,12 @@ export function ResultCard(result, { doc = document, onDismiss = () => {}, onRer
     root.textContent = '';
     const head = make('div', 'result-head');
     head.appendChild(make('span', 'result-title', current.title));
-    if (current.scopeText) head.appendChild(make('span', 'chip result-scope', current.scopeText));
-    head.appendChild(make('span', `chip result-source result-source-${current.source}`, current.source === 'ai' ? 'AI' : 'Local'));
-    if (current.status !== 'ok') head.appendChild(make('span', `result-status result-status-${current.status}`, current.status === 'pending' ? 'Running…' : 'Failed'));
-    head.appendChild(iconButton('⧉', 'Copy result', () => onCopy(current)));
-    head.appendChild(iconButton('↻', 'Run again', () => onRerun(current)));
-    head.appendChild(iconButton('×', 'Dismiss', () => onDismiss(current)));
+    if (current.scopeText) head.appendChild(titled(make('span', 'chip result-scope', current.scopeText), 'The rows, columns and step this result was computed for'));
+    head.appendChild(titled(make('span', `chip result-source result-source-${current.source}`, current.source === 'ai' ? 'AI' : 'Local'), current.source === 'ai' ? 'Written by an AI model; it can be wrong, so check it against the circuit' : 'Computed in this browser from the circuit and simulated state; no AI involved'));
+    if (current.status !== 'ok') head.appendChild(titled(make('span', `result-status result-status-${current.status}`, current.status === 'pending' ? 'Running…' : 'Failed'), current.status === 'pending' ? 'Still running' : 'The analysis failed; the reason is in the summary below'));
+    head.appendChild(iconButton('⧉', 'Copy result', 'Copy this result as plain text to the clipboard', () => onCopy(current)));
+    head.appendChild(iconButton('↻', 'Run again', 'Run this analysis again on the same scope; AI analyses call the model again', () => onRerun(current)));
+    head.appendChild(iconButton('×', 'Dismiss', 'Remove this result card', () => onDismiss(current)));
     root.appendChild(head);
     if (current.summary) root.appendChild(make('p', 'result-summary', current.summary));
     for (const section of current.sections) {
@@ -87,6 +88,7 @@ export function ResultCard(result, { doc = document, onDismiss = () => {}, onRer
       for (const a of current.actions) {
         const b = make('button', 'result-action', a.label);
         b.type = 'button';
+        if (a.title) b.title = a.title;
         b.addEventListener('click', () => { a.run(helpers()); });
         bar.appendChild(b);
       }

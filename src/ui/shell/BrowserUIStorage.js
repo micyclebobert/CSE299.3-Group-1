@@ -129,7 +129,7 @@ export function BrowserUIStorage(app, codeEl, { onShared = () => {} } = {}) {
       const encoded = app.encodeURL();
       if (encoded) {
         shareUrlEl.value = location.origin + location.pathname + '#circuit=' + encoded;
-        app.setStatus('Share URL ready in the Compressed URL tab.');
+        app.setStatus('Share URL ready in the Code tab, under Share and import.');
       } else {
         app.setStatus('Unable to generate share URL.');
       }

@@ -24,6 +24,7 @@ test('starts with Welcome and the current document; closing Welcome removes its 
   const s = setup();
   s.tabs.render();
   deepStrictEqual(s.labels(), ['Welcome', 'Bell']);
+  strictEqual(s.strip.children[0].title.startsWith('Start page'), true);
   strictEqual(s.backEl.hidden, true);
   s.tabs.closeWelcome();
   deepStrictEqual(s.labels(), ['Bell']);

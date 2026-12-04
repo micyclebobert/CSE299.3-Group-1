@@ -62,3 +62,8 @@ test('unapplied edits survive a refresh of the same circuit, but not a new circu
   strictEqual(s.codeEl.value, '{"v":1}');
   strictEqual(s.errorEl.hidden, true);
 });
+
+test('the textarea explains Enter / Shift+Enter and where errors appear', () => {
+  const { codeEl } = setup();
+  ok(/Enter applies/.test(codeEl.title) && /Shift\+Enter/.test(codeEl.title));
+});

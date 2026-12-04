@@ -21,6 +21,7 @@ function columnLabel(group, repeated, app = null) {
 export const explainAnalysis = Object.freeze({
   id: 'explain',
   title: 'Explain',
+  description: 'Describe each column in scope in words with the state after it, including phase and entanglement changes. Computed locally, no AI',
   needsAI: false,
   applicable: (scope, ctx) => scope.numColumns > 0 && !!ctx.app,
   async run(scope, ctx) {

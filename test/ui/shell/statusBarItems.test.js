@@ -10,6 +10,12 @@ test('bit-order hint lists the highest qubit first', () => {
   strictEqual(bitOrderHint(7), '|q6 … q0⟩');
 });
 
+test('hover titles say what a click does', () => {
+  const byId = Object.fromEntries(statusBarItems({ numQubits: 2, columns: 1, step: 0, total: 0 }).map((i) => [i.id, i]));
+  ok(byId.qubits.title.includes('click to open the command palette'));
+  ok(byId.trace.title.includes('click to open Breakpoints'));
+});
+
 test('trace mode flips to Ephemeral past the dense limit', () => {
   strictEqual(traceModeLabel(MAX_DENSE_QUBITS), 'Dense');
   strictEqual(traceModeLabel(MAX_DENSE_QUBITS + 1), 'Ephemeral');

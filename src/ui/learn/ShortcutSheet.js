@@ -41,6 +41,7 @@ export class ShortcutSheet {
     const close = this._node('button', 'shortcut-close', '×');
     close.type = 'button';
     close.setAttribute('aria-label', 'Close');
+    close.title = 'Close (Esc)';
     close.addEventListener('click', () => this.close());
     head.appendChild(close);
     box.appendChild(head);

@@ -209,6 +209,7 @@ test('arrow keys resize a splitter and expose its size via aria-valuenow', () =>
   const { applyLayout } = layout({ app: { draw() {} }, panelModel, renderInspector() {} });
   applyLayout();
   strictEqual(attrs.get('resize-left-main.aria-label'), 'Resize side bar');
+  strictEqual(attrs.get('resize-left-main.title').includes('Arrow keys'), true);
   strictEqual(attrs.get('resize-left-main.aria-valuenow'), '200');
   const left = elements.get('resize-left-main');
   const prevented = [];

@@ -20,6 +20,7 @@ export function previewItems(circuit, infoTable) {
 export const generateAnalysis = Object.freeze({
   id: 'generate',
   title: 'Generate circuit',
+  description: 'Build a circuit from a text description with AI. The result is a preview; the editor changes only when you apply it',
   needsAI: true,
   applicable: (scope, ctx) => !!ctx.ai?.AIBuilder && typeof ctx.askPrompt === 'function',
   async run(scope, ctx) {
@@ -43,8 +44,8 @@ export const generateAnalysis = Object.freeze({
         { heading: 'Circuit JSON', text: result.json ?? '', collapsed: true },
       ],
       actions: [
-        { label: 'Apply', run: (h) => { ctx.applyCircuit?.(circuit); h?.dismiss?.(); } },
-        { label: 'Discard', run: (h) => { h?.dismiss?.(); } },
+        { label: 'Apply', title: 'Replace the current circuit with this one', run: (h) => { ctx.applyCircuit?.(circuit); h?.dismiss?.(); } },
+        { label: 'Discard', title: 'Close this preview and keep the current circuit', run: (h) => { h?.dismiss?.(); } },
       ],
     };
   },

@@ -7,7 +7,7 @@
 // makes it the active one (AIStatus.addProvider).
 // =============================================================================
 
-import { elementFactory, labelled } from './_domHelpers.js';
+import { elementFactory, labelled, titled } from './_domHelpers.js';
 
 export const PROVIDER_DISCLAIMER = "Requests go straight from your browser to this provider using your API key. The provider may charge you or count these requests toward your key's usage limits, as set by its own policy. The key is stored in this browser's local storage.";
 
@@ -16,19 +16,21 @@ export function ProviderManager({ doc, aiStatus }) {
   const el = make('div', 'insights-providers');
   el.style.display = 'none';
   const list = make('ul', 'insights-provider-list');
-  const field = (className, type, placeholder, label) => {
+  const field = (className, type, placeholder, label, tip) => {
     const input = make('input', className);
     input.type = type;
     input.placeholder = placeholder;
     input.setAttribute('aria-label', label);
+    titled(input, tip);
     return input;
   };
-  const nameInput = field('insights-provider-name', 'text', 'My provider', 'Provider name');
-  const urlInput = field('insights-provider-url', 'text', 'https://api.openai.com/v1', 'Base URL');
-  const keyInput = field('insights-provider-key', 'password', 'optional', 'API key');
+  const nameInput = field('insights-provider-name', 'text', 'My provider', 'Provider name', 'Optional display name; if left blank the endpoint host is used');
+  const urlInput = field('insights-provider-url', 'text', 'https://api.openai.com/v1', 'Base URL', 'OpenAI-compatible endpoint, must start with http:// or https://. Requests go straight from this browser to it');
+  const keyInput = field('insights-provider-key', 'password', 'optional', 'API key', 'Optional. Stored in this browser\'s localStorage in plain text and removed together with the provider');
   keyInput.autocomplete = 'off';
   const addButton = make('button', 'insights-provider-add', 'Add');
   addButton.type = 'button';
+  titled(addButton, 'Save this provider and make it the active one');
   const error = make('p', 'insights-provider-error');
   error.setAttribute('role', 'alert');
   const form = make('div', 'insights-provider-form');
@@ -66,6 +68,7 @@ export function ProviderManager({ doc, aiStatus }) {
       item.appendChild(make('span', 'insights-provider-label', `${p.name} (${p.baseUrl})`));
       const remove = make('button', 'insights-provider-remove', 'Remove');
       remove.type = 'button';
+      titled(remove, 'Delete this provider, its saved API key and model choice; if it is active, Ollama becomes active');
       remove.dataset.provider = p.id;
       remove.setAttribute('aria-label', `Remove ${p.name}`);
       remove.addEventListener('click', () => { aiStatus.removeProvider(p.id); update(); });

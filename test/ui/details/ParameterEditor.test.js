@@ -65,3 +65,10 @@ test('typed values clamp to the gate range', () => {
   number.value = '5'; number.fire('change');
   deepStrictEqual(log.filter((l) => l[0] === 'apply'), [['apply', 1]]);
 });
+
+test('unit toggle title names the current unit and the one it switches to', () => {
+  const { unit } = setup();
+  ok(/radians.*switch to degrees/i.test(unit.title));
+  unit.fire('click');
+  ok(/degrees.*switch to radians/i.test(unit.title));
+});

@@ -28,7 +28,7 @@ export function exampleCard(doc, example, onOpen, { compact = false } = {}) {
   const open = doc.createElement('button');
   open.type = 'button';
   open.className = 'example-open';
-  open.title = `Open "${example.title}"`;
+  open.title = `Open "${example.title}" as an unsaved circuit; asks to save or discard current changes first`;
   const add = (parent, tag, cls, text) => {
     const el = doc.createElement(tag);
     el.className = cls;
@@ -46,6 +46,7 @@ export function exampleCard(doc, example, onOpen, { compact = false } = {}) {
     const select = doc.createElement('select');
     select.className = 'example-size';
     select.setAttribute('aria-label', `Qubit count for ${example.title}`);
+    select.title = 'Number of qubits the example opens with';
     for (const size of example.sizes) {
       const option = doc.createElement('option');
       option.value = String(size.numQubits);
@@ -61,7 +62,7 @@ export function exampleCard(doc, example, onOpen, { compact = false } = {}) {
     add(meta, 'span', 'example-qubits', `${example.numQubits} qubit${example.numQubits === 1 ? '' : 's'}`);
     open.addEventListener('click', () => { onOpen(example); });
   }
-  for (const tag of compact ? [] : example.tags) add(meta, 'span', 'example-tag', tag);
+  for (const tag of compact ? [] : example.tags) add(meta, 'span', 'example-tag', tag).title = `Tag: ${tag}; the filter matches tags`;
   card.appendChild(meta);
   return card;
 }

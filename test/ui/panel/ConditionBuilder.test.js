@@ -68,3 +68,17 @@ test('a blank or whitespace step field is rejected', () => {
   ok(parseConditionFields({ kind: 'step', value: '' }, 2).error);
   ok(parseConditionFields({ kind: 'step', value: '   ' }, 2).error);
 });
+
+test('inputs carry tooltips that follow the selected condition type', () => {
+  const b = ConditionBuilder({ doc: fakeDoc(), getNumQubits: () => 3 });
+  ok(/highest row first/.test(b.basis.title));
+  ok(/0 is the top row/.test(b.row.title));
+  ok(/0 to 1/.test(b.value.title));
+  b.kind.value = 'entanglement';
+  b.kind.handlers.change.forEach((h) => h());
+  ok(/0\.5/.test(b.value.title));
+  b.kind.value = 'step';
+  b.kind.handlers.change.forEach((h) => h());
+  ok(/Step number/.test(b.value.title));
+  ok(b.apply.title.length > 5 && b.cancel.title.length > 5);
+});

@@ -31,7 +31,7 @@ export function ActivityBar(containerEl, views, { doc = document, titleEl = null
       btn.className = 'activity-item';
       btn.dataset.view = view.id;
       btn.textContent = view.icon;
-      btn.title = view.title;
+      btn.title = `${view.title} (click again to hide or show the side bar)`;
       btn.setAttribute('aria-label', view.title);
       btn.setAttribute('role', 'tab');
       btn.setAttribute('aria-controls', view.elementId);

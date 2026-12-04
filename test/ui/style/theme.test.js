@@ -140,7 +140,7 @@ test('browser shell stylesheets use theme variables instead of ad-hoc hex colors
   const html = readFileSync(new URL('../../../index.html', import.meta.url), 'utf8');
   for (const sheet of ['tokens.css', 'shell.css', 'controls.css']) ok(html.includes(`src/ui/style/${sheet}`), `index.html must link ${sheet}`);
   ok(!/<style[\s>]/.test(html), 'index.html must not contain inline <style>');
-  const adHoc = /#[0-9a-fA-F]{3,8}\b|\b(?:rgb|rgba|hsl|hsla)\s*\(|\b(?:Canvas|CanvasText|black|white|red|blue|green|gray|grey|orange|purple|cyan|magenta|yellow)\b/g;
+  const adHoc = /#[0-9a-fA-F]{3,8}\b|\b(?:rgb|rgba|hsl|hsla)\s*\(|\b(?:Canvas|CanvasText|black|white|red|blue|green|gray|grey|orange|purple|cyan|magenta|yellow)\b(?!-)/g;
   for (const sheet of ['shell.css', 'controls.css']) {
     const css = readFileSync(new URL(`../../../src/ui/style/${sheet}`, import.meta.url), 'utf8');
     const found = css.match(adHoc) ?? [];

@@ -29,6 +29,7 @@ export function propagate(instructions, inputRows) {
 export const influenceAnalysis = Object.freeze({
   id: 'influence',
   title: 'Influence',
+  description: 'Show which other rows the selected rows can affect through gates. Select some, but not all, rows first',
   needsAI: false,
   applicable: (scope, ctx) => !!ctx.ai?.IOAnalyzer && scope.rows.length > 0 && scope.rows.length < scope.numQubits && scope.numColumns > 0,
   async run(scope, ctx) {

@@ -32,6 +32,7 @@ test('renders one button per view and shows only the active view', () => {
   strictEqual(els['sidebar-view-a'].hidden, false);
   strictEqual(els['sidebar-view-b'].hidden, true);
   strictEqual(titleEl.textContent, 'Alpha');
+  strictEqual(container.children[0].title.includes('click again to hide or show the side bar'), true);
 });
 
 test('clicking another icon switches view; clicking the active one calls onActiveClick', () => {

@@ -47,3 +47,15 @@ test('Remove deletes a custom provider and falls back to Ollama', () => {
   strictEqual(byClass(m.list, 'insights-provider-item').length, 0);
   strictEqual(byClass(m.list, 'insights-empty').length, 1);
 });
+
+test('fields and buttons explain themselves', () => {
+  const { aiStatus, m } = make();
+  ok(/blank/.test(m.nameInput.title));
+  ok(/http/.test(m.urlInput.title));
+  ok(/plain text/.test(m.keyInput.title) && /localStorage/.test(m.keyInput.title));
+  ok(m.addButton.title.length > 10);
+  aiStatus.addProvider({ name: 'x', baseUrl: 'https://example.com/v1' });
+  m.update();
+  const remove = byClass(m.list, 'insights-provider-remove')[0];
+  ok(/Ollama/.test(remove.title));
+});

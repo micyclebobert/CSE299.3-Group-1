@@ -30,22 +30,26 @@ export function ParameterEditor(opts) {
   slider.max = String(bounds.max);
   slider.step = '0.01';
   slider.setAttribute('aria-label', 'Angle theta slider');
+  slider.title = 'Drag to change θ with a live preview; the whole drag is one undo step';
   const number = el(doc, 'input', 'details-number');
   number.type = 'number';
   number.step = 'any';
   number.setAttribute('aria-label', 'Angle theta value');
+  number.title = 'Type θ in the selected unit and press Enter to apply';
   const unitBtn = button(doc, unit, () => {
     unit = unit === 'deg' ? 'rad' : 'deg';
     if (onUnit) onUnit(unit);
     show();
-  }, { title: 'Switch between radians and degrees', className: 'details-unit' });
+  }, { className: 'details-unit' });
   const readout = el(doc, 'span', 'small details-angle');
 
   function show() {
     slider.value = String(theta);
     number.value = String(Number(toDisplay(theta, unit).toFixed(4)));
     unitBtn.textContent = unit;
+    unitBtn.title = `Angle unit: ${unit === 'deg' ? 'degrees' : 'radians'}. Click to switch to ${unit === 'deg' ? 'radians' : 'degrees'}`;
     readout.textContent = formatAngle(theta, unit === 'deg' ? 'rad' : 'deg');
+    readout.title = `The same angle in ${unit === 'deg' ? 'radians' : 'degrees'}`;
   }
 
   function flush() {

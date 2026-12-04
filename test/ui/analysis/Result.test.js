@@ -49,3 +49,9 @@ test('normalize keeps collapsed flags and valid actions only', () => {
   strictEqual('collapsed' in r.sections[1], false);
   deepStrictEqual(r.actions, [{ label: 'Go', run }]);
 });
+
+test('normalize keeps an action title only when it is a non-empty string', () => {
+  const run = () => {};
+  const r = Result.normalize({ actions: [{ label: 'A', title: 'tip', run }, { label: 'B', title: 5, run }, { label: 'C', run }] });
+  deepStrictEqual(r.actions.map((a) => a.title), ['tip', undefined, undefined]);
+});

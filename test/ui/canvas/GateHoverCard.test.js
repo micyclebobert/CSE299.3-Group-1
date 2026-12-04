@@ -26,7 +26,7 @@ test('the card appears only after the delay and shows name, description and thet
   strictEqual(card.visible, false);
   timers.fire();
   strictEqual(card.visible, true);
-  strictEqual(card.element.children[0].textContent, 'Rotation about X');
+  ok(card.element.children[0].textContent.includes('Rotation about X'));
   ok(card.element.children[2].textContent.includes('1.000'));
   strictEqual(card.element.style.left, '114px');
 });
@@ -86,6 +86,25 @@ test('the card shows the injected metadata title and summary', () => {
   const card = new GateHoverCard(fakeDoc(), { setTimer: timers.setTimer, clearTimer: timers.clearTimer, gateInfo: injected });
   card.point({ name: 'H' }, '0,0', 10, 10);
   timers.fire();
-  strictEqual(card.element.children[0].textContent, 'Injected Hadamard');
+  ok(card.element.children[0].textContent.includes('Injected Hadamard'));
   strictEqual(card.element.children[1].textContent, 'Injected summary.');
+});
+
+test('the card shows effect lines, placement context and the interaction hint', () => {
+  const timers = fakeTimers();
+  const card = new GateHoverCard(fakeDoc(), { setTimer: timers.setTimer, clearTimer: timers.clearTimer, gateInfo });
+  card.point({ name: 'X', target: 1, controls: [{ row: 0, on: true }] }, '2,1', 10, 10, null, { column: 2 });
+  timers.fire();
+  const [, , , lines, hint] = card.element.children;
+  ok(lines.textContent.includes(gateInfo.X.onZero) && /Column 3/.test(lines.textContent) && lines.style.display === 'block');
+  ok(hint.textContent.length > 0 && hint.style.display === 'block');
+});
+
+test('legends without lines or hint hide those rows', () => {
+  const timers = fakeTimers();
+  const card = new GateHoverCard(fakeDoc(), { setTimer: timers.setTimer, clearTimer: timers.clearTimer });
+  card.point({ legend: { title: 'T', description: 'D', theta: null } }, 'k', 0, 0);
+  timers.fire();
+  strictEqual(card.element.children[3].style.display, 'none');
+  strictEqual(card.element.children[4].style.display, 'none');
 });

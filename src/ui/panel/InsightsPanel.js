@@ -18,7 +18,7 @@ import { ConditionBuilder } from './ConditionBuilder.js';
 import { AIConnectionBar } from './AIConnectionBar.js';
 import { ProviderManager } from './ProviderManager.js';
 import { GeneratePane, NO_MODEL_HINT } from './GeneratePane.js';
-import { elementFactory, paneShell } from './_domHelpers.js';
+import { elementFactory, paneShell, titled } from './_domHelpers.js';
 
 const MAX_RESULTS = 20;
 const GENERATE_ID = 'generate';
@@ -30,6 +30,7 @@ export function InsightsPanel(rootEl, { registry, ctx, app, aiStatus, doc = docu
   const analyzePane = paneShell(make, 'Analyze', 'insights-analyze-pane');
   const scopeChip = make('span', 'chip insights-scope');
   scopeChip.setAttribute('aria-live', 'polite');
+  titled(scopeChip, 'What analyses look at: the rows and columns selected on the canvas, or the whole circuit when nothing is selected, at the current debugger step');
   const actions = make('div', 'insights-actions');
   const conditionHost = make('div', 'insights-condition');
   conditionHost.style.display = 'none';
@@ -149,6 +150,7 @@ export function InsightsPanel(rootEl, { registry, ctx, app, aiStatus, doc = docu
       b.dataset.analysis = a.id;
       b.disabled = a.needsAI && !ready;
       if (b.disabled) b.title = NO_MODEL_HINT;
+      else titled(b, a.description);
       b.addEventListener('click', () => { run(a.id); });
       actions.appendChild(b);
     }

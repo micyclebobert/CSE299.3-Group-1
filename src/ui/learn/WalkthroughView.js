@@ -64,10 +64,11 @@ export class WalkthroughView {
     const min = this._button(this._minimised ? '+' : '\u2013', () => {
       this._minimised = !this._minimised;
       min.textContent = this._minimised ? '+' : '\u2013';
+      min.title = this._minimised ? 'Restore the walkthrough card' : 'Minimise the walkthrough card to its header';
       this._card.className = this._minimised ? 'coach-card minimised' : 'coach-card';
       this._placeNow();
     }, 'coach-min');
-    min.title = 'Minimise';
+    min.title = this._minimised ? 'Restore the walkthrough card' : 'Minimise the walkthrough card to its header';
     head.appendChild(min);
     this._enableDrag(head);
     return head;
@@ -113,16 +114,26 @@ export class WalkthroughView {
     this._card.appendChild(dots);
     const actions = this._node('div', 'coach-actions');
     const back = this._button('Back', () => this._handlers.onBack());
+    back.title = 'Go back to the previous step';
     back.disabled = index === 0 && !done;
     actions.appendChild(back);
     if (!done) {
-      if (step.show) actions.appendChild(this._button('Show me', () => this._handlers.onShow()));
+      if (step.show) {
+        const show = this._button('Show me', () => this._handlers.onShow());
+        show.title = 'Perform this step for you';
+        actions.appendChild(show);
+      }
       const next = this._button('Next', () => this._handlers.onNext(), 'selected');
+      next.title = w.passed ? 'Continue to the next step' : 'Available once you have done this step';
       next.disabled = !w.passed;
       actions.appendChild(next);
-      actions.appendChild(this._button('Skip', () => this._handlers.onSkip()));
+      const skip = this._button('Skip', () => this._handlers.onSkip());
+      skip.title = 'Move on without doing this step';
+      actions.appendChild(skip);
     }
-    actions.appendChild(this._button(done ? 'Close' : 'Exit', () => this._handlers.onClose()));
+    const exit = this._button(done ? 'Close' : 'Exit', () => this._handlers.onClose());
+    exit.title = done ? 'Close this walkthrough' : 'Leave the walkthrough; your progress is kept';
+    actions.appendChild(exit);
     this._card.appendChild(actions);
     this._placeNow();
   }
