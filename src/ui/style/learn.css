@@ -8,7 +8,7 @@
 .doc-back { padding: 2px var(--simqc-space-2); }
 .doc-breadcrumb { color: var(--simqc-text-muted); font-size: var(--simqc-font-size-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
-#panel-main .welcome { position: absolute; left: 0; right: 0; bottom: 0; top: 28px; z-index: 30; padding: var(--simqc-space-3); background: var(--simqc-background); overflow: auto; }
+#panel-main .welcome { position: absolute; left: 0; right: 0; bottom: 0; top: 0; z-index: 30; padding: var(--simqc-space-3); background: var(--simqc-background); overflow-x: hidden; overflow-y: auto; min-width: 0; box-sizing: border-box; }
 .welcome-title { font-size: var(--simqc-font-size-xl); margin-bottom: var(--simqc-space-1); color: var(--simqc-accent); }
 .welcome-section { margin-top: var(--simqc-space-3); padding-top: var(--simqc-space-2); border-top: 1px solid var(--simqc-border); }
 .welcome-heading { font-size: var(--simqc-font-size-sm); text-transform: uppercase; letter-spacing: 0.06em; color: var(--simqc-text-muted); margin-bottom: var(--simqc-space-2); }
@@ -22,7 +22,7 @@
 .welcome-startup { display: block; margin-top: var(--simqc-space-3); font-size: var(--simqc-font-size-sm); }
 
 .examples-search { width: 100%; margin-bottom: var(--simqc-space-2); }
-.examples-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--simqc-space-2); }
+.examples-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: var(--simqc-space-2); }
 #sidebar-view-examples .examples-list { grid-template-columns: 1fr; }
 .example-card { display: flex; flex-direction: column; align-items: flex-start; gap: var(--simqc-space-1); text-align: left; padding: var(--simqc-space-2); background: var(--simqc-panel-raised); border: 1px solid var(--simqc-border); border-radius: var(--simqc-radius-md); }
 .example-card:hover { border-color: var(--simqc-accent); background: var(--simqc-panel-raised); }
@@ -31,6 +31,8 @@
 .example-meta { display: flex; flex-wrap: wrap; gap: var(--simqc-space-1); font-size: var(--simqc-font-size-xs); }
 .example-qubits { color: var(--simqc-foreground); }
 .example-tag { color: var(--simqc-accent); }
+.example-open { display: flex; flex-direction: column; align-items: flex-start; gap: var(--simqc-space-1); align-self: stretch; width: 100%; padding: 0; margin: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.example-size { font-size: var(--simqc-font-size-xs); }
 
 /* Walkthrough coach marks */
 .coach-ring { position: fixed; z-index: 900; pointer-events: none; border: 2px solid var(--simqc-accent); border-radius: var(--simqc-radius-md); box-shadow: 0 0 0 4px var(--simqc-focus-ring, var(--simqc-accent)); }
@@ -62,3 +64,14 @@
 .shortcut-category { font-size: var(--simqc-font-size-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--simqc-text-muted); margin-bottom: var(--simqc-space-1); }
 .shortcut-line { display: flex; justify-content: space-between; gap: var(--simqc-space-3); font-size: var(--simqc-font-size-sm); padding: 1px 0; }
 .shortcut-keys { font-family: var(--simqc-font-mono); color: var(--simqc-text-muted); }
+.coach-head { display: flex; align-items: center; justify-content: space-between; cursor: move; }
+.coach-min { padding: 0 var(--simqc-space-2); line-height: 1.2; }
+.coach-card.minimised .coach-body, .coach-card.minimised .coach-note, .coach-card.minimised .coach-hint, .coach-card.minimised .coach-status, .coach-card.minimised .coach-dots, .coach-card.minimised .coach-actions { display: none; }
+.coach-note { margin-top: var(--simqc-space-1); font-size: var(--simqc-font-size-xs); color: var(--simqc-text-muted); }
+.coach-status { margin-top: var(--simqc-space-1); font-size: var(--simqc-font-size-xs); color: var(--simqc-text-muted); }
+.coach-status.passed { color: var(--simqc-accent); font-weight: 600; }
+.coach-actions { flex-wrap: wrap; }
+.welcome, .welcome * { overflow-wrap: anywhere; }
+.example-card { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.welcome-shortcut { flex-wrap: wrap; }
+.welcome-blurb { margin: 0 0 var(--simqc-space-1); }

@@ -18,11 +18,7 @@ export const AppControllerGates = {
     this._setCircuit(circuit);
     this._bumpDocumentEpoch();
     this._syncAuxQubitCounts(circuit);
-    if (limitStatus.advisory) {
-      this._status(limitStatus.advisory);
-    } else {
-      this._status('AI Builder circuit applied to editor.');
-    }
+    this._status('AI Builder circuit applied to editor.')
     return { conflict: false };
   },
   _syncAuxQubitCounts(circuit) {
@@ -44,11 +40,7 @@ export const AppControllerGates = {
       this._setCircuit(circuit);
       this._bumpDocumentEpoch();
       this._syncAuxQubitCounts(circuit);
-      if (limitStatus.advisory) {
-        this._status(limitStatus.advisory);
-      } else {
-        this._status('Circuit loaded from JSON.');
-      }
+      this._status('Circuit loaded from JSON.')
       return { ok: true, circuit };
     } catch (err) {
       this._status(`Import failed: ${err.message}`);
@@ -171,7 +163,7 @@ export const AppControllerGates = {
       action = 'removed';
     } else {
       if (usedRows.has(controlRow)) {
-        const msg = `Row ${controlRow} is occupied in column ${column}.`;
+        const msg = `q${controlRow} is occupied in column ${column}.`;
         this._status(msg);
         return { conflict: true, reason: 'occupied-row' };
       }
@@ -230,7 +222,7 @@ export const AppControllerGates = {
       action = 'removed';
     } else {
       if (usedRows.has(antiControlRow)) {
-        const msg = `Row ${antiControlRow} is occupied in column ${column}.`;
+        const msg = `q${antiControlRow} is occupied in column ${column}.`;
         this._status(msg);
         return { conflict: true, reason: 'occupied-row' };
       }
@@ -321,7 +313,7 @@ export const AppControllerGates = {
       for (const r of g.rows) taken.add(r);
     }
     if (taken.has(target2)) {
-      this._status(`Row ${target2} is already used in this column.`);
+      this._status(`q${target2} is already used in this column.`);
       return { conflict: true, reason: 'row occupied in column' };
     }
     const nextGate = new Gate({ name: gate.name, target: gate.target, target2, thetaRad: gate.thetaRad, controls: [...gate.controls] });

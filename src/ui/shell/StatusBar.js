@@ -17,7 +17,7 @@ export function StatusBar(el, registry, getInfo, { doc = document, getContext = 
     el.textContent = '';
     for (const item of items) {
       const btn = doc.createElement('button');
-      btn.className = 'statusbar-item' + (item.id === 'message' ? ' statusbar-message' : '');
+      btn.className = 'statusbar-item' + (item.id === 'message' ? ' statusbar-message' : '') + (item.warn ? ' statusbar-warn' : '');
       btn.dataset.item = item.id;
       btn.textContent = item.text;
       btn.title = item.title;

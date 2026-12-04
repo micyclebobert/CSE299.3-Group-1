@@ -12,10 +12,11 @@ import { entropyColor } from './entropyColor.js';
 const DEPTH = 0.35;
 
 // Orthographic projection consistent with the equator ellipse (radii R and R*DEPTH):
-// every unit vector lands inside the sphere outline.
+// every unit vector lands inside the sphere outline. Right-handed view: x right,
+// z up, +y INTO the screen (far side, drawn above the centre), so x cross y = z.
 export function projectBloch(v, cx, cy, R) {
   const tx = cx + v.x * R;
-  const ty = cy - v.z * R * Math.sqrt(1 - DEPTH * DEPTH) + v.y * R * DEPTH;
+  const ty = cy - v.z * R * Math.sqrt(1 - DEPTH * DEPTH) - v.y * R * DEPTH;
   return { tx, ty };
 }
 
@@ -42,8 +43,8 @@ export function paintBlochSphere(ctx, { size, vector, entropy = 0 }) {
   ctx.fillText('|1⟩', cx, cy + R + 14);
   ctx.fillText('|+⟩', cx + R + 14, cy + 4);
   ctx.fillText('|−⟩', cx - R - 14, cy + 4);
-  ctx.fillText('|i⟩', cx + 12, cy + R * DEPTH + 12);
-  ctx.fillText('|−i⟩', cx + 14, cy - R * DEPTH - 6);
+  ctx.fillText('|i⟩', cx + 14, cy - R * DEPTH - 6);
+  ctx.fillText('|−i⟩', cx + 12, cy + R * DEPTH + 12);
   const color = entropyColor(entropy);
   const { tx, ty } = projectBloch(vector, cx, cy, R);
   ctx.strokeStyle = color;

@@ -119,7 +119,7 @@ Files: `Complex.js`, `Matrix.js`, `SparseSummary.js`, `StateVector.js`.
 1. `src/core/StateVector.js` — the split-buffer layout (`#re`, `#im` private `Float64Array`s), `re[0] = 1.0` init invariant, `getRe`/`getIm`/`probability`/`probabilities`/`normSquared`/`clone`/`getRawRe`/`getRawIm`.
 2. `src/core/Complex.js` — complex add/mul/conjugate/modulus; used only at gate-definition time and in the `O(4^n)` differential reference, never in hot loops.
 3. `src/core/Matrix.js` — general `N×N` ops + Kronecker `tensorProduct`; used only at definition time and in differential tests (`n ≤ 6`), never in execution.
-4. `src/core/SparseSummary.js` — top-k sparse state summarizer for AI prompts (never full `2^n` vectors).
+4. `src/ai/SparseSummary.js` — top-k sparse state summarizer for AI prompts (never full `2^n` vectors).
 
 **How it connects:** Imported by `circuit/` (via `Gate`/`GateColumn` flat tuples), `sim/` (kernels read `re`/`im` directly), `measurement/` (collapse reads `re`/`im`), and leaves (read-only state access).
 
@@ -230,11 +230,11 @@ File: `src/state/History.js`.
 
 ### M8 — `src/canvas/`, `src/editor/`, `src/ui/` — IDE shell (browser, DOM)
 
-Files: `canvas/geom.js`, `canvas/Renderer.js`, `editor/Layout.js`, `editor/Interaction.js`, `editor/gatePalette.js`, `ui/*` (22 view/controller files), `ui/theme.js`, `ui/panels.js`.
+Files: `canvas/geom.js`, `canvas/Renderer.js`, `editor/Layout.js`, `editor/Interaction.js`, `editor/gatePalette.js`, `ui/*` (shell, controller, canvas, details, panel, sidebar, analysis, learn, style), `ui/style/theme.js`, `ui/shell/panels.js`.
 
 **What it is:** The VS Code-style dark-mode dockable layout (Left gate palette, Main qubit-row grid, Right code/AI panel, Bottom inspector). Pure where possible (`Layout.js` is Node-testable without DOM).
 
-**Read this first:** `editor/Layout.js` (pure coordinate math), `editor/Interaction.js` (drag-and-drop state machine, `PHASE_IDLE/PICKED/DRAGGING`, `snapCell`), `ui/theme.js` (dark palette), `ui/panels.js` (panel model/regions).
+**Read this first:** `editor/Layout.js` (pure coordinate math), `editor/Interaction.js` (drag-and-drop state machine, `PHASE_IDLE/PICKED/DRAGGING`, `snapCell`), `ui/style/theme.js` (dark palette), `ui/shell/panels.js` (panel model/regions).
 
 **Line-level lens:** Terminology: `row`/`rowSpan`/`withRows` (never "wire"); big-endian ket labels `|q_{n-1}…q_0⟩` only in UI; no bit math or normalization in UI.
 
@@ -264,7 +264,7 @@ Files: `Inspector.js`, `InspectorUI.js`, `Bloch.js`, `Histogram.js`, `Purity.js`
 
 **Read this first:** `Purity.js` (accumulates `ρ_00`, `ρ_11`, `ρ_01` over stride-`2^q` pairs; `γ_q ∈ [0.5, 1.0]`, `S_L = 1 − γ_q`, Bloch vector `r_q = (2·Re[ρ_01], −2·Im[ρ_01], ρ_00 − ρ_11)`).
 
-**Line-level lens:** Never uses the forbidden 2-qubit concurrence formula; computed in `inspector/`/`visualization/` using pre-allocated `Float64Array` buffers, never inside `Evaluator`/`StepTrace`.
+**Line-level lens:** Never uses the forbidden 2-qubit concurrence formula; computed in `inspector/` using pre-allocated `Float64Array` buffers, never inside `Evaluator`/`StepTrace`.
 
 **Verify:** `npm run test:inspector`
 
@@ -519,7 +519,7 @@ Used only at gate-definition time (unitarity validation) and in the naive `O(4^n
 
 **Line-level lens:** `isUnitary()` (lines 133–139) is the gate-construction guard. `tensorProduct()` (lines 141–155) is the textbook `O(4^n)` lift that `sim/kernel.js`'s pairwise `O(2^n)` update replaces — understanding this contrast is the key to understanding why SimQC is fast.
 
-#### `src/core/SparseSummary.js` — per-qubit marginals (75 lines)
+#### `src/ai/SparseSummary.js` — per-qubit marginals (75 lines)
 
 Computes the single-qubit reduced density matrix `ρ_q` for every qubit row `q` directly from the split `re[]`/`im[]` buffers. Used by `inspector/` (Bloch spheres, row-glow purity) and `ai/` (sparse Top-k grounding). **Never** inside `Evaluator`/`StepTrace`.
 
@@ -645,7 +645,7 @@ Before claiming `core/` is understood: run `npm run test:core`, confirm `git sta
 - `URLCodec.js` (244 lines) — zero-dependency deflate-raw + base64url compression
 - `Ascii.js` (142 lines) — text diagram → `Circuit` parser
 
-**No `Gate.js` or `SubCircuit.js` exist as separate files.** `Gate` lives inside `GateColumn.js`; `SubCircuit` support is planned (the `gate.subcircuit` field exists in `Flatten.js` but no dedicated class yet).
+**No `Gate.js` or `SubCircuit.js` exist as separate files.** `Gate` lives inside `GateColumn.js`; subcircuits ship as grouped gate references (`circuitGroup.js`, the `subcircuitLibrary.js` Library sidebar and subcircuit tabs; the `gate.subcircuit` field is expanded by `Flatten.js`), with no dedicated class.
 
 ### 12.1 Module mission
 

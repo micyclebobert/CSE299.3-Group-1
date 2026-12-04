@@ -7,6 +7,7 @@
 // =============================================================================
 
 import { Selection } from '../../editor/Selection.js';
+import { systemClipboard } from './systemClipboard.js';
 
 const range = (from, to) => { const out = []; for (let i = from; i <= to; i++) out.push(i); return out; };
 
@@ -19,14 +20,35 @@ export function registerEditCommands(registry, deps) {
   const columnSpan = () => app.selectionColumnSpan?.() ?? null;
   const then = (fn) => () => { fn(); refresh(); };
 
-  add('edit.copy', 'Copy', 'Edit', () => { app.copySelection(); }, { keybinding: 'Ctrl+C', when: () => gates() && !textSelected() });
-  add('edit.cut', 'Cut', 'Edit', then(() => app.cutSelection()), { keybinding: 'Ctrl+X', when: () => gates() && !textSelected() });
-  add('edit.paste', 'Paste', 'Edit', then(() => app.pasteClipboard()), { keybinding: 'Ctrl+V', when: () => app.hasClipboard?.() === true });
+  // The in-app clipboard is mirrored to the system clipboard as canonical JSON (best effort), and a
+  // canonical JSON circuit/fragment found there is pasted too. Our own text is never re-read as external.
+  const system = deps.systemClipboard ?? systemClipboard();
+  let lastWritten = null; // text we last put on the system clipboard, null when that write failed
+  let ignored = null; // stale system text left behind when a write failed: never adopted over the newer in-app copy
+  const mirror = async () => {
+    const json = app.clipboardJson?.() ?? null;
+    if (json === null) return;
+    const ok = await system.write(json);
+    lastWritten = ok ? json : null;
+    ignored = ok ? null : await system.read();
+  };
+  const adoptSystemClipboard = async () => {
+    if (typeof app.setClipboardFromJson !== 'function') return;
+    const text = await system.read();
+    if (text !== null && text !== lastWritten && text !== ignored) app.setClipboardFromJson(text);
+  };
+  add('edit.copy', 'Copy', 'Edit', () => { if (!app.copySelection()?.conflict) mirror(); }, { keybinding: 'Ctrl+C', when: () => gates() && !textSelected() });
+  add('edit.cut', 'Cut', 'Edit', () => { const r = app.cutSelection(); if (!r?.conflict) mirror(); refresh(); }, { keybinding: 'Ctrl+X', when: () => gates() && !textSelected() });
+  add('edit.paste', 'Paste', 'Edit', async () => {
+    await adoptSystemClipboard();
+    app.pasteClipboard();
+    refresh();
+  }, { keybinding: 'Ctrl+V', when: () => !textSelected() });
   add('edit.duplicate', 'Duplicate', 'Edit', then(() => app.duplicateSelection()), { keybinding: 'Ctrl+D', when: gates });
   add('edit.deleteSelection', 'Delete Selection', 'Edit', then(() => app.deleteSelection()), { when: gates });
   add('edit.selectAll', 'Select All', 'Edit', () => { app.selectAll(); }, { keybinding: 'Ctrl+A' });
-  add('edit.group', 'Group Selection into Subcircuit…', 'Edit', () => {
-    const name = promptName('Name for the new subcircuit', 'Group');
+  add('edit.group', 'Group Selection into Subcircuit…', 'Edit', async () => {
+    const name = await promptName('Name for the new subcircuit', 'Group');
     if (name === null || name === undefined) return;
     app.groupSelection(name);
     refresh();
@@ -55,14 +77,16 @@ export function registerEditCommands(registry, deps) {
     for (const c of range(s.column0, s.column1).reverse()) if (app.removeColumn(c).conflict) break;
     app.clearSelection();
   }), { when: () => columnSpan() !== null });
-  add('column.toggleBreakpoint', 'Toggle Breakpoint on Column', 'Debugger', columns((s) => {
-    for (const c of range(s.column0, s.column1)) app.toggleColumnBreakpoint(c);
-    app.notify();
-  }), { when: () => columnSpan() !== null });
-  add('column.seekAfter', 'Debug: Seek After Column', 'Debugger', () => {
-    const s = columnSpan();
-    if (s) { app.seekAfterColumn(s.column1); refresh(); }
-  }, { when: () => columnSpan() !== null });
+  if (deps.hasDebugger !== false) {
+    add('column.toggleBreakpoint', 'Toggle Breakpoint on Column', 'Debug', columns((s) => {
+      for (const c of range(s.column0, s.column1)) app.toggleColumnBreakpoint(c);
+      app.notify();
+    }), { when: () => columnSpan() !== null });
+    add('column.seekAfter', 'Seek After Column', 'Debug', () => {
+      const s = columnSpan();
+      if (s) { app.seekAfterColumn(s.column1); refresh(); }
+    }, { when: () => columnSpan() !== null });
+  }
   add('column.select', 'Select Column', 'Edit', () => { const s = columnSpan(); if (s) app.setSelection(Selection.ofColumns(s.column0, s.column1)); }, { when: () => columnSpan() !== null });
 
   // One command per catalog gate; only the same-arity gates of the selected gate are enabled.
@@ -70,6 +94,7 @@ export function registerEditCommands(registry, deps) {
     const cell = app.getSelectedCell?.();
     return cell ? app.replacementCandidates(cell.column, cell.row).map((e) => e.name) : [];
   };
+  add('edit.replaceGate', 'Replace Gate With…', 'Edit', () => { deps.palette?.open('Replace Gate With '); }, { when: () => candidates().length > 0 });
   for (const entry of app.catalog ?? []) {
     if (entry.subcircuit) continue;
     add(`edit.replaceWith.${entry.name}`, `Replace Gate With ${entry.label ?? entry.name}`, 'Edit', () => {

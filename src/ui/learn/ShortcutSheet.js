@@ -7,12 +7,15 @@
 // the backdrop closes it; focus returns to the previously focused element.
 // =============================================================================
 
+import { trapFocus } from '../shell/focusTrap.js';
+
 export class ShortcutSheet {
   constructor(doc, groups) {
     this._doc = doc;
     this._groups = groups;
     this._root = null;
     this._prevFocus = null;
+    this._release = null;
   }
 
   get isOpen() { return this._root !== null; }
@@ -31,6 +34,7 @@ export class ShortcutSheet {
     const box = this._node('div', 'shortcut-sheet');
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', 'Keyboard shortcuts');
+    box.setAttribute('aria-modal', 'true');
     box.setAttribute('tabindex', '-1');
     const head = this._node('div', 'shortcut-head');
     head.appendChild(this._node('div', 'shortcut-title', 'Keyboard shortcuts'));
@@ -57,12 +61,14 @@ export class ShortcutSheet {
     root.addEventListener('click', (ev) => { if (ev.target === root) this.close(); });
     root.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.stopPropagation?.(); this.close(); } });
     this._doc.body.appendChild(root);
+    this._release = trapFocus(root, { doc: this._doc });
     this._root = root;
     if (typeof box.focus === 'function') box.focus();
   }
 
   close() {
     if (!this._root) return;
+    if (this._release) { this._release(); this._release = null; }
     if (typeof this._root.remove === 'function') this._root.remove();
     this._root = null;
     if (this._prevFocus && typeof this._prevFocus.focus === 'function') this._prevFocus.focus();

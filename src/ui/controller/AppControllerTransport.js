@@ -30,7 +30,8 @@ export const AppControllerTransport = {
   _reportPause() {
     const hit = this._lastHit;
     if (!hit || !this._stepTrace || hit.step !== this._stepTrace.step) return false;
-    const text = `Paused: ${this._hitLabel(hit.hit)} at step ${hit.step}`;
+    const where = this.describeStep(hit.step);
+    const text = typeof hit.hit === 'number' ? `Paused: ${where}` : `Paused: ${this._hitLabel(hit.hit)}, ${where}`;
     this._pauseInfo = { step: hit.step, text };
     this._status(text);
     return true;
@@ -45,6 +46,7 @@ export const AppControllerTransport = {
       available: Boolean(this._debugger),
       step: this.getCurrentStep(),
       total: this.getTotalSteps(),
+      label: this.describeStep(),
       atStart: this.isAtStart(),
       atEnd: this.isAtEnd(),
       playing: this.isPlaying(),

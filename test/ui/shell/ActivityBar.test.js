@@ -46,3 +46,35 @@ test('clicking another icon switches view; clicking the active one calls onActiv
   container.handlers.click({ target: { closest: () => container.children[1] } });
   deepStrictEqual(clicked, ['b']);
 });
+
+test('icons are tabs of a tablist: role, aria-controls, roving tabindex and selection', () => {
+  const { container, views } = setup();
+  const [a, b] = container.children;
+  strictEqual(a.attrs.role, 'tab');
+  strictEqual(a.attrs['aria-controls'], 'sidebar-view-a');
+  strictEqual(a.attrs['aria-selected'], 'true');
+  strictEqual(a.attrs.tabindex, '0');
+  strictEqual(b.attrs['aria-selected'], 'false');
+  strictEqual(b.attrs.tabindex, '-1');
+  views.select('b');
+  strictEqual(b.attrs['aria-selected'], 'true');
+  strictEqual(a.attrs.tabindex, '-1');
+});
+
+test('arrow keys move through the views and onSelect fires for clicks on another icon', () => {
+  const selected = [];
+  const views = new SidebarViews();
+  views.register({ id: 'a', title: 'Alpha', icon: 'A' }).register({ id: 'b', title: 'Beta', icon: 'B' });
+  const els = { 'sidebar-view-a': node(), 'sidebar-view-b': node() };
+  const doc = { getElementById: (id) => els[id], createElement: () => node({ focus() { this.focused = true; } }) };
+  const container = node();
+  container.querySelectorAll = () => container.children;
+  ActivityBar(container, views, { doc, onSelect: (id) => selected.push(id) });
+  container.handlers.keydown({ key: 'ArrowDown', preventDefault() {} });
+  strictEqual(views.activeId, 'b');
+  strictEqual(container.children[1].focused, true);
+  container.handlers.keydown({ key: 'ArrowDown', preventDefault() {} });
+  strictEqual(views.activeId, 'a', 'wraps');
+  container.handlers.click({ target: { closest: () => container.children[1] } });
+  deepStrictEqual(selected, ['b']);
+});

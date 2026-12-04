@@ -129,12 +129,24 @@ test('real-browser integration: load index.html and assert UI surface', async (t
       `page navigated to index.html (got: ${JSON.stringify(locationValue)})`
     );
 
-    const readyRes = await cdp.evaluate('document.readyState');
-    const readyValue = readyRes.result.value;
+    // Poll with a deadline for the document to finish loading AND for the app's explicit
+    // boot signal (data-app-ready on <html>, set by browserApp after wiring completes).
+    const readyDeadline = Date.now() + 15000;
+    let readyValue = null;
+    let appReady = null;
+    while (Date.now() < readyDeadline) {
+      const readyRes = await cdp.evaluate('document.readyState');
+      readyValue = readyRes.result.value;
+      const appRes = await cdp.evaluate("document.documentElement.dataset.appReady === 'true'");
+      appReady = appRes.result.value;
+      if ((readyValue === 'complete' || readyValue === 'interactive') && appReady === true) break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
     ok(
       readyValue === 'complete' || readyValue === 'interactive',
       `document reached ready state (got: ${JSON.stringify(readyValue)})`
     );
+    strictEqual(appReady, true, 'app signalled readiness via data-app-ready');
 
     for (const selector of SELECTORS) {
       const res = await cdp.evaluate(

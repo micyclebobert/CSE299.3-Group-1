@@ -6,8 +6,10 @@
 
 import { Circuit } from '../../circuit/Circuit.js';
 import { flattenCircuit, scheduleColumns } from '../../circuit/Flatten.js';
+import { makeStepColumnMap } from './stepColumnMap.js';
 import { StepTrace } from '../../sim/StepTrace.js';
 import { Gate, GateColumn } from '../../circuit/GateColumn.js';
+import { sizeTier, MAX_DENSE_QUBITS } from '../../sim/limits.js';
 
 export const AppControllerStructure = {
   resetCircuit(numQubits = 2) {
@@ -20,11 +22,17 @@ export const AppControllerStructure = {
     this._setCircuit(circuit);
     this._bumpDocumentEpoch();
     this._ensureAuxFeatures(numQubits);
-    if (limitStatus.advisory) {
-      this._status(limitStatus.advisory);
-    } else {
-      this._status('');
-    }
+    this._status('')
+  },
+  // Posts the size advisory once per crossing of a size tier (13, 15, 20, and back to dense), not on every edit.
+  _noteSize(numQubits) {
+    const tier = sizeTier(numQubits);
+    const previous = this._sizeTier ?? 0;
+    if (tier === previous) return;
+    this._sizeTier = tier;
+    const size = this.getQubitLimitStatus(numQubits).size;
+    if (size) this._status(size.message);
+    else if (previous > 0) this._status(`Back within the dense limit of ${MAX_DENSE_QUBITS} qubits.`);
   },
   // Created once; later circuit changes resize them (views keep their references).
   _ensureAuxFeatures(numQubits) {
@@ -48,6 +56,7 @@ export const AppControllerStructure = {
     // Show the final state after every edit (up to 14 qubits); larger circuits wait for Simulate.
     if (circuit.numQubits <= 14) this._stepTrace.seek(this._stepTrace.scheduleLength);
     this._columnOfStep = schedule.map((exec) => exec.instructions[0].column);
+    this._stepMap = makeStepColumnMap(this._columnOfStep, circuit.columns.length);
     if (this._Inspector) {
       this._inspector = new this._Inspector(this._stepTrace);
     }
@@ -61,11 +70,7 @@ export const AppControllerStructure = {
       this._restoreConditionalBreakpoints();
     }
     this._syncAuxQubitCounts(circuit);
-    // Large circuits are not simulated automatically: say so after every edit.
-    if (circuit.numQubits > 14) {
-      const adv = this.getQubitLimitStatus(circuit.numQubits).advisory;
-      if (adv) this._status(adv);
-    }
+    this._noteSize(circuit.numQubits);
     this._validateSelection();
     if (record && !this._gesture) this._history.push(circuit);
     this.refreshDebuggerTimeline();
@@ -85,11 +90,7 @@ export const AppControllerStructure = {
     }
     const nextCircuit = circuit.withRows(n + 1);
     this._setCircuit(nextCircuit);
-    if (limitStatus.advisory) {
-      this._status(limitStatus.advisory);
-    } else {
-      this._status(`Added qubit row ${n}.`);
-    }
+    this._status(`Added qubit row ${n}.`)
     return { conflict: false };
   },
 
@@ -190,11 +191,7 @@ export const AppControllerStructure = {
     this._setCircuit(circuit);
     this._bumpDocumentEpoch();
     this._ensureAuxFeatures(numQubits);
-    if (limitStatus.advisory) {
-      this._status(limitStatus.advisory);
-    } else {
-      this._status('');
-    }
+    this._status('')
     return { conflict: false };
   },
 };

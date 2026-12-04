@@ -65,17 +65,13 @@ export const AppControllerBreakpoints = {
   // Label for whatever the debugger reported as a hit: a step number or a conditional id.
   _hitLabel(hit) {
     if (typeof hit !== 'number') return this._findConditional(hit) ? Condition.label(this._findConditional(hit).condition, this.numQubits) : String(hit);
-    return this._columnLabel(hit);
-  },
-  _columnLabel(step) {
-    const column = this._columnOfStep?.[step];
-    return Number.isInteger(column) ? `before column ${column + 1}` : 'end of circuit';
+    return this.describeStep(hit);
   },
   // Unified list: column breakpoints (enabled and parked) then conditional ones.
   getBreakpointList() {
     const model = this._bpModel();
     const steps = [...new Set([...this.getBreakpoints(), ...model.disabledSteps])].sort((a, b) => a - b);
-    const columns = steps.map((step) => ({ id: stepId(step), kind: 'column', step, label: `Column breakpoint: ${this._columnLabel(step)} (step ${step})`, enabled: !model.disabledSteps.has(step) }));
+    const columns = steps.map((step) => ({ id: stepId(step), kind: 'column', step, label: `Column breakpoint: ${this.describeStep(step)}`, enabled: !model.disabledSteps.has(step) }));
     return [...columns, ...this.getConditionalBreakpoints().map((e) => ({ id: e.id, kind: 'conditional', label: e.label, enabled: e.enabled }))];
   },
   setBreakpointEnabled(id, enabled) {

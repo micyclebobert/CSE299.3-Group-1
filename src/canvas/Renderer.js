@@ -8,6 +8,7 @@ import { playheadItems } from './playheadItems.js';
 import { ribbonItems, ribbonHeight } from './ribbonItems.js';
 import { selectionItems, rubberBandItem, highlightItems } from './selectionItems.js';
 import { basisBitFlags } from './basisBitFlags.js';
+import { cursorItems } from './cursorItems.js';
 
 const DEFAULT_COL_WIDTH = gridGeometry.colWidth;
 const DEFAULT_COL_GAP = gridGeometry.colGap;
@@ -35,10 +36,12 @@ export function Renderer(circuit, theme, {
   purity = null,
   entropy = null,
   readouts = null, // {p1, bloch, entropy} per row; null draws none and reserves no gutter
+  readoutsDeferred = false, // readouts exist but are not computed: reserve the gutter and draw dashes
   readoutGutter = 0,
   currentVirtualColumn = -1,
   breakpoints = [],
   playheadBoundary = null,
+  playheadLabel = null,
   rulerHover = null,
   ribbon = null, // {mode, cells}: state ribbon under the grid
   highlightBasis = null, // basis-state index whose 1-bits mark their rows
@@ -48,6 +51,9 @@ export function Renderer(circuit, theme, {
   selection = null,
   highlights = null,
   rubberBand = null,
+  cursor = null, // keyboard cursor cell; may sit one column past the last
+  cursorGhost = null, // label of the armed gate, drawn inside the cursor cell
+  pastePreview = null, // { column, row, columns, rows } footprint of a pending paste
   scale = 1,
   panX = 0,
   panY = 0,
@@ -69,11 +75,11 @@ export function Renderer(circuit, theme, {
   const txfH = (h) => h * sx;
 
   const rows = circuit.numQubits;
-  const columns = Math.max(circuit.columns.length, minColumns > 0 ? minColumns : 0);
+  const columns = Math.max(circuit.columns.length, minColumns > 0 ? minColumns : 0, cursor ? cursor.column + 1 : 0);
   const totalHeight = rows * (rh + rg) - rg;
   const ribbonH = ribbon ? ribbonHeight(ribbon.mode, rows, cw) : 0;
   const gridWidth = columns > 0 ? columns * (cw + cg) - cg : 0;
-  const gutter = readouts && readoutGutter > 0 ? readoutGutter : 0;
+  const gutter = (readouts || readoutsDeferred) && readoutGutter > 0 ? readoutGutter : 0;
   const totalWidth = lg + gridWidth + gutter;
 
   const gates = [];
@@ -310,11 +316,12 @@ export function Renderer(circuit, theme, {
     }
   }
 
+  gates.push(...cursorItems({ cursor, ghost: cursorGhost, pastePreview, lg, cw, cg, rh, rg, txfX, txfY, txfW, txfH, theme }));
   if (gutter > 0) gates.push(...readoutItems({ readouts, rows, x0: lg + gridWidth + 12, rh, rg, txfX, txfY, txfW, theme }));
 
   if (ribbonH > 0) gates.push(...ribbonItems({ ...ribbon, rows, lg, cw, cg, top: totalHeight, txfX, txfY, txfW, theme }));
   const geom = { columns, lg, cw, cg, hh, totalHeight, txfX, txfY, txfW, txfH, theme };
-  gates.push(...playheadItems({ boundary: playheadBoundary, ...geom }));
+  gates.push(...playheadItems({ boundary: playheadBoundary, label: playheadLabel, ...geom }));
 
   // Ruler and markers are drawn last so gate boxes never cover them.
   gates.push(...rulerItems({

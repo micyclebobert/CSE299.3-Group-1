@@ -122,3 +122,22 @@ test('stripCode keeps line structure', () => {
   strictEqual(out.split('\n').length, 4);
   ok(!out.includes('str'));
 });
+
+test('ui layers may not import main.js, algorithms/ or examples/', () => {
+  const targets = { 'src/main.js': 'export const m = 1;\n', 'src/algorithms/a.js': 'export const a = 1;\n', 'src/examples/e.js': 'export const e = 1;\n' };
+  const rels = { 'src/main.js': '../../main.js', 'src/algorithms/a.js': '../../algorithms/a.js', 'src/examples/e.js': '../../examples/e.js' };
+  for (const dir of ['ui/x', 'canvas', 'editor', 'state']) {
+    for (const [file, spec] of Object.entries(rels)) {
+      const importer = dir.includes('/') ? spec : spec.replace('../../', '../');
+      const name = path.posix.basename(file, '.js');
+      deepStrictEqual(rulesFor({ [file]: targets[file], [`src/${dir}/u.js`]: `import { ${name[0]} } from '${importer}';\nexport const u = ${name[0]};\n` }), ['ui-layering'], `${dir} -> ${file}`);
+    }
+  }
+  deepStrictEqual(rulesFor({ 'src/examples/e.js': 'export const e = 1;\n', 'src/main.js': "import { e } from './examples/e.js';\nexport const m = e;\n" }), []);
+  deepStrictEqual(rulesFor({ 'src/algorithms/a.js': 'export const a = 1;\n', 'src/examples/e.js': "import { a } from '../algorithms/a.js';\nexport const e = a;\n" }), []);
+});
+
+test('examples/ may only be imported by main.js (and itself)', () => {
+  const e = { 'src/examples/e.js': 'export const e = 1;\n' };
+  deepStrictEqual(rulesFor({ ...e, 'src/sim/s.js': "import { e } from '../examples/e.js';\nexport const s = e;\n" }).includes('ui-layering'), true);
+});

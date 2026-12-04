@@ -8,12 +8,17 @@ export const MAX_LINES = 400;
 const ENGINE_DIRS = ['src/core', 'src/circuit', 'src/sim', 'src/measurement'];
 const LEAF_DIRS = ['src/gates', 'src/debugger', 'src/inspector', 'src/ai'];
 const MAIN_FILE = 'src/main.js';
+// Presentation layers are fed by main.js injection; they never import algorithms, examples or main.js.
+const UI_DIRS = ['src/ui', 'src/canvas', 'src/editor', 'src/state'];
+// Leaf dirs (debugger, inspector, ai, gates) are already covered by the leaf-import rule.
+const UI_FORBIDDEN = ['src/algorithms', 'src/examples'];
 const SCAN_DIRS = ['src', 'test', 'scripts', 'cli'];
 const DOM_GLOBALS = ['window', 'document', 'localStorage', 'sessionStorage', 'location', 'navigator'];
 
 const inDir = (rel, d) => rel === d || rel.startsWith(d + '/');
 const isEngineDir = (rel) => ENGINE_DIRS.some((d) => inDir(rel, d));
 const leafOf = (rel) => LEAF_DIRS.find((d) => inDir(rel, d));
+const isUiDir = (rel) => UI_DIRS.some((d) => inDir(rel, d));
 const isTestFile = (rel) => rel.startsWith('test/');
 const toRel = (root, file) => path.relative(root, file).split(path.sep).join('/');
 
@@ -158,6 +163,13 @@ export function lintFile(rel, content) {
       } else {
         add('leaf-import', 1, `Import of ${spec} from non-main.js file ${rel}; ${name}/ is imported exclusively by main.js`);
       }
+    }
+
+    if (!isTestFile(rel) && isUiDir(rel)) {
+      const banned = target === MAIN_FILE ? 'main.js' : UI_FORBIDDEN.find((d) => inDir(target, d));
+      if (banned) add('ui-layering', 1, `UI layer violation: ${rel} imports ${spec} (${banned}; main.js injects it)`);
+    } else if (inDir(target, 'src/examples') && !inDir(rel, 'src/examples') && rel !== MAIN_FILE && !isTestFile(rel)) {
+      add('ui-layering', 1, `examples/ is imported only by main.js: ${rel} imports ${spec}`);
     }
 
     const isCore = inDir(t, 'core');

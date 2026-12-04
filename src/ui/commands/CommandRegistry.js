@@ -2,7 +2,8 @@
 // src/ui/commands/CommandRegistry.js
 // -----------------------------------------------------------------------------
 // Pure command table: register / run / isEnabled / list / search. No DOM.
-// Command: { id, title, category, icon?, keybinding?, scope?, when?(ctx), run(ctx) }.
+// Command: { id, title, category, icon?, keybinding?, scope?, aliases?, hidden?, when?(ctx), run(ctx) }.
+// aliases are extra ids that resolve to the command; hidden commands stay out of palette search.
 // =============================================================================
 
 import { commandChords, formatChord } from './keybindings.js';
@@ -30,43 +31,51 @@ export function fuzzyScore(query, text) {
 export class CommandRegistry {
   constructor() {
     this._commands = new Map();
+    this._aliases = new Map();
   }
+
+  _find(id) { return this._commands.get(id) ?? this._commands.get(this._aliases.get(id)); }
 
   register(command) {
     if (!command || typeof command.id !== 'string' || !command.id) throw new Error('Command needs an id');
     if (typeof command.run !== 'function') throw new Error(`Command ${command.id} needs run()`);
     if (this._commands.has(command.id)) throw new Error(`Duplicate command ${command.id}`);
+    for (const alias of command.aliases ?? []) {
+      if (this._commands.has(alias) || this._aliases.has(alias)) throw new Error(`Duplicate command ${alias}`);
+      this._aliases.set(alias, command.id);
+    }
     this._commands.set(command.id, { category: 'General', title: command.id, ...command });
     return this;
   }
 
-  has(id) { return this._commands.has(id); }
+  has(id) { return this._find(id) !== undefined; }
 
-  get(id) { return this._commands.get(id) ?? null; }
+  get(id) { return this._find(id) ?? null; }
 
   list() { return [...this._commands.values()]; }
 
   isEnabled(id, ctx = {}) {
-    const c = this._commands.get(id);
+    const c = this._find(id);
     if (!c) return false;
     return typeof c.when === 'function' ? Boolean(c.when(ctx)) : true;
   }
 
   run(id, ctx = {}) {
     if (!this.isEnabled(id, ctx)) return false;
-    this._commands.get(id).run(ctx);
+    this._find(id).run(ctx);
     return true;
   }
 
   // Display shortcut (first chord) for a command, or '' when unbound.
   shortcut(id) {
-    const chords = commandChords(this._commands.get(id));
+    const chords = commandChords(this._find(id));
     return chords.length ? formatChord(chords[0]) : '';
   }
 
   search(query, ctx = {}) {
     const scored = [];
     for (const c of this._commands.values()) {
+      if (c.hidden) continue;
       const s = Math.max(fuzzyScore(query, c.title), fuzzyScore(query, `${c.category}: ${c.title}`) * 0.8);
       if (s > 0) scored.push({ c, s, enabled: this.isEnabled(c.id, ctx) });
     }

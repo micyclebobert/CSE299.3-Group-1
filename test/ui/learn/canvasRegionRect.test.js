@@ -28,3 +28,10 @@ test('readouts sit right of the grid, past the minimum column count', () => {
   deepStrictEqual(r.left, 100 + G.gridEndX(G.minColumns) + G.colGap);
   strictEqual(canvasRegionRect('grid', base).height, 3 * G.rowPitch - G.rowGap);
 });
+
+test('column regions start at the column cell and span the ruler and grid', () => {
+  const r = canvasRegionRect('column-1', base);
+  strictEqual(r.left, 100 + G.labelGutter + G.colPitch);
+  strictEqual(r.width, G.colPitch - G.colGap);
+  strictEqual(r.height, G.rulerHeight + 3 * G.rowPitch - G.rowGap);
+});

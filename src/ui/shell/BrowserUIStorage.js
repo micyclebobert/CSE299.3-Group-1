@@ -1,15 +1,14 @@
 // =============================================================================
 // src/ui/shell/BrowserUIStorage.js
 // -----------------------------------------------------------------------------
-// Local storage persistence, hash-circuit routing, share URL, code export,
+// Hash-circuit routing, share URL, code export,
 // and JSON import for the canonical tab. The Import JSON button reads the
 // canonical editor value directly (no missing #import-textarea).
 // DOM-only; imported exclusively by browserApp.js.
 // =============================================================================
 
-const LS_KEY = 'simqc-circuit-v1';
-
-export function BrowserUIStorage(app, codeEl) {
+export function BrowserUIStorage(app, codeEl, { onShared = () => {} } = {}) {
+  let shared = false;
   function setShareUrl(appInstance) {
     const shareUrlEl = document.getElementById('share-url');
     if (!shareUrlEl) return;
@@ -34,66 +33,6 @@ export function BrowserUIStorage(app, codeEl) {
     });
   }
 
-  function saveToLocalStorage() {
-    try {
-      const payload = { circuit: app.serialize(), numQubits: app.numQubits };
-      localStorage.setItem(LS_KEY, JSON.stringify(payload));
-      app.setStatus('Circuit saved to localStorage.');
-    } catch (err) {
-      app.setStatus('localStorage save failed: ' + err.message);
-    }
-  }
-
-  function loadFromLocalStorage() {
-    try {
-      const raw = localStorage.getItem(LS_KEY);
-      if (!raw) {
-        app.setStatus('No saved circuit in localStorage.');
-        return;
-      }
-      const payload = JSON.parse(raw);
-      const result = app.deserialize(payload.circuit);
-      if (result.ok) {
-        if (codeEl) codeEl.value = app.serialize();
-        app.draw();
-        app.notify();
-        setShareUrl(app);
-        setExportCode(app);
-        app.setStatus('Circuit loaded from localStorage.');
-      } else {
-        app.setStatus('localStorage load failed: ' + result.error);
-      }
-    } catch (err) {
-      app.setStatus('localStorage load failed: ' + err.message);
-    }
-  }
-
-  function resetLocalStorage() {
-    try {
-      localStorage.removeItem(LS_KEY);
-      app.setStatus('Saved circuit cleared from browser storage. The current circuit is unchanged.');
-      return true;
-    } catch (err) {
-      app.setStatus('localStorage clear failed: ' + err.message);
-      return false;
-    }
-  }
-
-  function initFromLocalStorage() {
-    try {
-      const raw = localStorage.getItem(LS_KEY);
-      if (raw) {
-        const payload = JSON.parse(raw);
-        const result = app.deserialize(payload.circuit);
-        if (result.ok) {
-          app.resetHistory();
-          if (codeEl) codeEl.value = app.serialize();
-          app.setStatus('Circuit restored from localStorage.');
-        }
-      }
-    } catch {}
-  }
-
   function loadHashCircuit({ initial = false } = {}) {
     if (location.hash.startsWith('#circuit=')) {
       const encoded = location.hash.slice('#circuit='.length);
@@ -104,6 +43,10 @@ export function BrowserUIStorage(app, codeEl) {
         app.draw();
         setShareUrl(app);
         setExportCode(app);
+        const circuit = app.currentCircuit;
+        shared = true;
+        app.setStatus(`Opened shared circuit: ${circuit.numQubits} qubit${circuit.numQubits === 1 ? '' : 's'}, ${circuit.columns.length} column${circuit.columns.length === 1 ? '' : 's'}.`);
+        onShared();
         // Drop the fragment so a reload does not replace later edits with the shared circuit.
         if (typeof history !== 'undefined' && typeof history.replaceState === 'function') {
           history.replaceState(null, '', location.pathname + location.search);
@@ -232,23 +175,13 @@ export function BrowserUIStorage(app, codeEl) {
     });
   }
 
-  const btnLsSave = document.getElementById('btn-localstorage-save');
-  const btnLsLoad = document.getElementById('btn-localstorage-load');
-  const btnLsReset = document.getElementById('btn-localstorage-reset');
-  if (btnLsSave) btnLsSave.addEventListener('click', saveToLocalStorage);
-  if (btnLsLoad) btnLsLoad.addEventListener('click', loadFromLocalStorage);
-  if (btnLsReset) btnLsReset.addEventListener('click', () => {
-    // Clears persisted data only; the circuit being edited is left untouched.
-    resetLocalStorage();
-  });
-
-  initFromLocalStorage();
   loadHashCircuit({ initial: true });
 
   window.addEventListener('hashchange', () => {
     loadHashCircuit();
   });
 
-  return { saveToLocalStorage, loadFromLocalStorage, resetLocalStorage, loadHashCircuit, setShareUrl, setExportCode };
+  // sharedLoaded: a #circuit= link was opened (the Welcome tab must not cover it).
+  return { loadHashCircuit, setShareUrl, setExportCode, sharedLoaded: () => shared };
 }
 

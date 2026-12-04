@@ -11,7 +11,7 @@ test('renders one card per example and opens on click', () => {
   const view = ExamplesView(makeEl('div'), EXAMPLES, { doc: fakeDoc(), onOpen: (e) => opened.push(e.id) });
   const cards = byClass(view.list, 'example-card');
   strictEqual(cards.length, 2);
-  cards[1].fire('click');
+  byClass(cards[1], 'example-open')[0].fire('click');
   deepStrictEqual(opened, ['grover']);
 });
 

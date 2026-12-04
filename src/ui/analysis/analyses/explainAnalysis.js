@@ -2,16 +2,20 @@
 // src/ui/analysis/analyses/explainAnalysis.js
 // -----------------------------------------------------------------------------
 // Local, template-based "Explain": one line per column in scope with the gates
-// in words (from ctx.app.gateInfo) and the state AFTER that column (each column
-// reads its own step, never the final state). Needs no AI.
+// in words (from ctx.app.gateInfo), the state AFTER that column, plus phase changes
+// and entanglement created/destroyed (columnEffects.js). Each column reads its own
+// step, never the final state. Needs no AI.
 // =============================================================================
 
 import { flattenCircuit } from '../../../circuit/Flatten.js';
-import { columnGroups, scopedGroups, stateAfter, describeState } from '../analysisSupport.js';
+import { columnGroups, scopedGroups, stateAfter, describeState, buffers } from '../analysisSupport.js';
 import { gateSentence } from '../gateSentence.js';
+import { columnEffects } from '../columnEffects.js';
 
-export function columnLabel(group, repeated) {
-  return repeated ? `Column ${group.column + 1} (step ${group.step})` : `Column ${group.column + 1}`;
+export function columnLabel(group, repeated, app = null) {
+  if (!repeated) return `Column ${group.column + 1}`;
+  const where = app?.describeStep ? app.describeStep(group.step) : `step ${group.step}`;
+  return `Column ${group.column + 1}, ${where}`;
 }
 
 export const explainAnalysis = Object.freeze({
@@ -27,12 +31,16 @@ export const explainAnalysis = Object.freeze({
     const repeated = all.length !== app.currentCircuit.columns.filter((c) => c.gates.length).length;
     const items = groups.map((g) => {
       const words = g.instructions.map((i) => gateSentence(i, app.gateInfo)).join('; ');
-      return `${columnLabel(g, repeated)}: ${words} → state becomes ${describeState(stateAfter(app, g.step))}`;
+      const after = stateAfter(app, g.step);
+      const before = stateAfter(app, g.step - 1);
+      const effects = after && before ? columnEffects(buffers(before), buffers(after), after.numQubits()) : [];
+      const extra = effects.length ? `; ${effects.join('; ')}` : '';
+      return `${columnLabel(g, repeated, app)}: ${words} → state becomes ${describeState(after)}${extra}`;
     });
     const last = groups[groups.length - 1];
     const restricted = scope.rows.length < scope.numQubits;
     return {
-      summary: `${groups.length} column${groups.length === 1 ? '' : 's'} explained. After ${columnLabel(last, repeated).toLowerCase()} the state is ${describeState(stateAfter(app, last.step))}.`,
+      summary: `${groups.length} column${groups.length === 1 ? '' : 's'} explained. After ${columnLabel(last, repeated, app).toLowerCase()} the state is ${describeState(stateAfter(app, last.step))}.`,
       sections: [{ heading: 'Column by column', items }],
       highlights: { rows: restricted ? [...scope.rows] : [], columns: groups.map((g) => g.column) },
     };

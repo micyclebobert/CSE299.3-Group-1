@@ -8,11 +8,12 @@
 // =============================================================================
 
 import { Condition } from '../analysis/Condition.js';
+import { MAX_LINEAR_ENTROPY } from '../details/purityWords.js';
 
 const KIND_LABELS = {
   basisProb: 'Probability of a basis state',
   qubitP1: 'Probability a row reads 1',
-  entanglement: 'Row entanglement',
+  entanglement: 'Row entanglement S_L (0 to 0.5)',
   step: 'Step number',
 };
 
@@ -24,7 +25,8 @@ export function parseConditionFields(fields, numQubits) {
     return Number.isInteger(step) && step >= 0 ? { condition: Condition.step(step) } : { error: 'Step must be a whole number, 0 or more.' };
   }
   const value = Number(fields.value);
-  if (fields.value === '' || !Number.isFinite(value) || value < 0 || value > 1) return { error: 'Value must be a number between 0 and 1.' };
+  const max = fields.kind === 'entanglement' ? MAX_LINEAR_ENTROPY : 1;
+  if (fields.value === '' || !Number.isFinite(value) || value < 0 || value > max) return { error: `Value must be a number between 0 and ${max}${max < 1 ? ' (linear entropy S_L: 0 = not entangled, 0.5 = maximally entangled)' : ''}.` };
   const op = fields.op === '<' ? '<' : '>';
   if (fields.kind === 'basisProb') {
     const text = String(fields.basis).trim().replace(/[|⟩>]/g, '');
@@ -77,7 +79,10 @@ export function ConditionBuilder({ doc = document, getNumQubits = () => 1, onSub
     show(basis, k === 'basisProb');
     show(row, k === 'qubitP1' || k === 'entanglement');
     show(op, k !== 'step');
-    value.setAttribute('aria-label', k === 'step' ? 'Step' : 'Value between 0 and 1');
+    value.setAttribute('aria-label', k === 'step' ? 'Step' : k === 'entanglement' ? 'Linear entropy S_L between 0 and 0.5' : 'Value between 0 and 1');
+    value.min = '0';
+    value.max = k === 'entanglement' ? String(MAX_LINEAR_ENTROPY) : k === 'step' ? '' : '1';
+    value.step = k === 'step' ? '1' : '0.05';
   }
   function read() {
     const result = parseConditionFields({ kind: kind.value, basis: basis.value, row: row.value, op: op.value, value: value.value }, getNumQubits());
@@ -90,11 +95,15 @@ export function ConditionBuilder({ doc = document, getNumQubits = () => 1, onSub
     basis.value = condition?.basis !== undefined ? condition.basis.toString(2).padStart(n, '0') : '1'.repeat(n);
     row.value = String(condition?.row ?? 0);
     op.value = condition?.op ?? '>';
-    value.value = condition?.value !== undefined ? String(condition.value) : (kind.value === 'step' ? '0' : '0.5');
+    value.value = condition?.value !== undefined ? String(condition.value) : (kind.value === 'step' ? '0' : kind.value === 'entanglement' ? '0.25' : '0.5');
     error.textContent = '';
     sync();
   }
-  kind.addEventListener('change', () => { sync(); if (kind.value === 'step' && value.value === '0.5') value.value = '0'; });
+  kind.addEventListener('change', () => {
+    sync();
+    if (kind.value === 'step' && value.value === '0.5') value.value = '0';
+    if (kind.value === 'entanglement' && Number(value.value) > MAX_LINEAR_ENTROPY) value.value = '0.25';
+  });
   apply.addEventListener('click', () => { const c = read(); if (c) onSubmit(c); });
   cancel.addEventListener('click', () => { onCancel(); });
   reset();

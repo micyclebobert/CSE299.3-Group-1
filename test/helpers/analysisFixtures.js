@@ -2,6 +2,7 @@
 // states per step, and a minimal controller stand-in.
 import { Serializer } from '../../src/circuit/Serializer.js';
 import { gateInfo } from '../../src/gates/gateInfo.js';
+import { makeStepColumnMap, stepLabel } from '../../src/ui/controller/stepColumnMap.js';
 
 const S = Math.SQRT1_2;
 
@@ -28,12 +29,15 @@ export const BELL_STEPS = [
   Float64Array.of(S, 0, 0, S),
 ];
 
+const BELL_MAP = makeStepColumnMap([0, 1], 2);
+
 export function bellApp(extra = {}) {
   const circuit = bellCircuit();
   return {
     currentCircuit: circuit, numQubits: 2, gateInfo, gateDescriptions: { H: 'Hadamard' }, documentEpoch: 0, cache: null,
     getStateAtStep: (step) => (BELL_STEPS[step] ? facade(BELL_STEPS[step]) : null),
     getStepTrace: () => ({ scheduleLength: 2, step: 0 }),
+    describeStep: (step) => stepLabel(BELL_MAP, step),
     serialize: () => '{}',
     getQubitLimitStatus: () => ({ allowed: true, maxQubits: 20 }),
     ...extra,

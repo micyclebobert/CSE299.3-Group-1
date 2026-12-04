@@ -3,18 +3,21 @@
 // -----------------------------------------------------------------------------
 // Bloch tab: a responsive grid with one sphere for every qubit row. Dragging on
 // any sphere rotates the shared view (angles live in this closure, i.e. UI
-// state). Captions show |r| and the single-qubit purity (1 + |r|^2) / 2.
+// state). Captions show |r|, purity and S_L (see details/purityWords.js).
 // =============================================================================
 
 import { paintBlochGrid } from './blochGridPainter.js';
+import { purityCaption, PURITY_DEFINITIONS } from '../details/purityWords.js';
 import { DEFAULT_VIEW, dragView } from './blochProjection.js';
 
 const SIZE = 168;
+export const BLOCH_LEGEND = "Arrow = qubit's own state. On the surface: not entangled. Shorter arrow / dot at centre: entangled with other qubits.";
 
 export function blochGridView(app, defaultEl, { doc = typeof document === 'undefined' ? null : document } = {}) {
   let view = { ...DEFAULT_VIEW };
   let cells = [];
   let gridEl = null;
+  let legendEl = null;
   let hostEl = null;
   let drag = null;
 
@@ -34,7 +37,8 @@ export function blochGridView(app, defaultEl, { doc = typeof document === 'undef
       if (ctx.setTransform) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       paintBlochGrid(ctx, { size: SIZE, vector: v, entropy: app.linearEntropy(q), view });
     }
-    cell.caption.textContent = `q${q} \u00b7 |r| ${r.toFixed(2)} \u00b7 purity ${((1 + r * r) / 2).toFixed(2)}`;
+    cell.caption.textContent = purityCaption(q, r);
+    cell.caption.title = `${PURITY_DEFINITIONS.length} ${PURITY_DEFINITIONS.purity} ${PURITY_DEFINITIONS.entropy}`;
   }
 
   function repaint() {
@@ -69,7 +73,7 @@ export function blochGridView(app, defaultEl, { doc = typeof document === 'undef
       canvas.height = SIZE * dpr;
       canvas.style.width = `${SIZE}px`;
       canvas.style.height = `${SIZE}px`;
-      canvas.setAttribute('aria-label', `Bloch sphere for row ${q}; drag to rotate`);
+      canvas.setAttribute('aria-label', `Bloch sphere for q${q}; drag to rotate`);
       bindDrag(canvas);
       const caption = el('div', 'bloch-caption');
       cellEl.appendChild(canvas);
@@ -84,13 +88,16 @@ export function blochGridView(app, defaultEl, { doc = typeof document === 'undef
     if (hostEl !== targetEl) {
       hostEl = targetEl;
       hostEl.textContent = '';
+      legendEl = el('p', 'bloch-legend muted', BLOCH_LEGEND);
       gridEl = el('div', 'bloch-grid');
+      hostEl.appendChild(legendEl);
       hostEl.appendChild(gridEl);
       cells = [];
     }
     if (typeof app.heavyReadoutsEnabled === 'function' && !app.heavyReadoutsEnabled()) {
       gridEl.textContent = '';
       cells = [];
+      legendEl.hidden = true;
       const note = el('div', 'state-note', `Bloch spheres are off for ${n} qubits (slow). `);
       const btn = el('button', '', 'Compute now');
       btn.type = 'button';
@@ -99,6 +106,7 @@ export function blochGridView(app, defaultEl, { doc = typeof document === 'undef
       gridEl.appendChild(note);
       return;
     }
+    legendEl.hidden = false;
     if (cells.length !== n) build(n);
     repaint();
   }

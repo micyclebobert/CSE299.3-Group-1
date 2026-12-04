@@ -8,10 +8,11 @@
 // =============================================================================
 
 import { snapCell } from '../../editor/Interaction.js';
-import { readoutLegend } from './readoutLegend.js';
+import { readoutLegend, deferredReadoutLegend } from './readoutLegend.js';
 import { gridGeometry } from '../../editor/gridGeometry.js';
 import { columnUsedRows, controlOwnerAt } from '../../editor/controlEdit.js';
 import { initSelectionView } from './selectionView.js';
+import { viewportOf, stickyOffsets } from './stickyGutters.js';
 
 const GEOMETRY = gridGeometry.snap;
 const NO_FEEDBACK = { pointerTo() {}, update() {}, armGhost() {}, disarm() {}, setDropVisible() {} };
@@ -124,7 +125,11 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
     try { if (ev.pointerId !== undefined) canvas.setPointerCapture(ev.pointerId); } catch { /* synthetic pointer */ }
   }
 
+  // Breakpoint strip and debugger seeking exist only when the optional debugger leaf is present.
+  const debuggerPresent = () => typeof app.hasDebugger !== 'function' || app.hasDebugger();
+
   function onRulerDown(world) {
+    if (!debuggerPresent()) return;
     // Thin top strip = breakpoint gutter (toggle); the column number seeks the debugger to "after that column".
     const rulerCell = cellAt(world);
     if (rulerCell.column < 0) return;
@@ -138,7 +143,12 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
 
   canvas.addEventListener('pointerdown', (ev) => {
     if (ev.button !== undefined && ev.button !== 0) return;
-    const world = toWorld(ev.offsetX, ev.offsetY);
+    const rawWorld = toWorld(ev.offsetX, ev.offsetY);
+    const world = unpinLabels(rawWorld);
+    if (typeof app.enableHeavyReadouts === 'function' && readoutsDeferred() && readoutRowAt(rawWorld) >= 0) { app.enableHeavyReadouts(); return; }
+    // Clicking a row's readouts selects that row (its Details card); the pinned label gutter never hits hidden cells.
+    const readoutRow = app.currentCircuit && typeof app.selectRow === 'function' && !readoutsDeferred() ? readoutRowAt(rawWorld) : -1;
+    if (readoutRow >= 0) { app.selectRow(readoutRow, { extend: ev.shiftKey === true }); return; }
     if (inRuler(world)) { if (!(selectionView && selectionView.ruler(ev, world))) onRulerDown(world); return; }
     if (hoverCard) hoverCard.hide();
     // A previous drag that never saw its pointerup must not block this pick.
@@ -172,7 +182,7 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
   });
 
   canvas.addEventListener('pointermove', (ev) => {
-    const world = toWorld(ev.offsetX, ev.offsetY);
+    const world = unpinLabels(toWorld(ev.offsetX, ev.offsetY));
     feedback.pointerTo(ev.clientX, ev.clientY);
     feedback.setDropVisible(true);
     if (selectionView) selectionView.move(world);
@@ -191,7 +201,7 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
   // The ghost breakpoint dot follows the pointer over the strip only.
   function setRulerHover(column) {
     const value = column !== null && column >= 0 ? column : null;
-    if (typeof app.setRulerHover !== 'function' || app.getRulerHover() === value) return;
+    if (!debuggerPresent() || typeof app.setRulerHover !== 'function' || app.getRulerHover() === value) return;
     app.setRulerHover(value);
     app.draw();
   }
@@ -214,29 +224,57 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
   }
 
   // Pointer over a row's end-of-row readouts: show the legend card (with that row's values) instead of a gate card.
-  function readoutHover(ev, world) {
-    const readouts = typeof app.currentReadouts === 'function' ? app.currentReadouts() : null;
+  // Readouts above the dense limit are "not computed": the gutter shows dashes and a click computes them.
+  const readoutsDeferred = () => typeof app.readoutsDeferred === 'function' && app.readoutsDeferred();
+
+  // World x where the (possibly pinned) readout gutter starts, and the world width of the pinned label gutter.
+  function gutterEdges() {
     const circuit = app.currentCircuit;
-    if (!readouts || !hoverCard || inRuler(world)) return false;
-    const columns = Math.max(circuit.columns.length, gridGeometry.minColumns);
-    const left = gridGeometry.gridEndX(columns);
+    const k = typeof app.viewScale === 'number' && app.viewScale > 0 ? app.viewScale : 1;
+    const natural = gridGeometry.gridEndX(Math.max((circuit.columns ?? []).length, gridGeometry.minColumns));
+    const off = stickyOffsets(viewportOf(canvas), { labelWidth: gridGeometry.labelGutter * k, readoutLeft: natural * k, readoutWidth: gridGeometry.readoutGutter * k });
+    return { readoutLeft: natural + off.readoutDx / k, labelShift: off.labelDx / k, labelRight: off.labelDx > 0 ? off.labelDx / k + gridGeometry.labelGutter : 0 };
+  }
+
+  // The pinned label gutter floats over scrolled columns: a point on it maps to the same spot of the unscrolled gutter.
+  function unpinLabels(world) {
+    if (!app.currentCircuit) return world;
+    const { labelShift, labelRight } = gutterEdges();
+    return labelRight > 0 && world.x >= labelShift && world.x < labelRight ? { x: world.x - labelShift, y: world.y } : world;
+  }
+
+  // Row whose readout gutter contains `world`, or -1.
+  function readoutRowAt(world) {
+    const circuit = app.currentCircuit;
+    if (!circuit || inRuler(world)) return -1;
+    const left = gutterEdges().readoutLeft;
     const row = Math.floor((world.y - gridGeometry.rulerHeight) / gridGeometry.rowPitch);
-    if (world.x < left || world.x > left + gridGeometry.readoutGutter || row < 0 || row >= circuit.numQubits) return false;
+    if (world.x < left || world.x > left + gridGeometry.readoutGutter || row < 0 || row >= circuit.numQubits) return -1;
+    return row;
+  }
+
+  function readoutHover(ev, world) {
+    const deferred = readoutsDeferred();
+    const readouts = deferred || typeof app.currentReadouts !== 'function' ? null : app.currentReadouts();
+    if ((!readouts && !deferred) || !hoverCard) return false;
+    const row = readoutRowAt(world);
+    if (row < 0) return false;
+    const left = gutterEdges().readoutLeft;
     setHover(null);
     const rect = typeof canvas.getBoundingClientRect === 'function' ? canvas.getBoundingClientRect() : { left: 0, top: 0 };
     const k = typeof app.viewScale === 'number' ? app.viewScale : 1;
     const top = rect.top + (gridGeometry.rulerHeight + row * gridGeometry.rowPitch) * k;
     const box = { left: rect.left + left * k, top, right: rect.left + (left + gridGeometry.readoutGutter) * k, bottom: top + gridGeometry.rowHeight * k };
-    canvas.style.cursor = '';
-    hoverCard.point({ legend: readoutLegend(row, readouts) }, `readout,${row}`, ev.clientX, ev.clientY, box);
+    canvas.style.cursor = 'pointer'; // a click computes (deferred) or selects the row
+    hoverCard.point({ legend: deferred ? deferredReadoutLegend(row) : readoutLegend(row, readouts) }, `readout,${row}`, ev.clientX, ev.clientY, box);
     return true;
   }
 
   // Highlights the gate under the pointer and (after a rest) shows its hover card.
   function updateHover(ev, world) {
     if (interaction.phase !== 'idle' || controlDrag || typeof app.setHoverCell !== 'function' || !app.currentCircuit) return;
-    canvas.style.cursor = inRuler(world) ? 'pointer' : '';
-    setRulerHover(inRuler(world) && world.y < gridGeometry.rulerStrip ? cellAt(world).column : null);
+    canvas.style.cursor = inRuler(world) && (debuggerPresent() || world.y >= gridGeometry.rulerStrip) ? 'pointer' : '';
+    setRulerHover(debuggerPresent() && inRuler(world) && world.y < gridGeometry.rulerStrip ? cellAt(world).column : null);
     if (readoutHover(ev, world)) return;
     let hit = null;
     if (!inRuler(world)) {
@@ -290,22 +328,19 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
     reset();
   };
 
-  // Keyboard cursor: moves over empty cells too and selects a gate only where one exists.
-  let cursor = { column: 0, row: 0 };
+  // Keyboard cursor (kept by the controller so the renderer draws it): moves over empty cells too,
+  // may go one column past the last (placing there appends a column), and selects a gate only where one exists.
+  const cursorCell = () => app.getSelectedCell() ?? app.getCursor?.() ?? { column: 0, row: 0 };
 
   // Keyboard actions; keys are bound to these through the command registry.
   const moveCursor = (dx, dy) => {
     const circuit = app.currentCircuit;
-    if (!circuit || circuit.columns.length === 0) return;
-    const from = app.getSelectedCell() ?? cursor;
-    const newColumn = Math.max(0, Math.min(circuit.columns.length - 1, from.column + dx));
-    const newRow = Math.max(0, Math.min(circuit.numQubits - 1, from.row + dy));
-    cursor = { column: newColumn, row: newRow };
-    // An empty cell is a valid cursor position; selectGate then just clears the gate selection.
-    app.selectGate(newColumn, newRow);
-    // Show the keyboard cursor on the canvas (hover styling), including on empty cells.
-    app.setHoverCell(cursor);
-    app.draw();
+    if (!circuit) return;
+    const from = cursorCell();
+    app.setCursor({
+      column: Math.max(0, Math.min(circuit.columns.length, from.column + dx)),
+      row: Math.max(0, Math.min(circuit.numQubits - 1, from.row + dy)),
+    });
   };
 
   const deleteSelected = () => {
@@ -319,7 +354,7 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
   const placeArmed = () => {
     const entry = app.getSelectedEntry();
     if (!entry) return;
-    placeEntry(app.getSelectedCell() ?? cursor, entry);
+    placeEntry(cursorCell(), entry);
   };
 
   return { openContextMenu: selectionView ? selectionView.openForSelection : () => {}, moveCursor, deleteSelected, placeArmed, cancel: reset, beginPaletteDrag, movePaletteDrag, endPaletteDrag };

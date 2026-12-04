@@ -21,7 +21,7 @@ export function measureOnceView(app, { buttonEl, listEl, doc = typeof document =
     log.forEach((entry, i) => {
       const line = doc.createElement('div');
       line.className = i === 0 ? 'measure-line latest' : 'measure-line';
-      line.textContent = `${entry.label}   (after step ${entry.step})`;
+      line.textContent = `${entry.label}   (${app.describeStep ? app.describeStep(entry.step) : `after step ${entry.step}`})`;
       listEl.appendChild(line);
     });
   }

@@ -24,7 +24,7 @@ function setup(over = {}) {
     placement: { moveCursor: rec('cursor'), deleteSelected: rec('delete'), placeArmed: rec('place'), cancel: rec('cancel') },
     canvasUi: { zoomAt: rec('zoom'), zoomReset: rec('zoomReset'), disarm: rec('disarm') },
     library: () => ({ newCircuit: rec('new'), save: rec('save') }),
-    clearPaletteSelection: rec('clearSel'),
+    clearPaletteSelection: rec('clearSel'), sidebar: { select() {} },
   });
   return { reg, log, app, dispatch: createKeyDispatcher(reg) };
 }
@@ -124,8 +124,9 @@ test('view.cycleRibbon cycles the mode, persists it and refreshes', () => {
 
 test('debug commands are disabled at the matching end of the timeline', () => {
   const { reg } = setup({ isAtStart: () => true, isAtEnd: () => true });
-  for (const id of ['debug.restart', 'debug.step', 'debug.stepPrevious', 'debug.runToEnd', 'debug.runToBreakpoint']) strictEqual(reg.isEnabled(id), false, id);
+  for (const id of ['debug.restart', 'debug.step', 'debug.stepPrevious', 'debug.runToEnd']) strictEqual(reg.isEnabled(id), false, id);
   strictEqual(reg.isEnabled('debug.playPause'), true);
+  strictEqual(reg.isEnabled('debug.runToBreakpoint'), true, 'F5 stays available at the end: it restarts and runs');
 });
 
 test('breakpoint commands reveal the Run & Debug view; there is no bottom Breakpoints tab', () => {
@@ -163,4 +164,94 @@ test('the Shots tab has a show command and Sample Shots reveals it', () => {
   ok(reg.has('view.tab.shots'));
   reg.run('circuit.sample');
   deepStrictEqual(log, [['show', 'bottom'], ['click', '#tabbtn-shots'], ['resample']]);
+});
+
+test('without the debugger leaf no debug command, tab, side bar view or breakpoint action registers', () => {
+  const { reg } = setup({ hasDebugger: () => false });
+  const ids = reg.list().map((c) => c.id);
+  deepStrictEqual(ids.filter((id) => id.startsWith('debug.')), ['debug.restart']); // rewinding needs no debugger leaf
+  for (const id of ['view.tab.breakpoints', 'view.sidebar.debug', 'column.toggleBreakpoint', 'column.seekAfter']) ok(!reg.has(id), id);
+});
+
+test('with the debugger leaf the debug commands and Run & Debug view register', () => {
+  const { reg } = setup({ hasDebugger: () => true });
+  for (const id of ['debug.step', 'debug.runToBreakpoint', 'view.tab.breakpoints', 'view.sidebar.debug', 'column.toggleBreakpoint']) ok(reg.has(id), id);
+});
+
+test('Ctrl+S saves the circuit, Ctrl+Shift+S asks for a name, and Save as Subcircuit has no shortcut', () => {
+  const { reg, log, dispatch } = setup();
+  const calls = [];
+  const lib = { save: () => calls.push('save'), saveCircuitAs: () => calls.push('saveAs'), saveSubcircuit: () => calls.push('subcircuit'), newCircuit() {} };
+  const r2 = new CommandRegistry();
+  registerAppCommands(r2, {
+    app: { numQubits: 1, currentCircuit: { columns: [] }, setStatus() {} }, doc: { getElementById: () => null }, refresh() {}, click() {},
+    palette: {}, placement: {}, canvasUi: {}, library: () => lib, clearPaletteSelection() {},
+  });
+  const d2 = createKeyDispatcher(r2);
+  d2(key('s', { ctrlKey: true }));
+  d2(key('s', { ctrlKey: true, shiftKey: true }));
+  r2.run('circuit.saveSubcircuit');
+  deepStrictEqual(calls, ['save', 'saveAs', 'subcircuit']);
+  strictEqual(r2.get('circuit.save').title, 'Save Circuit');
+  strictEqual(r2.get('circuit.save').category, 'File');
+  strictEqual(r2.get('circuit.save').bind, true, 'the toolbar Save button runs the command');
+  strictEqual(r2.shortcut('circuit.saveSubcircuit'), '');
+  ok(log && reg && dispatch);
+});
+
+test('a second Save while the name dialog is open does not stack another prompt', () => {
+  const calls = [];
+  const reg = new CommandRegistry();
+  registerAppCommands(reg, {
+    app: { numQubits: 1, currentCircuit: { columns: [] }, setStatus() {} }, doc: { getElementById: (id) => (id === 'save-dialog' ? { open: true } : null) },
+    refresh() {}, click() {}, palette: {}, placement: {}, canvasUi: {}, library: () => ({ save: () => calls.push('save') }), clearPaletteSelection() {},
+  });
+  reg.run('circuit.save');
+  deepStrictEqual(calls, []);
+});
+
+test('library list commands run with a name, are hidden from search, and reject a missing name', () => {
+  const calls = [];
+  const lib = new Proxy({}, { get: (_, name) => (...a) => calls.push([name, ...a]) });
+  const reg = new CommandRegistry();
+  registerAppCommands(reg, {
+    app: { numQubits: 1, currentCircuit: { columns: [] }, setStatus() {} }, doc: { getElementById: () => null }, refresh() {}, click() {},
+    palette: {}, placement: {}, canvasUi: {}, library: () => lib, clearPaletteSelection() {},
+  });
+  strictEqual(reg.run('library.openCircuit', {}), false);
+  reg.run('library.openCircuit', { name: 'Bell' });
+  reg.run('library.renameCircuit', { name: 'Bell' });
+  reg.run('library.deleteCircuit', { name: 'Bell' });
+  reg.run('library.insertSubcircuit', { name: 'Oracle' });
+  reg.run('library.editSubcircuit', { name: 'Oracle' });
+  reg.run('library.deleteSubcircuit', { name: 'Oracle' });
+  reg.run('library.exportSubcircuits');
+  reg.run('library.importSubcircuits');
+  deepStrictEqual(calls.map((c) => c[0]), ['openCircuit', 'renameCircuit', 'deleteCircuit', 'insert', 'open', 'remove', 'exportLibrary', 'importFile']);
+  deepStrictEqual(reg.search('saved circuit').map((c) => c.id).filter((id) => id.startsWith('library.')), []);
+});
+
+test('F5 continues the debugger anywhere, even at the end where it restarts first; the old rewind id is an alias', () => {
+  const { reg, log, dispatch } = setup({ isAtEnd: () => true });
+  strictEqual(dispatch({ ...key('F5'), target: { tagName: 'INPUT' } }), true);
+  deepStrictEqual(log.map((l) => l[0]), ['reset', 'bp']);
+  strictEqual(reg.get('debug.runToBreakpoint').title, 'Continue / Run to Breakpoint');
+  strictEqual(reg.get('debug.runToBreakpoint').category, 'Debug');
+  ok(reg.has('circuit.rewind'));
+  strictEqual(reg.get('circuit.rewind').id, 'debug.restart');
+  strictEqual(reg.list().filter((c) => c.title.toLowerCase().includes('rewind') || c.title.includes('Restart')).length, 1);
+});
+
+test('Reset Layout, Measure Once and panel toggles exist without doubled words', () => {
+  const log = [];
+  const reg = new CommandRegistry();
+  registerAppCommands(reg, {
+    app: { numQubits: 1, currentCircuit: { columns: [] }, setStatus() {} }, doc: { getElementById: () => null }, refresh() {}, click: (s) => log.push(s),
+    palette: {}, placement: {}, canvasUi: {}, library: () => ({}), clearPaletteSelection() {}, resetLayout: () => log.push('reset'), showPanel: () => {},
+  });
+  reg.run('view.resetLayout');
+  reg.run('circuit.measureOnce');
+  deepStrictEqual(log, ['reset', '#tabbtn-shots', '#btn-measure-once']);
+  for (const c of reg.list()) ok(!/\b(\w+) \1\b/i.test(c.title), `doubled word in "${c.title}"`);
+  ok(!reg.has('file.saveLayout') && !reg.has('file.loadLayout'));
 });

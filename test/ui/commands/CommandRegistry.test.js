@@ -44,3 +44,20 @@ test('fuzzy search matches subsequences, ranks prefix first, and demotes disable
   ok(fuzzyScore('abc', 'a-b-c') > 0);
   strictEqual(fuzzyScore('ba', 'ab'), 0);
 });
+
+test('aliases resolve to the same command and hidden commands stay out of search', () => {
+  const r = new CommandRegistry();
+  const log = [];
+  r.register({ id: 'debug.restart', title: 'Restart', category: 'Debugger', aliases: ['circuit.rewind'], keybinding: 'Ctrl+Home', run: () => log.push('r') });
+  r.register({ id: 'library.open', title: 'Open Saved', category: 'File', hidden: true, when: (ctx) => Boolean(ctx.name), run: (ctx) => log.push(ctx.name) });
+  ok(r.has('circuit.rewind'));
+  strictEqual(r.get('circuit.rewind').id, 'debug.restart');
+  strictEqual(r.shortcut('circuit.rewind'), 'Ctrl+Home');
+  r.run('circuit.rewind');
+  strictEqual(r.run('library.open'), false, 'needs a name in the context');
+  r.run('library.open', { name: 'Bell' });
+  deepStrictEqual(log, ['r', 'Bell']);
+  deepStrictEqual(r.search('open').map((c) => c.id), []);
+  deepStrictEqual(r.list().map((c) => c.id), ['debug.restart', 'library.open'], 'aliases are not listed twice');
+  throws(() => r.register({ id: 'x', title: 'X', aliases: ['circuit.rewind'], run() {} }), /Duplicate/);
+});

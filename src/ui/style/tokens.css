@@ -81,4 +81,7 @@
   --simqc-radius-sm: 2px;
   --simqc-radius-md: 4px;
   --simqc-radius-lg: 6px;
+  --simqc-focus-ring-width: 2px;
+  --simqc-focus-ring-offset: 2px;
+  --simqc-resize-hit: 8px;
 }

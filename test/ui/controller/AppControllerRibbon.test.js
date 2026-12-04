@@ -131,3 +131,26 @@ test('ribbon is hidden with a message when per-step data is unavailable', () => 
   large.app.setRibbonMode('probabilities');
   strictEqual(large.app.getRibbon(), null, 'above the dense limit the ribbon needs the heavy readouts');
 });
+
+test('playhead label, ruler highlight and step text agree with an empty column and a box', () => {
+  const { app } = buildApp();
+  app.resetCircuit(3);
+  app.placeSubcircuitAt(0, 0, app.catalog.find((e) => e.name === 'Bell'));
+  app.addColumn();
+  app.addColumn();
+  app.placeGateAt(3, 2, 'X');
+  const total = app.getTotalSteps();
+  for (let step = 0; step <= total; step += 1) {
+    app._stepTrace.seek(step);
+    const boundary = app.getStepBoundary();
+    strictEqual(app.getPlayheadBoundary(), boundary.column);
+    strictEqual(app.getCurrentVirtualColumn(), boundary.column - 1, `ruler highlight at step ${step}`);
+    ok(app.describeStep().endsWith(`(step ${step}/${total})`));
+    ok(app.getPlayheadLabel().length > 0);
+    strictEqual(app.getTransportInfo().label, app.describeStep());
+    strictEqual(app.playheadPayload().playheadLabel, app.getPlayheadLabel());
+  }
+  app._stepTrace.seek(1);
+  ok(app.describeStep().startsWith('inside column 1'), app.describeStep());
+  ok(app.getPlayheadLabel().startsWith('in col 1'));
+});

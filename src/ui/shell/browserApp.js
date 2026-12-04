@@ -1,5 +1,4 @@
 import { AppController } from '../controller/AppController.js';
-import { theme, gateInfo, createShell, Inspector, Debugger, DebuggerUI, AIBuilderUI, IOAnalyzerUI, AIExplainer, AIBuilder, IOAnalyzer, SparseSummary, OllamaStatus, analytic, examples } from '../../main.js';
 import { layout } from './layout.js';
 import { canvasRenderer } from '../canvas/canvasRenderer.js';
 import { initInspectorTabsView } from '../panel/inspectorTabsView.js';
@@ -15,9 +14,7 @@ import { ActivityBar } from './ActivityBar.js';
 import { StatusBar } from './StatusBar.js';
 import { restoreLayout, createLayoutAutosave } from './layoutStore.js';
 import { SidebarViews } from '../sidebar/SidebarViews.js';
-import { BreakpointsView } from '../sidebar/BreakpointsView.js';
-import { breakpointPersistence } from './breakpointPersistence.js';
-import { DebugBar } from '../canvas/DebugBar.js';
+import { debugSetup } from './debugSetup.js';
 import { OutputLog } from '../panel/OutputLog.js';
 import { outputView } from '../panel/outputView.js';
 import { PaletteDrag } from '../sidebar/PaletteDrag.js';
@@ -40,15 +37,21 @@ import { AppControllerShots } from '../controller/AppControllerShots.js';
 import { learnSetup } from '../learn/learnSetup.js';
 import { helpSetup } from '../learn/helpSetup.js';
 import { safeStorage } from './safeStorage.js';
+import { migrateStorage } from './storageKeys.js';
+import { describeCell } from '../canvas/cellDescription.js';
+import { LibraryView } from '../sidebar/LibraryView.js';
 
 // ---------------------------------------------------------------------------
 // browserApp — slim DOM orchestrator for the SimQC browser shell.
 // Creates the AppController and wires the split UI modules together.
-// DOM-only; single named export. Invoked from index.html via browserApp().
+// DOM-only; single named export. main.js assembles the injected dependencies
+// (leaves, gates, examples) and index.html passes them to browserApp(deps).
 // ---------------------------------------------------------------------------
 
-export function browserApp() {
+export function browserApp(deps) {
+  const { theme, gateInfo, createShell, Inspector, Debugger, DebuggerUI, AIBuilderUI, IOAnalyzerUI, AIExplainer, AIBuilder, IOAnalyzer, SparseSummary, OllamaStatus, analytic, examples } = deps;
   const store = safeStorage(window);
+  migrateStorage(store); // one-time move from the pre-consolidation keys, before anything reads storage
   const { panelModel, history, interaction, catalog, cache } = createShell();
   // Theme tokens live in src/ui/style/tokens.css; the toggle only flips data-theme.
   themeToggle(document.documentElement, store, document.getElementById('btn-theme'), () => refresh());
@@ -92,6 +95,7 @@ export function browserApp() {
   }
 
   // Geometry is restored before the first applyLayout and autosaved after every one.
+  const defaultLayout = panelModel.saveLayout();
   restoreLayout(store, panelModel);
   const autosaveLayout = createLayoutAutosave(store, panelModel);
   const layoutInstance = layout({ app, panelModel, renderInspector: viewRefs.renderInspector, onLayout: autosaveLayout });
@@ -106,7 +110,7 @@ export function browserApp() {
 
   const codeEl = document.getElementById('code-view');
 
-  const storage = BrowserUIStorage(app, codeEl);
+  const storage = BrowserUIStorage(app, codeEl, { onShared: () => { if (viewRefs.learn) viewRefs.learn.docTabs.showDocument(); } });
 
   if (codeEl) {
     codeEditorView(app, codeEl, {
@@ -152,6 +156,15 @@ export function browserApp() {
   if (outputLogEl) outputView(outputLogEl, outputLog, { doc: document, clearBtn: document.getElementById('btn-output-clear') });
   app.onStatus((msg, level) => { outputLog.append(msg, level); });
 
+  // Off-screen live description of the cursor / selected cell (the canvas itself is not readable).
+  const liveEl = document.getElementById('canvas-live');
+  if (liveEl) {
+    app.onRender(({ circuit, cursor, selectedCell } = {}) => {
+      const text = describeCell(circuit, cursor ?? selectedCell, gateInfo);
+      if (text !== liveEl.textContent) liveEl.textContent = text;
+    });
+  }
+
   const zoomReadout = document.getElementById('zoom-readout');
   if (zoomReadout) app.onRender(({ scale = 1 } = {}) => { zoomReadout.textContent = `${Math.round(scale * 100)}%`; });
 
@@ -194,7 +207,8 @@ export function browserApp() {
   app.setRibbonMode(ribbonStore.load());
   registerAppCommands(registry, {
     app, refresh, ribbonStore, canvasUi, placement, palette, doc: document, sidebar, showPanel,
-    promptName: (message, fallback) => (typeof window.prompt === 'function' ? window.prompt(message, fallback) : null),
+    promptName: (message, fallback) => viewRefs.library.promptName('Group into subcircuit', message, fallback),
+    resetLayout: () => { panelModel.loadLayout(defaultLayout); layoutInstance.applyLayout(); app.setStatus('Panel layout reset.'); },
     openContextMenu: () => placement.openContextMenu(),
     details: () => details,
     library: () => viewRefs.library,
@@ -202,6 +216,8 @@ export function browserApp() {
     clearPaletteSelection: () => clearPaletteSelection(),
     click: (selector) => { const el = document.querySelector(selector); if (el && typeof el.click === 'function') el.click(); },
   });
+  const libraryEl = document.getElementById('sidebar-view-library');
+  if (libraryEl) LibraryView(libraryEl, viewRefs.library, { doc: document, run: (id, ctx) => registry.run(id, ctx) });
   // Insights tab: analyses, AI status and results. `ai` is null when the ai/ leaf is deleted.
   const ai = AIExplainer || IOAnalyzer || AIBuilder ? { Explainer: AIExplainer, SparseSummary, IOAnalyzer, AIBuilder } : null;
   let statusBar = null;
@@ -214,7 +230,8 @@ export function browserApp() {
   // Side bar views are registered before the learning layer adds Examples (the first view stays active).
   sidebar.register({ id: 'gates', title: 'Gates', icon: '\u269B' });
   sidebar.register({ id: 'library', title: 'Library', icon: '\u25A4' });
-  sidebar.register({ id: 'debug', title: 'Run & Debug', icon: '\u23EF' });
+  const debug = debugSetup(app, { registry, storage: store, doc: document, sidebar });
+  viewRefs.breakpoints = debug ? debug.breakpoints : null;
   const help = helpSetup(app, {
     commands: registry, doc: document, storage: store, canvas, getScale: () => (canvasUi.getScale ? canvasUi.getScale() : 1),
     showWelcome: () => viewRefs.learn.docTabs.openWelcome(), showDocument: () => viewRefs.learn.docTabs.showDocument(),
@@ -225,39 +242,37 @@ export function browserApp() {
     details: () => details,
     els: { strip: document.getElementById('doc-tabs'), breadcrumb: document.getElementById('doc-breadcrumb'), back: document.getElementById('doc-back'), welcome: document.getElementById('tab-welcome'), examples: document.getElementById('sidebar-view-examples') },
   });
+  if (storage.sharedLoaded()) viewRefs.learn.docTabs.showDocument();
   bindCommandButtons(registry, document, () => ({}));
   bindCommandAttributes(registry, document, () => ({}));
-  // Floating debug bar (editor) and Run & Debug breakpoint list (side bar); both hide/refresh from app state.
-  const debugDock = document.getElementById('debug-bar');
-  const debugBar = debugDock ? DebugBar(debugDock, registry, app, { doc: document }) : null;
-  const debugViewEl = document.getElementById('sidebar-view-debug');
-  const runDebug = debugViewEl ? BreakpointsView(debugViewEl, app, { doc: document }) : null;
-  viewRefs.breakpoints = runDebug;
-  const bpPersist = breakpointPersistence(app, store);
-  app.onRender(() => { if (debugBar) debugBar.refresh(); if (runDebug) runDebug.refresh(); bpPersist.sync(); });
-
   // Left side bar: views are registered by id; the activity bar renders whatever is registered.
   const activityEl = document.getElementById('activity-bar');
   if (activityEl) {
     ActivityBar(activityEl, sidebar, {
       doc: document, titleEl: document.getElementById('sidebar-title'),
       onActiveClick: () => { panelModel.toggle('left'); layoutInstance.applyLayout(); },
+      onSelect: () => { showPanel('left'); },
     });
   }
 
   const statusBarEl = document.getElementById('statusbar');
   if (statusBarEl) {
     let lastMessage = '';
-    app.onStatus((msg) => { lastMessage = msg; statusBar.update(); });
+    // An error toast already shows its text: the status bar takes it over only once the toast is gone.
+    app.onStatus((msg, level) => { lastMessage = level === 'error' ? '' : msg; statusBar.update(); });
+    app.onToastDismiss((text) => { if (lastMessage === '') { lastMessage = text; statusBar.update(); } });
     statusBar = StatusBar(statusBarEl, registry, () => ({
       numQubits: app.numQubits,
       columns: app.currentCircuit ? app.currentCircuit.columns.length : 0,
       step: app.getCurrentStep(),
       total: app.getTotalSteps(),
+      stepLabel: app.describeStep(),
       ribbon: app.getRibbonMode(),
       zoom: canvasUi.getScale ? canvasUi.getScale() : 1,
       theme: document.documentElement.dataset ? document.documentElement.dataset.theme : 'dark',
       message: lastMessage,
+      hasDebugger: app.hasDebugger(),
+      size: app.getQubitLimitStatus(app.numQubits).size,
       aiLabel: insights.aiStatus.label(),
       aiTitle: insights.aiStatus.title(),
     }), { doc: document });
@@ -287,11 +302,6 @@ export function browserApp() {
       }
       app.setShots(floored);
     });
-  }
-
-  const btnSample = document.getElementById('btn-sample');
-  if (btnSample) {
-    btnSample.addEventListener('click', () => { app.resample(); });
   }
 
   const paletteEl = document.getElementById('gate-palette');
@@ -328,40 +338,13 @@ export function browserApp() {
   }
 
 
-  const btnLayoutSave = document.getElementById('btn-layout-save');
-  const btnLayoutLoad = document.getElementById('btn-layout-load');
-  if (btnLayoutSave) {
-    btnLayoutSave.addEventListener('click', () => {
-      try {
-        const saved = panelModel.saveLayout();
-        localStorage.setItem('simqc-layout-v1', JSON.stringify(saved));
-        app.setStatus('Layout saved to localStorage.');
-      } catch (err) {
-        app.setStatus('Layout save failed: ' + err.message);
-      }
-    });
-  }
-  if (btnLayoutLoad) {
-    btnLayoutLoad.addEventListener('click', () => {
-      try {
-        const raw = localStorage.getItem('simqc-layout-v1');
-        if (!raw) { app.setStatus('No saved layout in localStorage.'); return; }
-        panelModel.loadLayout(JSON.parse(raw));
-        layoutInstance.applyLayout();
-        app.setStatus('Layout loaded from localStorage.');
-      } catch (err) {
-        app.setStatus('Layout load failed: ' + err.message);
-      }
-    });
-  }
-
   // Export/share tabs follow the circuit while they are visible.
   app.onChange(() => {
     const active = (id) => { const el = document.getElementById(id); return el && el.classList && el.classList.contains('active'); };
     if (active('tab-code')) { storage.setShareUrl(app); storage.setExportCode(app); }
   });
 
-  bpPersist.restore();
+  if (debug) debug.restore();
   app.draw();
   if (codeEl) { codeEl.value = app.serialize(); }
   storage.setShareUrl(app);
@@ -369,4 +352,5 @@ export function browserApp() {
   layoutInstance.applyLayout();
   updatePaletteSelection();
   updateHistoryButtons();
+  document.documentElement.dataset.appReady = 'true';
 }

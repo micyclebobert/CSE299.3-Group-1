@@ -148,3 +148,25 @@ test('structure: onRender/onInspector/onCode keep every registered listener', ()
   app.notify();
   ok(a >= 1 && b >= 1, 'both code listeners fire');
 });
+
+test('structure: the size advisory is reported once per tier crossing, not on every edit', () => {
+  const { app } = buildApp();
+  const messages = [];
+  app.onStatus((msg) => messages.push(msg));
+  const advisories = () => messages.filter((m) => m.startsWith('Advisory'));
+  app.resetCircuit(12);
+  strictEqual(advisories().length, 0, 'dense range has no advisory');
+  app.addQubitRow();
+  strictEqual(advisories().length, 1);
+  ok(advisories()[0].startsWith('Advisory: 13 qubits'));
+  app.addQubitRow();
+  strictEqual(advisories().length, 1, '14 qubits stays in the same tier');
+  app.addQubitRow();
+  strictEqual(advisories().length, 2);
+  ok(advisories()[1].startsWith('Advisory: 15 qubits'));
+  app.removeQubitRow(app.numQubits - 1);
+  app.removeQubitRow(app.numQubits - 1);
+  app.removeQubitRow(app.numQubits - 1);
+  strictEqual(app.numQubits, 12);
+  ok(messages.some((m) => m.startsWith('Back within the dense limit of 12 qubits')));
+});

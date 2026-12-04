@@ -4,7 +4,9 @@
 // Wires walkthroughs: one Walkthrough engine per definition (progress persisted
 // in storage), the coach-mark view, re-checking on every app render, and the
 // Help commands. Returns { list, open } for the Welcome tab. Targets "canvas:x"
-// resolve through canvasRegionRect; anything else is a CSS selector.
+// resolve through canvasRegionRect; anything else is a CSS selector. Next stays
+// disabled until the step's check passes; "Show me" runs the step's `show`
+// action; steps flagged `final` move the playhead to the end when they start.
 // =============================================================================
 
 import { Walkthrough } from './Walkthrough.js';
@@ -26,11 +28,23 @@ export function walkthroughSetup(app, { commands, defs, doc = document, storage 
     return node && typeof node.getBoundingClientRect === 'function' ? node.getBoundingClientRect() : null;
   };
 
+  const ui = { showTab: (id) => { doc.querySelector(`#tabbtn-${id}`)?.click?.(); } };
+  const recheck = () => {
+    if (!active) return;
+    active.notify(walkthroughContext(app, { tab: activeTab }));
+    view.refresh();
+  };
+  // Entering a step that reads the end state moves the playhead there (the card says so).
+  const enter = () => { if (active?.current?.final && typeof app.runToEnd === 'function') app.runToEnd(); recheck(); };
+  const avoid = () => ['#panel-bottom'].map((sel) => doc.querySelector(sel)).filter((n) => n && typeof n.getBoundingClientRect === 'function').map((n) => n.getBoundingClientRect());
+
   const view = new WalkthroughView(doc, {
-    resolveTarget,
-    onBack: () => { if (active) { active.back(); view.refresh(); } },
-    onNext: () => { if (active) { active.next(); view.refresh(); } },
-    onSkip: () => { active?.skip(); active = null; view.close(); },
+    resolveTarget, resolveAvoid: avoid,
+    onBack: () => { if (active) { active.back(); enter(); } },
+    onNext: () => { if (active && active.passed) { active.next(); enter(); } },
+    onSkip: () => { if (active) { active.skipStep(); enter(); } },
+    onShow: () => { const step = active?.current; if (step?.show) { step.show(app, ui); recheck(); } },
+    onClose: () => { active?.skip(); active = null; view.close(); },
   });
   if (doc.body) view.mount();
 
@@ -41,15 +55,12 @@ export function walkthroughSetup(app, { commands, defs, doc = document, storage 
     engine.begin();
     active = engine;
     view.show(engine);
+    enter();
     return true;
   }
 
-  // Re-check after every render; advancing may satisfy the next step at once (one step per render).
-  app.onRender(() => {
-    if (!active) return;
-    active.notify(walkthroughContext(app, { tab: activeTab }));
-    view.refresh();
-  });
+  // Re-check after every render (the step only advances when the user clicks Next).
+  app.onRender(recheck);
 
   const list = () => defs.map((d) => ({ id: d.id, title: d.title, description: d.description, progress: engines.get(d.id).progress() }));
   registerWalkthroughCommands(commands, { list, open, showWelcome });

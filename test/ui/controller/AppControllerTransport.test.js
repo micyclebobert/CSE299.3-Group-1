@@ -46,8 +46,8 @@ test('transport: runToBreakpoint stops on a breakpoint and reports it in the log
   ok(app.addBreakpoint(1));
   app.runToBreakpoint();
   strictEqual(app.getCurrentStep(), 1);
-  ok(log.some((m) => m.startsWith('Paused: before column ')), log.join('|'));
-  ok(app.getTransportInfo().paused.startsWith('Paused: before column '));
+  ok(log.some((m) => m.startsWith('Paused: after column ')), log.join('|'));
+  ok(app.getTransportInfo().paused.startsWith('Paused: after column '));
   app.stepDebugger();
   strictEqual(app.getTransportInfo().paused, null, 'pause text clears once the step moves');
 });
@@ -67,7 +67,7 @@ test('transport: conditional breakpoint stop names its condition and step', () =
   ok(app.hasActiveBreakpoints());
   app.runToBreakpoint();
   strictEqual(app.getCurrentStep(), 1);
-  ok(log.some((m) => m === 'Paused: P(q0 = 1) > 0.40 at step 1'), log.join('|'));
+  ok(log.some((m) => m === 'Paused: P(q0 = 1) > 0.40, after column 1 (step 1/2)'), log.join('|'));
 });
 
 test('transport: getTransportInfo reflects steps, breakpoints and memoised changed steps', () => {

@@ -13,11 +13,13 @@ const TABS = [
   ['state', 'State', 'bottom'], ['bloch', 'Bloch Spheres', 'bottom'], ['shots', 'Shots', 'bottom'], ['output', 'Output', 'bottom'],
   ['code', 'Code', 'bottom'], ['insights', 'Insights', 'bottom'],
 ];
-const SIDEBAR_VIEWS = [['gates', 'Gates'], ['library', 'Library'], ['debug', 'Run & Debug']];
-const PANELS = [['left', 'Side Bar'], ['bottom', 'Bottom Panel'], ['right', 'Details']];
+const SIDEBAR_VIEWS = [['gates', 'Gates'], ['library', 'Library']];
+const PANELS = [['left', 'Side Bar'], ['bottom', 'Bottom Panel'], ['right', 'Details Panel']];
 
 export function registerAppCommands(registry, deps) {
   const { app, refresh, click, canvasUi, placement, library, clearPaletteSelection, palette, doc, sidebar, showPanel, ribbonStore, breakpointsView = () => null } = deps;
+  // The debugger leaf is optional: without it no debug UI, command or breakpoint action registers.
+  const hasDebugger = typeof app.hasDebugger === 'function' ? app.hasDebugger() : true;
   const reveal = (id) => { if (typeof showPanel === 'function') showPanel(id); };
   const add = (id, title, category, run, extra = {}) => registry.register({ id, title, category, run, ...extra });
   const press = (selector) => () => { click(selector); };
@@ -27,7 +29,6 @@ export function registerAppCommands(registry, deps) {
   add('palette.open', 'Show All Commands', 'View', () => { palette.open(); }, { keybinding: ['Ctrl+Shift+P', 'F1'], scope: 'global' });
 
   add('circuit.simulate', 'Simulate', 'Circuit', () => { app.simulate(); refresh(); }, { buttonId: 'btn-simulate', bind: true, keybinding: 'Ctrl+Enter' });
-  add('circuit.rewind', 'Rewind Debugger to Step 0', 'Circuit', () => { app.reset(); refresh(); }, { buttonId: 'btn-reset', bind: true });
   add('circuit.addRow', 'Add Qubit Row', 'Circuit', () => { const r = app.addQubitRow(); if (!r.conflict) refresh(); }, { buttonId: 'btn-add-row', bind: true });
   add('circuit.removeRow', 'Remove Last Qubit Row', 'Circuit', () => {
     const n = app.numQubits;
@@ -43,13 +44,26 @@ export function registerAppCommands(registry, deps) {
     if (!r.conflict) refresh();
   }, { buttonId: 'btn-remove-col', bind: true });
   add('circuit.clear', 'Clear Circuit', 'Circuit', () => { app.clearCircuit(); refresh(); }, { buttonId: 'btn-clear', bind: true });
-  add('circuit.new', 'New Circuit', 'File', () => { library().newCircuit(); }, { buttonId: 'btn-new-circuit' });
-  add('circuit.save', 'Save as Subcircuit', 'File', () => {
-    const dialog = doc.getElementById('save-dialog');
-    if (dialog && dialog.open) return; // the name prompt is already showing
-    library().save();
-  }, { buttonId: 'btn-save-circuit', keybinding: 'Ctrl+S', scope: 'global' });
-  add('circuit.sample', 'Sample Shots', 'Circuit', () => { reveal('bottom'); click('#tabbtn-shots'); app.resample(); }, { buttonId: 'btn-sample' });
+  add('circuit.new', 'New Circuit', 'File', () => { library().newCircuit(); }, { buttonId: 'btn-new-circuit', bind: true });
+  // The in-app name prompt can already be showing (a second Ctrl+S must not stack another one).
+  const saving = (fn) => () => { if (!doc.getElementById('save-dialog')?.open) fn(); };
+  add('circuit.save', 'Save Circuit', 'File', saving(() => library().save()), { buttonId: 'btn-save-circuit', bind: true, keybinding: 'Ctrl+S', scope: 'global' });
+  add('circuit.saveAs', 'Save As…', 'File', saving(() => library().saveCircuitAs()), { keybinding: 'Ctrl+Shift+S', scope: 'global' });
+  add('circuit.saveSubcircuit', 'Save as Subcircuit…', 'File', saving(() => library().saveSubcircuit()));
+  add('file.openCircuit', 'Open Saved Circuit…', 'File', () => { reveal('left'); if (sidebar) sidebar.select('library'); });
+  add('library.exportSubcircuits', 'Export Subcircuits', 'File', () => { library().exportLibrary(); });
+  add('library.importSubcircuits', 'Import Subcircuits…', 'File', () => { library().importFile(); });
+  // Library list actions: run with { name } by the Library side bar, hidden from the palette.
+  const named = (fn) => (ctx) => { fn(ctx.name); };
+  const listed = { hidden: true, when: (ctx) => typeof ctx?.name === 'string' && ctx.name !== '' };
+  add('library.openCircuit', 'Open Saved Circuit', 'File', named((n) => library().openCircuit(n)), listed);
+  add('library.renameCircuit', 'Rename Saved Circuit', 'File', named((n) => library().renameCircuit(n)), listed);
+  add('library.deleteCircuit', 'Delete Saved Circuit', 'File', named((n) => library().deleteCircuit(n)), listed);
+  add('library.insertSubcircuit', 'Insert Subcircuit', 'File', named((n) => library().insert(n)), listed);
+  add('library.editSubcircuit', 'Edit Subcircuit', 'File', named((n) => library().open(n)), listed);
+  add('library.deleteSubcircuit', 'Delete Subcircuit', 'File', named((n) => library().remove(n)), listed);
+  add('circuit.sample', 'Sample Shots', 'Circuit', () => { reveal('bottom'); click('#tabbtn-shots'); app.resample(); }, { buttonId: 'btn-sample', bind: true });
+  add('circuit.measureOnce', 'Measure Once', 'Circuit', () => { reveal('bottom'); click('#tabbtn-shots'); click('#btn-measure-once'); }, { buttonId: 'btn-measure-once' });
 
   add('edit.undo', 'Undo', 'Edit', () => { app.undo(); refresh(); }, { buttonId: 'btn-undo', bind: true, keybinding: 'Ctrl+Z', when: () => app.canUndo });
   add('edit.redo', 'Redo', 'Edit', () => { app.redo(); refresh(); }, { buttonId: 'btn-redo', bind: true, keybinding: ['Ctrl+Shift+Z', 'Ctrl+Y'], when: () => app.canRedo });
@@ -60,6 +74,7 @@ export function registerAppCommands(registry, deps) {
   add('edit.placeArmedGate', 'Place Armed Gate', 'Edit', () => { placement.placeArmed(); }, { keybinding: ['Enter', 'Space'], scope: 'strict' });
   add('edit.cancel', 'Cancel / Disarm Gate', 'Edit', () => {
     placement.cancel();
+    app.dismissPastePreview?.();
     clearPaletteSelection();
     if (canvasUi.disarm) canvasUi.disarm();
   }, { keybinding: 'Escape', scope: 'global', preventDefault: false });
@@ -78,38 +93,49 @@ export function registerAppCommands(registry, deps) {
   });
   add('view.toggleTheme', 'Toggle Light/Dark Theme', 'View', press('#btn-theme'), { buttonId: 'btn-theme' });
   for (const [id, label] of PANELS) {
-    add(`view.panel.${id}`, `Toggle ${label} Panel`, 'View', press(`.panel-toggle[data-toggle="${id}"]`));
+    add(`view.panel.${id}`, `Toggle ${label}`, 'View', press(`.panel-toggle[data-toggle="${id}"]`));
   }
   // Breakpoints live in the Run & Debug side bar; there is no bottom tab for them.
   const showBreakpoints = () => { reveal('left'); if (sidebar) sidebar.select('debug'); };
-  add('view.tab.breakpoints', 'Show Breakpoints', 'View', showBreakpoints);
+  if (hasDebugger) add('view.tab.breakpoints', 'Show Breakpoints', 'View', showBreakpoints);
   for (const [id, label, panel] of TABS) {
     add(`view.tab.${id}`, `Show ${label} Tab`, 'View', () => { reveal(panel); click(`#tabbtn-${id}`); });
   }
   if (sidebar) {
-    for (const [id, label] of SIDEBAR_VIEWS) {
+    const views = hasDebugger ? [...SIDEBAR_VIEWS, ['debug', 'Run & Debug']] : SIDEBAR_VIEWS;
+    for (const [id, label] of views) {
       add(`view.sidebar.${id}`, `Show ${label} Side Bar`, 'View', () => { reveal('left'); sidebar.select(id); });
     }
   }
 
-  add('debug.restart', 'Debugger: Restart (Step 0)', 'Debugger', () => { app.reset(); }, { keybinding: 'Ctrl+Home', when: () => !app.isAtStart() });
-  add('debug.step', 'Debugger: Step', 'Debugger', () => { app.stepDebugger(); }, { keybinding: 'F10', when: () => !app.isAtEnd() });
-  add('debug.stepPrevious', 'Debugger: Step Back', 'Debugger', () => { app.stepPrevious(); }, { keybinding: 'Shift+F10', when: () => !app.isAtStart() });
-  add('debug.playPause', 'Debugger: Play / Pause', 'Debugger', () => { app.playPause(); }, { keybinding: 'F8' });
-  add('debug.runToEnd', 'Debugger: Run to End', 'Debugger', () => { app.runToEnd(); }, { keybinding: 'Ctrl+End', when: () => !app.isAtEnd() });
-  add('debug.runToBreakpoint', 'Debugger: Run to Breakpoint / Continue', 'Debugger', () => { app.runToBreakpoint(); }, { keybinding: 'F5', when: () => !app.isAtEnd() });
-  add('debug.clearBreakpoints', 'Debugger: Remove All Breakpoints', 'Debugger', () => { app.clearAllBreakpoints(); app.notify(); });
-  add('debug.disableAllBreakpoints', 'Debugger: Disable All Breakpoints', 'Debugger', () => { app.setAllBreakpointsEnabled(false); });
-  add('debug.enableAllBreakpoints', 'Debugger: Enable All Breakpoints', 'Debugger', () => { app.setAllBreakpointsEnabled(true); });
-  add('debug.addConditionalBreakpoint', 'Debugger: Add Conditional Breakpoint…', 'Debugger', () => { showBreakpoints(); breakpointsView()?.openBuilder(); });
+  // Rewinding works without the debugger leaf too; circuit.rewind is the old id.
+  add('debug.restart', 'Restart (Step 0)', 'Debug', () => { app.reset(); refresh(); }, {
+    aliases: ['circuit.rewind'], buttonId: 'btn-reset', bind: true,
+    keybinding: 'Ctrl+Home', when: () => typeof app.isAtStart !== 'function' || !app.isAtStart(),
+  });
+  if (hasDebugger) {
+    add('debug.step', 'Step', 'Debug', () => { app.stepDebugger(); }, { keybinding: 'F10', when: () => !app.isAtEnd() });
+    add('debug.stepPrevious', 'Step Back', 'Debug', () => { app.stepPrevious(); }, { keybinding: 'Shift+F10', when: () => !app.isAtStart() });
+    add('debug.playPause', 'Play / Pause', 'Debug', () => { app.playPause(); }, { keybinding: 'F8' });
+    add('debug.runToEnd', 'Run to End', 'Debug', () => { app.runToEnd(); }, { keybinding: 'Ctrl+End', when: () => !app.isAtEnd() });
+    // F5 is "continue" whenever the app has focus (it shadows the browser reload; Ctrl+R still reloads).
+    // At the end of the run it restarts from step 0 and runs again.
+    add('debug.runToBreakpoint', 'Continue / Run to Breakpoint', 'Debug', () => {
+      if (app.isAtEnd()) app.reset();
+      app.runToBreakpoint();
+    }, { keybinding: 'F5', scope: 'global' });
+    add('debug.clearBreakpoints', 'Remove All Breakpoints', 'Debug', () => { app.clearAllBreakpoints(); app.notify(); });
+    add('debug.disableAllBreakpoints', 'Disable All Breakpoints', 'Debug', () => { app.setAllBreakpointsEnabled(false); });
+    add('debug.enableAllBreakpoints', 'Enable All Breakpoints', 'Debug', () => { app.setAllBreakpointsEnabled(true); });
+    add('debug.addConditionalBreakpoint', 'Add Conditional Breakpoint…', 'Debug', () => { showBreakpoints(); breakpointsView()?.openBuilder(); });
+  }
 
   add('file.copyJson', 'Copy Circuit JSON', 'File', press('#btn-copy'), { buttonId: 'btn-copy' });
   add('file.importJson', 'Import JSON', 'File', press('#btn-import'), { buttonId: 'btn-import' });
   add('file.downloadJson', 'Download JSON', 'File', press('#btn-export'), { buttonId: 'btn-export' });
   add('file.shareUrl', 'Generate Share URL', 'File', press('#btn-share'), { buttonId: 'btn-share' });
   add('file.copyShareUrl', 'Copy Share URL', 'File', press('#btn-copy-share-url'), { buttonId: 'btn-copy-share-url' });
-  add('file.saveLayout', 'Save Panel Layout', 'File', press('#btn-layout-save'), { buttonId: 'btn-layout-save' });
-  add('file.loadLayout', 'Load Panel Layout', 'File', press('#btn-layout-load'), { buttonId: 'btn-layout-load' });
-  registerEditCommands(registry, { ...deps, promptName: deps.promptName ?? (() => null) });
+  add('view.resetLayout', 'Reset Layout', 'View', () => { if (typeof deps.resetLayout === 'function') deps.resetLayout(); });
+  registerEditCommands(registry, { ...deps, hasDebugger, promptName: deps.promptName ?? (() => null) });
   return registry;
 }

@@ -21,7 +21,7 @@ test('run words the influence and highlights rows and columns', async () => {
   strictEqual(influenceAnalysis.applicable(scope, ctx), true);
   const r = await influenceAnalysis.run(scope, ctx);
   strictEqual(r.summary, 'q0 influences q1.');
-  deepStrictEqual(r.sections[0].items, ['q0 influences q1 via the CNOT in column 2']);
+  deepStrictEqual(r.sections[0].items, ['q0 and q1 are linked by the CNOT in column 2']);
   deepStrictEqual(r.highlights, { rows: [0, 1], columns: [1] });
   strictEqual(r.sections[1].collapsed, true);
   ok(!JSON.stringify(r).includes('hash'));

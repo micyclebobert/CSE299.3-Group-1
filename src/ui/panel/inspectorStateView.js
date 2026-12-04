@@ -8,15 +8,18 @@
 // Controls persist in this closure (UI state), the table is rebuilt on every render.
 // =============================================================================
 
+import { bitOrderHint } from '../shell/statusBarItems.js';
 import { markTerm } from '../learn/glossary.js';
 import { collectEntries, stateRows, amplitudeText, phaseText, probabilityText, phaseHue, ZERO_EPS } from './stateTable.js';
 
-export const BIT_ORDER_LEGEND = '|q2 q1 q0⟩ — q0 is the top row';
+// Generated from the row count (abbreviated for large n), e.g. "|q2 q1 q0⟩ — q0 is the top row".
+export function bitOrderLegend(numQubits) { return `${bitOrderHint(numQubits)} — q0 is the top row`; }
 
 export function initInspectorStateView(app, container, { doc = typeof document === 'undefined' ? null : document } = {}) {
   const ui = { hideZero: true, sort: 'index', filter: '', exact: true };
   let tableEl = null;
   let advancedEl = null;
+  let bitChip = null;
 
   const el = (tag, className, text) => {
     const node = doc.createElement(tag);
@@ -59,7 +62,8 @@ export function initInspectorStateView(app, container, { doc = typeof document =
     mode.title = 'Switch between exact values (1/√2, π/4) and decimals';
     mode.addEventListener('click', () => { ui.exact = !ui.exact; mode.textContent = ui.exact ? 'Exact' : 'Decimals'; renderTable(); });
     bar.appendChild(mode);
-    bar.appendChild(el('span', 'chip', BIT_ORDER_LEGEND));
+    bitChip = el('span', 'chip', bitOrderLegend(app.numQubits));
+    bar.appendChild(bitChip);
     return bar;
   }
 
@@ -100,6 +104,7 @@ export function initInspectorStateView(app, container, { doc = typeof document =
     const terms = { Ket: 'bit-order', Phase: 'phase', Amplitude: 'amplitude', 'Prob.': 'probability' };
     for (const label of ['Ket', 'Magnitude', 'Phase', 'Amplitude', 'Prob.']) head.appendChild(terms[label] ? markTerm(el('span', '', label), terms[label]) : el('span', '', label));
     tableEl.appendChild(head);
+    if (bitChip) bitChip.textContent = bitOrderLegend(app.numQubits);
     const { entries, truncated, total } = collectEntries(app);
     const rows = stateRows(entries, ui);
     for (const e of rows) tableEl.appendChild(buildRow(e));

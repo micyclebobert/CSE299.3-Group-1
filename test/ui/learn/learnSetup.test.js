@@ -34,7 +34,7 @@ test('registers the Examples view and shows Welcome on first visit', () => {
 
 test('Show on startup off closes Welcome, and Help: Welcome reopens it', () => {
   const storage = memory();
-  storage.setItem('simqc.welcome.startup', '0');
+  storage.setItem('simqc.welcome.startup.v1', '0');
   const s = setup({ storage });
   strictEqual(s.learn.docTabs.welcomeOpen, false);
   s.commands.run('help.welcome');

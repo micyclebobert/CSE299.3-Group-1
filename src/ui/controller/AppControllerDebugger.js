@@ -4,7 +4,12 @@
 // Debugger control methods mixed into AppController.
 // =============================================================================
 
+import { makeStepColumnMap, stepToBoundary, columnToStep, appliedColumn, stepLabel } from './stepColumnMap.js';
+
 export const AppControllerDebugger = {
+  // True when the optional debugger leaf was injected.
+  hasDebugger() { return Boolean(this._Debugger); },
+
   simulate() {
     if (!this._stepTrace) return;
     this._batched(() => {
@@ -24,7 +29,7 @@ export const AppControllerDebugger = {
     if (!this._debugger) return;
     this._debugger.reset();
     this.notify();
-    this._status('Rewound to |0...\u232a at step 0.');
+    this._status(`Rewound to |0...\u232a, ${this.describeStep(0)}.`);
   },
   step() {
     this.stepDebugger();
@@ -115,9 +120,12 @@ export const AppControllerDebugger = {
     const active = steps.filter((step) => this.hasBreakpoint(step));
     if (active.length > 0) {
       for (const step of active) this.removeBreakpoint(step);
+      this._status(`Breakpoint removed from column ${column + 1}.`);
       return false;
     }
-    return this.addBreakpoint(steps[0]);
+    const added = this.addBreakpoint(steps[0]);
+    if (added) this._status(`Breakpoint set before column ${column + 1}.`);
+    return added;
   },
   getBreakpoints() { return this._debugger?.getColumnBreakpoints() ?? []; },
   getBreakpointsWithStatus() {
@@ -144,9 +152,6 @@ export const AppControllerDebugger = {
   getDebuggerTotal() { return this._debuggerUI?.getTotalSteps() ?? 0; },
   isDebuggerAtStart() { return this._debuggerUI?.isAtStart() ?? true; },
   isDebuggerAtEnd() { return this._debuggerUI?.isAtEnd() ?? true; },
-  // Editor column the playhead sits at: the debugger steps through virtual
-  // columns, but a subcircuit box (or an empty column) makes those differ from
-  // top-level columns, so map the next-to-run step back through instruction.column.
   // Breakpoints are step indices; the editor draws them on the column that step executes next.
   getBreakpointColumns() {
     const map = this._columnOfStep;
@@ -157,25 +162,15 @@ export const AppControllerDebugger = {
     }
     return out;
   },
-  // Number of top-level columns fully executed at the current step (0..columns): the playhead sits in
-  // the gap after that many columns. Steps inside a subcircuit box have not completed its column yet,
-  // and at the final step every column (even trailing empty ones) counts as done.
-  getPlayheadBoundary() {
-    const trace = this._stepTrace;
-    const map = this._columnOfStep;
-    if (!trace || !map || !this._currentCircuit) return 0;
-    const step = trace.step;
-    if (step <= 0) return 0;
-    if (step >= map.length) return this._currentCircuit.columns.length;
-    return map[step] === map[step - 1] ? map[step] : map[step - 1] + 1;
-  },
+  // Step <-> column mapping lives in stepColumnMap.js; these are the controller-facing wrappers.
+  getStepMap() { return this._stepMap ?? makeStepColumnMap([], this._currentCircuit ? this._currentCircuit.columns.length : 0); },
+  // Number of top-level columns fully executed at the current step (0..columns).
+  getPlayheadBoundary() { return stepToBoundary(this.getStepMap(), this._stepTrace ? this._stepTrace.step : 0).column; },
+  getStepBoundary(step = this.getCurrentStep()) { return stepToBoundary(this.getStepMap(), step); },
+  // Plain-text "where am I" for any step (default: the current one), e.g. "after column 3 (step 3/5)".
+  describeStep(step = this.getCurrentStep(), opts = {}) { return stepLabel(this.getStepMap(), step, opts); },
   // Step count whose state is "after column": every step belonging to columns 0..column has run.
-  stepAfterColumn(column) {
-    const map = this._columnOfStep ?? [];
-    let steps = 0;
-    while (steps < map.length && map[steps] <= column) steps += 1;
-    return steps;
-  },
+  stepAfterColumn(column) { return columnToStep(this.getStepMap(), column + 1); },
   seekAfterColumn(column) {
     if (!this._stepTrace || !Number.isInteger(column) || column < 0) return false;
     this.seek(this.stepAfterColumn(column));
@@ -186,15 +181,11 @@ export const AppControllerDebugger = {
   getRulerHover() { return this._rulerHover ?? null; },
   // Debugger/ruler/ribbon overlay state shared by notify() and draw().
   playheadPayload() {
-    return { playheadBoundary: this.getPlayheadBoundary(), rulerHover: this.getRulerHover(), ribbon: this.getRibbon() };
+    return { playheadBoundary: this.getPlayheadBoundary(), playheadLabel: this.getPlayheadLabel(), rulerHover: this.getRulerHover(), ribbon: this.getRibbon() };
   },
-  getCurrentVirtualColumn() {
-    if (!this._stepTrace) return 0;
-    const step = this._stepTrace.step;
-    const map = this._columnOfStep;
-    if (!map || step >= map.length) return this._currentCircuit ? this._currentCircuit.columns.length : step;
-    return map[step];
-  },
+  // Ruler highlight: last fully applied column (-1 = none), consistent with the playhead.
+  getCurrentVirtualColumn() { return appliedColumn(this.getStepMap(), this._stepTrace ? this._stepTrace.step : 0); },
+  getPlayheadLabel() { return this.describeStep(this.getCurrentStep(), { short: true }); },
   seek(col) {
     if (!this._stepTrace) return;
     this._stepTrace.seek(col);

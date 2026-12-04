@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
-import { rowCardModel, purityWords } from '../../../src/ui/details/rowCard.js';
+import { rowCardModel } from '../../../src/ui/details/rowCard.js';
 
-test('purity wording follows the Bloch vector length', () => {
-  ok(purityWords(1).startsWith('pure, not entangled'));
-  ok(purityWords(0.5).startsWith('partly entangled'));
-  ok(purityWords(0).startsWith('maximally entangled'));
+test('row card wording follows the shared S_L classifier', () => {
+  const mk = (sl) => rowCardModel(0, { p1: [0.5], bloch: [0, 0, 0], entropy: [sl] }).purity;
+  ok(mk(0).startsWith('pure, not entangled'));
+  ok(mk(0.25).startsWith('partly entangled'));
+  ok(mk(0.5).startsWith('maximally entangled'));
 });
 
 test('row model derives P(0)/P(1) and the vector for the chosen row', () => {
@@ -23,5 +24,5 @@ test('row model derives P(0)/P(1) and the vector for the chosen row', () => {
 test('missing readouts or an out-of-range row mark the card unavailable', () => {
   strictEqual(rowCardModel(0, null).available, false);
   strictEqual(rowCardModel(5, { p1: [0], bloch: [0, 0, 1], entropy: [0] }).available, false);
-  strictEqual(rowCardModel(2, null).title, 'Row 2');
+  strictEqual(rowCardModel(2, null).title, 'q2');
 });

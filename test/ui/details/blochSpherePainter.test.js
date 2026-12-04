@@ -29,11 +29,11 @@ const CY = 130;
 const R = 100;
 const DEPTH_OFFSET = R * 0.35;
 
-test('bloch projection puts |i> below centre and |-i> above, symmetrically', () => {
+test('bloch projection puts |i> above centre (far side) and |-i> below, symmetrically', () => {
   const i = projectBloch({ x: 0, y: 1, z: 0 }, CX, CY, R);
   const negI = projectBloch({ x: 0, y: -1, z: 0 }, CX, CY, R);
   strictEqual(i.tx, CX);
-  ok(i.ty > CY, '|i> is toward the viewer (down)');
+  ok(i.ty < CY, '|i> is into the screen (up), right-handed');
   ok(Math.abs((i.ty - CY) + (negI.ty - CY)) < 1e-9, 'opposite y mirrors through the centre');
 });
 

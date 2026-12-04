@@ -17,6 +17,13 @@ export function percent(p) {
   return `${text.endsWith('.0') ? text.slice(0, -2) : text}%`;
 }
 
+// Signed probability change in percentage points, e.g. "+50%" / "-12.5%" (0 reads "±0%").
+export function probabilityDelta(before, after) {
+  const d = after - before;
+  if (Math.abs(d) < 5e-4) return '\u00b10%';
+  return `${d > 0 ? '+' : '\u2212'}${percent(Math.abs(d))}`;
+}
+
 // Basis states whose amplitude differs between `before` and `after`, largest change first.
 export function stateDiff(before, after, { top = 6 } = {}) {
   if (!before || !after) return [];
@@ -35,8 +42,8 @@ export function stateDiff(before, after, { top = 6 } = {}) {
   return rows.slice(0, top).map(({ score, ...row }) => row);
 }
 
-// ctx: { column, columnObj, before, after, gateInfo }
-export function columnCardModel({ column, columnObj, before, after, gateInfo }) {
+// ctx: { column, columnObj, before, after, gateInfo, range } (range = controller step labels, "A -> B")
+export function columnCardModel({ column, columnObj, before, after, gateInfo, range = '' }) {
   const gates = columnObj ? columnObj.gates.map((g) => describeGate(g, gateInfo)) : [];
   const hasState = Boolean(before && after);
   const changes = stateDiff(before, after).map((c) => ({
@@ -45,6 +52,7 @@ export function columnCardModel({ column, columnObj, before, after, gateInfo }) 
     after: formatComplex(c.after),
     probBefore: percent(c.probBefore),
     probAfter: percent(c.probAfter),
+    delta: probabilityDelta(c.probBefore, c.probAfter),
   }));
-  return { title: `Column ${column + 1}`, gates, hasState, changes, unchanged: hasState && changes.length === 0 };
+  return { title: `Column ${column + 1}`, range, gates, hasState, changes, unchanged: hasState && changes.length === 0 };
 }

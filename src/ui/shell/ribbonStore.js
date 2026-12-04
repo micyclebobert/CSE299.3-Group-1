@@ -1,6 +1,8 @@
 import { ribbonModes } from '../../canvas/ribbonItems.js';
 
-export const RIBBON_STORAGE_KEY = 'simqc-ribbon-v1';
+import { STORAGE_KEYS } from './storageKeys.js';
+
+export const RIBBON_STORAGE_KEY = STORAGE_KEYS.ribbon;
 
 // Persists the state-ribbon mode. `storage` needs getItem/setItem (injectable for tests).
 export function ribbonStore(storage) {

@@ -38,7 +38,7 @@ test('superposition steps follow H, row selection and the Bloch tab', () => {
 
 test('entanglement needs a Bell state, not just any two gates', () => {
   const bell = circuit(2, [['H', 0]], [['CNOT', 1, 0]]);
-  ok(step('entanglement', 0, ctxOf(bell, [S, 0, 0, S])));
+  ok(step('entanglement', 1, ctxOf(bell, [S, 0, 0, S])));
   ok(step('entanglement', 2, ctxOf(bell, [S, 0, 0, S])));
   ok(step('entanglement', 3, ctxOf(bell, [S, 0, 0, S])));
   strictEqual(step('entanglement', 3, ctxOf(bell, [S, S, 0, 0])), false);
@@ -48,8 +48,9 @@ test('entanglement needs a Bell state, not just any two gates', () => {
 
 test('interference distinguishes H-H from H-Z-H', () => {
   const hh = circuit(1, [['H', 0]], [['H', 0]]);
-  ok(step('interference', 1, ctxOf(hh, [1, 0])));
+  strictEqual(step('interference', 1, ctxOf(hh, [1, 0])), false);
   strictEqual(step('interference', 2, ctxOf(hh, [1, 0])), false);
+  ok(step('interference', 1, ctxOf(circuit(1, [['H', 0]], [['Z', 0]]), [S, -S])));
   const hzh = circuit(1, [['H', 0]], [['Z', 0]], [['H', 0]]);
   ok(step('interference', 2, ctxOf(hzh, [0, 1])));
   strictEqual(step('interference', 2, ctxOf(hzh, [1, 0])), false);

@@ -1,6 +1,6 @@
 # docs/ai.md — SimQC AI Subsystem Gap & Priority Report
 
-Source: `src/ai/`, `src/ui/aiExplainerView.js`, `src/ui/ioAnalyzerView.js`, `src/ui/BrowserUIAI.js`, `src/main.js`, `AI_INTERFACE.md`, `CONVENTIONS.md`, `SOURCE_OF_TRUTH.md §8`.
+Source: `src/ai/`, `src/ui/analysis/analyses/explainAIAnalysis.js`, `src/ui/panel/AIStatus.js`, `src/ui/shell/insightsSetup.js`, `src/main.js`, `AI_INTERFACE.md`, `CONVENTIONS.md`, `SOURCE_OF_TRUTH.md §8`.
 
 ---
 
@@ -16,7 +16,7 @@ Per `AI_INTERFACE.md` and `SOURCE_OF_TRUTH.md §8` (build Step 11, built last), 
 | I/O causal analysis (pure + optional LLM enrich) | `IOAnalyzer.js` | Done |
 | Circuit builder from natural language (stretch/non-guaranteed) | `AIBuilder.js` | Done |
 | UI state machines (Builder, I/O Analyzer) | `AIBuilderUI.js`, `IOAnalyzerUI.js` | Done |
-| Browser wiring + explainer / analyzer views | `BrowserUIAI.js`, `aiExplainerView.js`, `ioAnalyzerView.js` | Done |
+| Browser wiring + explainer / analyzer views | `ui/shell/insightsSetup.js`, `ui/analysis/analyses/explainAIAnalysis.js`, `ui/panel/AIStatus.js` (replaces the former `BrowserUIAI.js`, `aiExplainerView.js`, `ioAnalyzerView.js`) | Done |
 | Lazy leaf registry | `registry.js` | Done |
 | `main.js` dynamic leaf import + exports | `main.js` | Done |
 | 1:1 test mirroring (`test/ai/*.test.js`) | All `test/ai/` | Done |

@@ -50,6 +50,7 @@ export const AppControllerPlacement = {
       return { conflict: true, reason: result.reason };
     }
     this._setCircuit(result.circuit);
+    this._status(`Placed ${entry.label ?? entry.name} at column ${column + 1}, q${row}.`);
     this.draw();
     onPlace();
     return { conflict: false };
@@ -153,7 +154,7 @@ export const AppControllerPlacement = {
     return this._editControls(column, row, (gate, used) => {
       const present = gate.controls.some((c) => c.row === controlRow);
       if (!present && (used.has(controlRow) || controlRow < 0 || controlRow >= this.numQubits)) {
-        return { conflict: true, reason: `Row ${controlRow} is not free in column ${column}.` };
+        return { conflict: true, reason: `q${controlRow} is not free in column ${column}.` };
       }
       return { controls: cycleControlList(gate.controls, controlRow) };
     }, `Updated control on row ${controlRow} at column=${column}.`);
@@ -163,7 +164,7 @@ export const AppControllerPlacement = {
     if (fromRow === toRow) return { conflict: false, noop: true };
     return this._editControls(column, row, (gate, used) => {
       if (!gate.controls.some((c) => c.row === fromRow)) return { conflict: true, reason: `No control on row ${fromRow}.` };
-      if (toRow < 0 || toRow >= this.numQubits || used.has(toRow)) return { conflict: true, reason: `Row ${toRow} is not free in column ${column}.` };
+      if (toRow < 0 || toRow >= this.numQubits || used.has(toRow)) return { conflict: true, reason: `q${toRow} is not free in column ${column}.` };
       return { controls: moveControlList(gate.controls, fromRow, toRow) };
     }, `Moved control from row ${fromRow} to row ${toRow} at column=${column}.`);
   },
@@ -182,6 +183,7 @@ export const AppControllerPlacement = {
   },
   selectGate(column, row) {
     this._multi = null;
+    if (Number.isInteger(column) && Number.isInteger(row)) this._cursor = { column, row };
     const circuit = this._currentCircuit;
     const n = circuit.numQubits;
     if (!Number.isInteger(column) || column < 0 || column >= circuit.columns.length) {

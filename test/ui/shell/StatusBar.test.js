@@ -39,3 +39,12 @@ test('items whose command is unregistered are ignored on click', () => {
   bar.update();
   el.handlers.click({ target: { closest: () => el.children[0] } });
 });
+
+test('warning items get the warning class', () => {
+  const reg = new CommandRegistry();
+  const el = node();
+  const info = { numQubits: 15, size: { label: '15 qubits · slow', detail: 'd' } };
+  StatusBar(el, reg, () => info, { doc: { createElement: node } }).update();
+  const size = el.children.find((c) => c.dataset.item === 'size');
+  deepStrictEqual(size.className, 'statusbar-item statusbar-warn');
+});

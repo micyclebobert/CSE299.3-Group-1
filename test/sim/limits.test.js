@@ -12,6 +12,8 @@ import {
   HARD_CLI_CAP,
   evaluate,
   isAllowed,
+  sizeTier,
+  sizeAdvisory,
 } from '../../src/sim/limits.js';
 
 // ---------------------------------------------------------------------------
@@ -99,10 +101,10 @@ test('evaluate(12) returns dense mode (boundary)', () => {
   strictEqual(p.advisory, null);
 });
 
-test('evaluate(13) returns ephemeral mode', () => {
+test('evaluate(13) returns ephemeral mode with the Ephemeral advisory', () => {
   const p = evaluate(13);
   strictEqual(p.mode, 'ephemeral');
-  strictEqual(p.advisory, null);
+  ok(p.advisory.includes('Ephemeral mode'), p.advisory);
 });
 
 test('evaluate(20) returns ephemeral mode (boundary) with advisory', () => {
@@ -129,9 +131,39 @@ test('evaluate(20) emits advisory warning', () => {
   ok(p.advisory !== null, 'advisory should be set for n=20');
 });
 
-test('evaluate(14) has no advisory warning', () => {
+test('evaluate(14) still carries the Ephemeral advisory, but not the slow one', () => {
   const p = evaluate(14);
-  strictEqual(p.advisory, null);
+  ok(p.advisory.includes('Ephemeral mode'));
+  strictEqual(p.advisory.includes('slow'), false);
+});
+
+test('sizeTier crosses at 13 (above dense), 15 (above 14) and 20 (browser limit)', () => {
+  strictEqual(sizeTier(12), 0);
+  strictEqual(sizeTier(13), 1);
+  strictEqual(sizeTier(14), 1);
+  strictEqual(sizeTier(15), 2);
+  strictEqual(sizeTier(19), 2);
+  strictEqual(sizeTier(20), 3);
+});
+
+test('sizeAdvisory is null in the dense range and outside the browser limit', () => {
+  strictEqual(sizeAdvisory(1), null);
+  strictEqual(sizeAdvisory(12), null);
+  strictEqual(sizeAdvisory(21), null);
+  strictEqual(sizeAdvisory(0), null);
+  strictEqual(sizeAdvisory(2.5), null);
+});
+
+test('sizeAdvisory gives a label, a detail and a message that names the tier', () => {
+  const at13 = sizeAdvisory(13);
+  strictEqual(at13.tier, 1);
+  ok(at13.label.startsWith('13 qubits'));
+  ok(at13.detail.includes('12 qubits'), 'explains the dense limit');
+  ok(at13.message.startsWith('Advisory: 13 qubits'));
+  strictEqual(sizeAdvisory(15).tier, 2);
+  ok(sizeAdvisory(15).detail.includes('14 qubits'), 'explains the slow threshold');
+  strictEqual(sizeAdvisory(20).tier, 3);
+  ok(sizeAdvisory(20).detail.includes('Adding another row is refused'));
 });
 
 test('evaluate(21) has no advisory warning', () => {

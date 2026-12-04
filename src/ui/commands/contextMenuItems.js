@@ -17,11 +17,17 @@ function replaceItems(registry, ctx) {
     .map((c) => cmd(c.id));
 }
 
+// Breakpoint / seek entries exist only when the debugger leaf registered their commands.
+function debugItems(registry) {
+  const ids = ['column.toggleBreakpoint', 'debug.addConditionalBreakpoint', 'column.seekAfter'].filter((id) => registry.has(id));
+  return ids.length ? ids.map(cmd) : [];
+}
+
 export function contextMenuItems(kind, registry, ctx = {}) {
   if (kind === 'gate') {
     const replace = replaceItems(registry, ctx);
     return [
-      cmd('edit.deleteSelection'), cmd('edit.duplicate'), cmd('edit.copy'), cmd('edit.cut'), SEP,
+      cmd('edit.duplicate'), cmd('edit.copy'), cmd('edit.cut'), cmd('edit.deleteSelection'), SEP,
       ...(replace.length ? [{ label: 'Replace with…', submenu: replace }] : []),
       cmd('edit.properties'), cmd('edit.group'),
       ...analyze(),
@@ -29,7 +35,7 @@ export function contextMenuItems(kind, registry, ctx = {}) {
   }
   if (kind === 'row') return [cmd('row.insertAbove'), cmd('row.insertBelow'), cmd('row.delete'), SEP, cmd('row.select'), ...analyze()];
   if (kind === 'column') {
-    return [cmd('column.insertBefore'), cmd('column.insertAfter'), cmd('column.delete'), SEP, cmd('column.toggleBreakpoint'), cmd('debug.addConditionalBreakpoint'), cmd('column.seekAfter'), cmd('column.select'), ...analyze()];
+    return [cmd('column.insertBefore'), cmd('column.insertAfter'), cmd('column.delete'), SEP, ...debugItems(registry), cmd('column.select'), ...analyze()];
   }
   return [cmd('edit.paste'), cmd('circuit.addColumn'), SEP, cmd('edit.selectAll')];
 }

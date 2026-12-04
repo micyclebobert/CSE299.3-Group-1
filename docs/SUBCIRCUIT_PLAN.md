@@ -6,7 +6,7 @@ Status: phases 0-5 implemented 2026-12-03; phase 6 partial (AI breadcrumb done; 
 
 - **Built-in subcircuits** (Bell, QFT2, Grover2) are hardcoded gate lists in `src/editor/gatePalette.js:35-50`.
 - **User subcircuits** are whole saved circuits in browser `localStorage` (`simqc-subcircuits-v1`). `src/editor/subcircuitLibrary.js` turns each one into a palette entry. On save it drops empty columns and shifts the gates up so the top used row becomes row 0 (`circuitToDefinition`, line 23).
-- **Placing** one copies its gates into the open circuit as ordinary loose gates (`placeSubcircuitAt`, `src/ui/AppControllerPlacement.js:53`). Once placed, nothing records that those gates came from a subcircuit.
+- **Placing** one copies its gates into the open circuit as ordinary loose gates (`placeSubcircuitAt`, `src/ui/controller/AppControllerPlacement.js:53`). Once placed, nothing records that those gates came from a subcircuit.
 - **Flattening, the serializer, the URL codec and the CLI** know nothing about subcircuits. `src/circuit/Flatten.js:74` has an inlining branch, but it can never run (see B3).
 
 ## 2. What is lacking
@@ -19,7 +19,7 @@ Status: phases 0-5 implemented 2026-12-03; phase 6 partial (AI breadcrumb done; 
 | B2 | The built-in "QFT 2-q" is not a QFT: it is `H(0) H(1)` then `CNOT(0→1)`. "Grover 2-q" (`H H · CZ · H H`) is not a Grover iteration: it has no oracle, and it reflects about \|−−⟩ instead of \|++⟩. | `gatePalette.js:39-50`. `src/algorithms/qft.js` already builds a correct QFT. |
 | B3 | The subcircuit branch in `Flatten.js:74` is dead code: `Gate` is frozen and has no `subcircuit` field. If it did run, it would not shift the inner rows to where the box sits. | `GateColumn.js:39-80`, `Flatten.js:74-95` |
 | B4 | `flattenCircuit` gives each **gate** its own `virtualColumn` (`Flatten.js:106`), not each **column**. That contradicts its own header and SOURCE_OF_TRUTH ("top-level gates get virtualColumn === column"). A column holding H(0) and X(1) yields virtual columns 0 and 1. The debugger marker (`Renderer.js:138`) draws at `step` as if it were a column, so it drifts right of the real column as soon as one column holds two gates. | Probe: `[[0,0],[0,1]]` for one column with two gates |
-| B5 | Two copies of the placement code exist. `BrowserUISubcircuits.placeSubcircuit` duplicates `AppControllerPlacement.placeSubcircuitAt`, and only the second is wired up. | `src/ui/BrowserUISubcircuits.js:19` |
+| B5 | Two copies of the placement code exist. `BrowserUISubcircuits.placeSubcircuit` duplicates `AppControllerPlacement.placeSubcircuitAt`, and only the second is wired up. | `BrowserUISubcircuits.js:19` (file since deleted) |
 
 ### Design gaps
 
@@ -104,9 +104,9 @@ The change only adds fields, and `"version"` stays `1`, so every existing file i
   - Hit-testing, `getSelectedGate`, `deleteGate`, `moveGate` and occupancy checks treat every covered row as occupied.
   - Placing returns a conflict result instead of throwing (fixes B1).
   - The drag ghost shows the box at full height.
-- **`BrowserUIGateControls.js`** hides the controls and θ fields for boxes and shows "Edit subcircuit".
+- **Gate controls** (`src/ui/details/`) hide the controls and θ fields for boxes and shows "Edit subcircuit".
 
-### 3.6 Library (`subcircuitLibrary.js`, `BrowserUICircuitLibrary.js`)
+### 3.6 Library (`subcircuitLibrary.js`, `src/ui/sidebar/BrowserUICircuitLibrary.js`)
 
 - **Saving** keeps the circuit as it is. Boxes stay references, and no rows or columns are dropped (fixes G5 and G7). A palette entry becomes `{ subcircuit: name, rowSpan: numQubits }`.
 - **Placing or opening** a circuit copies the definitions it needs from the library into the circuit's `subcircuits` table.
@@ -117,7 +117,7 @@ The change only adds fields, and `"version"` stays `1`, so every existing file i
   - `dependencyClosure(items, name)`: every definition `name` needs, for cycle checks and export.
 - **Loading a circuit** (URL, file, CLI output) whose embedded definition `X` differs from the library's `X` keeps the embedded version for that circuit. It offers to import it as `X (2)` and never overwrites silently.
 - **Built-ins** become read-only definitions built from `src/algorithms/` (fixes B2). Double-clicking one opens an editable copy.
-- **Delete** `BrowserUISubcircuits.placeSubcircuit` and its test (fixes B5).
+- **Delete** `BrowserUISubcircuits.placeSubcircuit` and its test (fixes B5). Done: the file was removed in the UI overhaul.
 
 ## 4. Phases
 
@@ -125,12 +125,12 @@ Each phase ends with `npm test` passing and an agent log. Phases 1–3 touch the
 
 | Phase | Scope | Main files | Tests to add |
 |---|---|---|---|
-| 0 | Quick fixes: B1 (conflict result instead of throw), B2 (correct or remove QFT2/Grover2), B5 (delete duplicate). | `AppControllerPlacement.js`, `gatePalette.js`, `BrowserUISubcircuits.js` | Overlap placement returns a conflict. QFT2 state matches `qft(2)`. |
+| 0 | Quick fixes: B1 (conflict result instead of throw), B2 (correct or remove QFT2/Grover2), B5 (delete duplicate). | `AppControllerPlacement.js`, `gatePalette.js`, `BrowserUISubcircuits.js` (deleted) | Overlap placement returns a conflict. QFT2 state matches `qft(2)`. |
 | 1 | Model: `Gate.rowSpan` and `subcircuit`, spanned rows in `GateColumn`, `Circuit.subcircuits` and `withColumns`, reference and cycle validation. Switch the ~10 `new Circuit` call sites. | `src/circuit/*`, call sites in `src/ui`, `src/editor` | Equality, disjointness across a span, missing reference, rowSpan mismatch, cycle rejected. Table survives `withRows`/`withColumnAt`/`withColumns`. |
 | 2 | Flatten rewrite plus B4 (one virtual column per top-level column), and the debugger marker mapping. | `Flatten.js`, `Renderer.js`, `AppControllerDebugger.js` | Row offset. Two-level nesting. Breadcrumb path. A Bell box gives the same state vector as inlined Bell (within 1e-12). Two gates in one column share a virtual column. |
 | 3 | Serializer schema, docs update, CLI check. | `Serializer.js`, `SOURCE_OF_TRUTH.md`, `CONVENTIONS.md` | `fromJson(toJson(c)).isEqualTo(c)` with nested boxes. Bad references rejected. CLI stdin → stdout with a box. |
-| 4 | Box rendering, placement, selection, move, delete, Gate Properties. | `Renderer.js`, `canvasRenderer.js`, `Interaction.js`, `AppControllerPlacement.js`, `BrowserUIGateControls.js` | Renderer emits one box and 2n pins. Drops past the last row or onto occupied rows are rejected. Move and delete act on the whole box. |
-| 5 | Library: references instead of inlined gates, row-count warning, delete warning, cycle blocking, conflict on import, built-ins from `algorithms/`. | `subcircuitLibrary.js`, `BrowserUICircuitLibrary.js`, `index.html` | `referencesTo` / `rowCountChange` / `removeReferences` / `dependencyClosure`. Save with a changed row count lists the right names, and Cancel writes nothing. |
+| 4 | Box rendering, placement, selection, move, delete, Gate Properties. | `Renderer.js`, `canvasRenderer.js`, `Interaction.js`, `AppControllerPlacement.js`, gate controls in `src/ui/details/` | Renderer emits one box and 2n pins. Drops past the last row or onto occupied rows are rejected. Move and delete act on the whole box. |
+| 5 | Library: references instead of inlined gates, row-count warning, delete warning, cycle blocking, conflict on import, built-ins from `algorithms/`. | `subcircuitLibrary.js`, `src/ui/sidebar/BrowserUICircuitLibrary.js`, `index.html` | `referencesTo` / `rowCountChange` / `removeReferences` / `dependencyClosure`. Save with a changed row count lists the right names, and Cancel writes nothing. |
 | 6 | Polish: debugger "step over box", AI explainer breadcrumb, collapse/expand view. | `src/debugger/`, `src/ai/` (leaf-only, via `main.js`) | As scoped. |
 
 Later, not in this plan: controlled subcircuits (control dots on a box), parameters, adjoint, renaming that updates references, a library section in exported JSON.

@@ -133,3 +133,22 @@ test('palette drag: drop on a canvas cell places; drop outside cancels and disar
   strictEqual(interaction.phase, 'idle');
   strictEqual(log.armedCleared, 2);
 });
+
+test('deferred readouts: hovering the gutter shows the not-computed hint and a click computes them', () => {
+  const canvas = makeElement();
+  let computed = 0;
+  const { app, log } = richApp(controlledCircuit(), {
+    readoutsDeferred: () => true, currentReadouts: () => null, enableHeavyReadouts() { computed += 1; }, setHoverCell() {},
+  });
+  const cards = [];
+  initPlacementView(app, canvas, new Interaction(), { hoverCard: { point: (info, key) => cards.push([info, key]), hide() {} } });
+  const columns = Math.max(app.currentCircuit.columns.length, gridGeometry.minColumns);
+  const x = gridGeometry.gridEndX(columns) + 20;
+  const y = gridGeometry.cellCenter(0, 1).y;
+  canvas.listeners.get('pointermove')[0]({ offsetX: x, offsetY: y, clientX: x, clientY: y });
+  strictEqual(cards.at(-1)[1], 'readout,1');
+  strictEqual(cards.at(-1)[0].legend.description.includes('click to compute'), true);
+  canvas.listeners.get('pointerdown')[0]({ offsetX: x, offsetY: y, clientX: x, clientY: y });
+  strictEqual(computed, 1);
+  strictEqual(log.selected.length, 0, 'the click does not select a gate');
+});

@@ -7,10 +7,12 @@ const doc = fakeDoc();
 
 test('column card lists gates and the diff table', () => {
   const root = makeEl('div');
-  renderColumnCard(root, { title: 'Column 1', gates: ['H on row 0'], hasState: true, unchanged: false, changes: [{ label: '|0⟩', before: '1', after: '1/√2', probBefore: '100%', probAfter: '50%' }] }, { doc });
+  renderColumnCard(root, { title: 'Column 1', gates: ['H on row 0'], hasState: true, unchanged: false, changes: [{ label: '|0⟩', before: '1', after: '1/√2', probBefore: '100%', probAfter: '50%', delta: '\u221250%' }] }, { doc });
   const text = textOf(root);
-  ok(text.includes('Column 1') && text.includes('H on row 0') && text.includes('100%→50%'));
-  strictEqual(byClass(root, 'details-diff')[0].children.length, 8);
+  ok(text.includes('Column 1') && text.includes('H on row 0'));
+  const rows = byClass(root, 'details-diff-row');
+  strictEqual(rows.length, 1, 'one stacked row per changed basis state');
+  ok(textOf(rows[0]).includes('|0⟩') && textOf(rows[0]).includes('1 \u2192 1/√2') && textOf(rows[0]).includes('(\u221250%)'));
 });
 
 test('column card without state hides the diff; unchanged says so', () => {
@@ -28,12 +30,12 @@ test('row card draws a sphere and words the purity; unavailable hides it', () =>
   let painted = 0;
   const canvas = { ...makeEl('canvas'), getContext: () => new Proxy({}, { get: () => () => { painted += 1; }, set: () => true }) };
   const d = { createElement: (t) => (t === 'canvas' ? Object.assign(makeEl('canvas'), { getContext: canvas.getContext, width: 0, height: 0 }) : makeEl(t)) };
-  renderRowCard(root, { title: 'Row 0', available: true, bloch: { x: 0, y: 0, z: 1 }, length: 1, p0: 1, p1: 0, entropy: 0, purity: 'pure, not entangled with the rest of the register' }, { doc: d });
+  renderRowCard(root, { title: 'q0', available: true, bloch: { x: 0, y: 0, z: 1 }, length: 1, p0: 1, p1: 0, entropy: 0, purity: 'pure, not entangled with the rest of the register' }, { doc: d });
   ok(painted > 0);
   ok(textOf(root).includes('P(0) = 100%'));
   ok(textOf(root).includes('pure, not entangled'));
   const none = makeEl('div');
-  renderRowCard(none, { title: 'Row 1', available: false }, { doc });
+  renderRowCard(none, { title: 'q1', available: false }, { doc });
   ok(textOf(none).includes('not available'));
   strictEqual(none.querySelector('canvas'), null);
 });

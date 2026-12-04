@@ -50,7 +50,7 @@
 | **`sim/` & `measurement/` (L3)** | `core/`, `circuit/` | `gates/`, `canvas/`, feature leaves |
 | **`gates/`** | `core/`, `circuit/` | Imported **exclusively** by `main.js` (injected into `circuit/` via `GateRegistry`) |
 | **Discardable Leaves (`debugger/`, `inspector/`, `ai/`)** | `core/`, `circuit/`, `sim/` (`StepTrace`) | Imported **exclusively** by `main.js`; **zero imports between any two leaf folders** |
-| **Configuration** | Layer-local only | No root `Config.js`; sim limits live in `sim/limits.js`, UI colors/metrics in `canvas/theme.js` |
+| **Configuration** | Layer-local only | No root `Config.js`; sim limits live in `sim/limits.js`, UI colors/metrics in `ui/style/theme.js` |
 
 ---
 
@@ -183,7 +183,7 @@
     $$\rho_{00} = \sum_{i,\,\text{bit } q=0} \left(\text{re}[i]^2 + \text{im}[i]^2\right), \quad \rho_{11} = 1 - \rho_{00}, \quad \rho_{01} = \sum_{i,\,\text{bit } q=0} \alpha_i \alpha_j^*$$
   * **Purity & Linear Entropy:** $\gamma_q = \rho_{00}^2 + \rho_{11}^2 + 2\left(\text{re}[\rho_{01}]^2 + \text{im}[\rho_{01}]^2\right) \in [0.5, 1.0]$; $S_L(q) = 1 - \gamma_q \in [0, 0.5]$.
   * **Bloch Vector:** $\vec{r}_q = \left(2\,\text{Re}[\rho_{01}],\; -2\,\text{Im}[\rho_{01}],\; \rho_{00} - \rho_{11}\right)$ with length $\lvert\vec{r}_q\rvert = \sqrt{2\gamma_q - 1}$.
-  * Computed strictly in `inspector/` / `visualization/` using pre-allocated `Float64Array` buffers, never inside `Evaluator` or `StepTrace`.
+  * Computed strictly in `inspector/` (rendered by `ui/panel/` and `canvas/`) using pre-allocated `Float64Array` buffers, never inside `Evaluator` or `StepTrace`.
 
 ---
 

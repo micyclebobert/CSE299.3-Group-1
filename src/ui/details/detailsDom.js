@@ -45,7 +45,7 @@ export function rowSelect(doc, rows, selected, onChange, label) {
   const select = el(doc, 'select', 'details-select');
   select.setAttribute('aria-label', label);
   for (const r of rows) {
-    const opt = el(doc, 'option', '', `Row ${r}`);
+    const opt = el(doc, 'option', '', `q${r}`);
     opt.value = String(r);
     select.appendChild(opt);
   }

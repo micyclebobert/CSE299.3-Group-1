@@ -69,7 +69,7 @@ test('Find step where… uses the condition form and Go to step seeks the debugg
   form.children.find((c) => c.className === 'condition-apply').fire('click');
   await tick();
   const card = parts.panel.entries[0].card;
-  ok(card.result.summary.includes('first holds at step 2'));
+  ok(card.result.summary.includes('first holds after column 2 (step 2/2)'), card.result.summary);
   card.result.actions[0].run();
   deepStrictEqual(sought, [2]);
 });

@@ -203,3 +203,68 @@ test('replaceGateWith keeps the wiring of a multi-row gate', () => {
   strictEqual(next.target, 2);
   deepStrictEqual(next.controls, [{ row: 0, on: false }]);
 });
+
+test('undo and replace clamp selection, highlights, hover, anchor and cursor to the new circuit', () => {
+  const app = buildApp(4);
+  seed(app);
+  app.setSelection(Selection.ofRect(0, 0, 1, 3), { anchor: { column: 1, row: 3 } });
+  app.setHighlights({ rows: [1, 3], columns: [0, 1] });
+  app.setHoverCell({ column: 1, row: 3 });
+  app.setCursor({ column: 2, row: 3 });
+  app.newCircuit(2);
+  strictEqual(app.getSelection().isEmpty(), true, 'a document replacement clears the selection');
+  strictEqual(app.getHoverCell(), null);
+  strictEqual(app.getCursor(), null);
+  strictEqual(app.selectionPayload().highlights, null);
+  // Undo past an edit that removed content: out-of-range cells and rows are dropped, in-range ones stay.
+  const small = buildApp(4);
+  small.placeGateAt(0, 0, 'H');
+  small.setSelection(Selection.ofRect(0, 0, 1, 3));
+  small.setHighlights({ rows: [3], columns: [1] });
+  small.setHoverCell({ column: 1, row: 3 });
+  small.removeQubitRow(3);
+  for (const cell of small.getSelection().cells) ok(cell.row < 3 && cell.column < small.currentCircuit.columns.length, `${cell.column},${cell.row}`);
+  strictEqual(small.getHoverCell(), null);
+  strictEqual(small.selectionPayload().highlights, null);
+});
+
+test('the keyboard cursor can sit on empty cells and one column past the last; placing there appends a column', () => {
+  const app = buildApp(3);
+  app.placeGateAt(0, 0, 'H');
+  app.setCursor({ column: 5, row: 9 });
+  deepStrictEqual(app.getCursor(), { column: 1, row: 2 }, 'clamped to one past the last column and the last row');
+  strictEqual(app.getSelectedCell(), null, 'an empty cell selects no gate');
+  app.setSelectedEntry(app.findEntry('X'));
+  strictEqual(app.selectionPayload().cursorGhost, 'X');
+  const result = app.placeGateFromCell(app.getCursor(), app.findEntry('X'));
+  strictEqual(result.conflict, false);
+  strictEqual(app.currentCircuit.columns.length, 2);
+  app.setCursor({ column: 0, row: 0 });
+  deepStrictEqual(app.getSelectedCell(), { column: 0, row: 0 }, 'a gate under the cursor is selected');
+});
+
+test('clipboard JSON round trip: copy writes a canonical circuit, foreign JSON becomes pasteable at the cursor', () => {
+  const app = buildApp(4);
+  app.placeGateAt(0, 1, 'H');
+  app.placeGateAt(1, 2, 'X');
+  strictEqual(app.clipboardJson(), null);
+  app.setSelection(Selection.ofRect(0, 1, 1, 2));
+  app.copySelection();
+  const json = app.clipboardJson();
+  const parsed = JSON.parse(json);
+  strictEqual(parsed.format, 'simqc-circuit');
+  strictEqual(parsed.numQubits, 2);
+  strictEqual(app.pastePreview().columns, 2, 'a copy waits for a paste with a footprint preview');
+  const other = buildApp(4);
+  strictEqual(other.setClipboardFromJson('not json').conflict, true);
+  strictEqual(other.setClipboardFromJson(JSON.stringify({ ...parsed, columns: [] })).conflict, true);
+  strictEqual(other.setClipboardFromJson(json).conflict, false);
+  other.placeGateAt(2, 0, 'Z');
+  other.setCursor({ column: 3, row: 2 });
+  deepStrictEqual(other.pastePreview(), { column: 3, row: 2, columns: 2, rows: 2 });
+  other.pasteClipboard();
+  strictEqual(other.currentCircuit.columns.length, 5);
+  strictEqual(other.currentCircuit.columns[3].gates[0].name, 'H');
+  strictEqual(other.currentCircuit.columns[3].gates[0].target, 2);
+  strictEqual(other.pastePreview(), null, 'pasting dismisses the preview');
+});

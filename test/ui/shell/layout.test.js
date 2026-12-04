@@ -161,3 +161,85 @@ test('applyLayout notifies onLayout so geometry can be autosaved', () => {
   inst.applyLayout();
   strictEqual(calls, 1);
 });
+
+function stubDom({ narrow = false } = {}) {
+  const elements = new Map();
+  const attrs = new Map();
+  const make = (id) => {
+    const el = { style: {}, handlers: {}, classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} }, getBoundingClientRect() { return { width: 1000, height: 700 }; }, addEventListener(t, fn) { this.handlers[t] = fn; }, removeEventListener() {}, setAttribute(k, v) { attrs.set(`${id}.${k}`, v); }, removeAttribute(k) { attrs.delete(`${id}.${k}`); } };
+    return el;
+  };
+  globalThis.document = { getElementById: (id) => { if (!elements.has(id)) elements.set(id, make(id)); return elements.get(id); }, querySelectorAll: () => [] };
+  globalThis.window = { addEventListener() {}, matchMedia: () => ({ matches: narrow, addEventListener() {} }) };
+  return { elements, attrs };
+}
+
+test('adaptiveBottomHeight is ~30% of the area, clamped to 180..360', async () => {
+  const { adaptiveBottomHeight } = await import('../../../src/ui/shell/layout.js');
+  strictEqual(adaptiveBottomHeight(500), 180);
+  strictEqual(adaptiveBottomHeight(666), 200);
+  strictEqual(adaptiveBottomHeight(2000), 360);
+});
+
+test('a bottom panel still at the old fixed default adapts to the viewport once, a user size is kept', () => {
+  stubDom();
+  const regions = { left: { visible: true, rect: { w: 260 } }, right: { visible: true, rect: { w: 260 } }, bottom: { visible: true, rect: { w: 1000, h: 260 } } };
+  const resized = [];
+  const panelModel = {
+    getRegion: (id) => regions[id],
+    applyLayoutRects: () => ({ leftW: 260, rightW: 260, bottomH: regions.bottom.rect.h }),
+    resizeRegion: (id, size) => { resized.push([id, size]); regions[id].rect.h = size.height; },
+  };
+  const { applyLayout } = layout({ app: { draw() {} }, panelModel, renderInspector() {} });
+  applyLayout();
+  deepStrictEqual(resized, [['bottom', { height: 210 }]]);
+  applyLayout();
+  strictEqual(resized.length, 1, 'already adapted: untouched');
+});
+
+test('arrow keys resize a splitter and expose its size via aria-valuenow', () => {
+  const { elements, attrs } = stubDom();
+  const regions = { left: { visible: true, rect: { w: 200 } }, right: { visible: true, rect: { w: 200 } }, bottom: { visible: true, rect: { w: 1000, h: 150 } } };
+  const sizes = [];
+  const panelModel = {
+    getRegion: (id) => regions[id],
+    applyLayoutRects: () => ({ leftW: regions.left.rect.w, rightW: 200, bottomH: 150 }),
+    resizeRegion: (id, size) => { sizes.push([id, size]); if (size.width !== undefined) regions[id].rect.w = size.width; if (size.height !== undefined) regions[id].rect.h = size.height; },
+  };
+  const { applyLayout } = layout({ app: { draw() {} }, panelModel, renderInspector() {} });
+  applyLayout();
+  strictEqual(attrs.get('resize-left-main.aria-label'), 'Resize side bar');
+  strictEqual(attrs.get('resize-left-main.aria-valuenow'), '200');
+  const left = elements.get('resize-left-main');
+  const prevented = [];
+  left.handlers.keydown({ key: 'ArrowRight', preventDefault: () => prevented.push(1) });
+  left.handlers.keydown({ key: 'ArrowLeft', shiftKey: true, preventDefault() {} });
+  left.handlers.keydown({ key: 'a', preventDefault: () => prevented.push(2) });
+  deepStrictEqual(sizes, [['left', { width: 216 }], ['left', { width: 152 }]]);
+  strictEqual(prevented.length, 1, 'unrelated keys are not swallowed');
+  // The bottom splitter grows upward.
+  elements.get('resize-main-bottom').handlers.keydown({ key: 'ArrowUp', preventDefault() {} });
+  deepStrictEqual(sizes[2], ['bottom', { height: 166 }]);
+});
+
+test('narrow screens start with side panels and the bottom panel closed, and restore them when wide again', () => {
+  const { attrs } = stubDom({ narrow: true });
+  const vis = { left: true, right: true, bottom: true };
+  const panelModel = {
+    getRegion: (id) => ({ visible: vis[id], rect: { w: 200, h: 300 } }),
+    setVisible: (id, v) => { vis[id] = v; },
+    applyLayoutRects: () => ({}),
+    resizeRegion() {},
+  };
+  const mq = { matches: true, listeners: [], addEventListener(t, fn) { this.listeners.push(fn); } };
+  globalThis.window.matchMedia = () => mq;
+  const inst = layout({ app: { draw() {} }, panelModel, renderInspector() {} });
+  inst.applyLayout();
+  deepStrictEqual(vis, { left: false, right: false, bottom: false });
+  strictEqual(attrs.has('app.data-narrow'), true);
+  strictEqual(document.getElementById('app').style.gridTemplateRows, '1fr 28px');
+  mq.matches = false;
+  inst.applyLayout();
+  deepStrictEqual(vis, { left: true, right: true, bottom: true });
+  strictEqual(attrs.has('app.data-narrow'), false);
+});

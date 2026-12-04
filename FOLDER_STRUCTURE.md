@@ -1,97 +1,108 @@
-# SimQC — Fluid Folder Structure & Domain Grouping Plan
+# SimQC — Folder Structure & Domain Grouping
 
-> **Philosophy:** Folder boundaries in SimQC exist for only three reasons: **(1) enforcing the Node/Browser DOM boundary**, **(2) preventing circular dependencies**, and **(3) making optional features deletable with `rm -rf`**. Everything inside a group remains fluid and can grow or merge organically as we code.
+> **Philosophy:** Folder boundaries in SimQC exist for only three reasons: **(1) enforcing the Node/Browser DOM boundary**, **(2) preventing circular dependencies**, and **(3) making optional features deletable with `rm -rf`**. Everything inside a group remains fluid and can grow or merge as the code evolves. This file describes the tree as it exists today.
 
 ---
 
-## High-Level Topology Overview
+## High-Level Topology
 
 ```
 simqc/
-├── .tmp/ · .dump/              [1. Scratch & Artifacts]
+├── .tmp/ · .dump/                  [1. Scratch & artifacts]
 ├── src/
-│   ├── core/ · circuit/ · sim/ [2. Headless Simulation Engine (Zero DOM)]
-│   ├── gates/ · algorithms/    [3. Quantum Catalog & Canonical Builders]
-│   ├── ui/ · state/        [4. Core IDE Shell & Circuit Editor]
-│   └── debugger/ · inspector/ · ai/  [5. Discardable Feature Leaves]
-├── test/                       [6. Mirrored Automated Verification]
-└── cli/ · scripts/             [7. Differential Pipe & CI Guardrails]
+│   ├── core/ · circuit/ · sim/ · measurement/ · state/   [2. Headless engine (zero DOM)]
+│   ├── gates/ · algorithms/                              [3. Gate catalog & canonical builders]
+│   ├── editor/ · canvas/ · ui/                           [4. Browser editor, canvas & shell]
+│   ├── debugger/ · inspector/ · ai/ · examples/          [5. Discardable feature leaves]
+│   └── main.js                                           [Bootstrap: the only wiring point]
+├── test/                           [6. Mirrored automated verification]
+├── cli/ · scripts/                 [7. Headless CLI, test runner & lint guardrails]
+├── docs/                           [Agent logs, plans, study notes]
+└── index.html                      [Browser entry: imports main.js and ui/shell/browserApp.js]
 ```
 
 ---
 
 ## Group 1: Root Workspace & Scratch Zones
 
-These sit at the repository root and keep transient experiments out of source control and module graphs.
-
-* **Root Docs & Manifests:** `CONVENTIONS.md`, `SOURCE_OF_TRUTH.md`, `README.md`, `requirements.txt`, and the browser entry (`index.html`).
-* **`.tmp/` (Ephemeral Scratch):** Throwaway scripts, quick math sanity checks, and temporary spikes. Can be wiped at any moment.
-* **`.dump/` (Semi-Permanent Outputs):** Benchmark logs, Ollama throughput baselines, and JSON dumps from differential test runs.
+* **Root docs & manifests:** `README.md`, `CONVENTIONS.md`, `SOURCE_OF_TRUTH.md`, `FOLDER_STRUCTURE.md`, `AGENTS.md` / `CLAUDE.md`, `AI_INTERFACE.md`, `package.json` (scripts only, no dependencies), `requirements.txt` (Python verifier only), and the browser entry `index.html`.
+* **`.tmp/` (ephemeral scratch):** Throwaway scripts and spikes. Never imported by `src/` or `test/`.
+* **`.dump/` (semi-permanent outputs):** Benchmark logs and JSON dumps from differential runs. Created on demand.
 
 ---
 
-## Group 2: The Headless Engine (`src/` — Pure JS, Zero DOM)
+## Group 2: The Headless Engine (`src/` — pure JS, zero DOM)
 
-This group is the mathematical and structural heart of SimQC. Every folder here must run unmodified in bare Node.js (`npm test`).
+Every folder here runs unmodified in bare Node.js (`npm test`).
 
-* **`core/` (Foundational Math & State Memory):**
-  * Holds pure mathematical primitives and the split-buffer state vector container.
-  * *Boundary:* Knows nothing about circuits, gates, columns, or UI.
-* **`circuit/` (Passive Data Model & Wire Codecs):**
-  * Holds the immutable grid representation, subcircuit nesting, 1D/2D flattening, ASCII diagram parsing, and JSON/URL serialization.
-  * *Boundary:* Pure data and structural transforms only—never executes gates or imports the gate catalog.
-* **`sim/` (Execution, Kernels & State Evolution):**
-  * Holds the hot-path scalar kernels, column evaluator, tiered `StepTrace`, and analytic state checks.
-  * *Fluid Seam (`measurement/`):* Non-unitary measurement and shot sampling can either live as a standalone `measurement/` sibling folder or sit naturally inside `sim/` as part of state evolution.
+* **`core/`:** Foundational math and state memory: `Complex.js`, `Matrix.js`, `StateVector.js` (split `re[]` / `im[]` `Float64Array` buffers). Knows nothing about circuits or UI.
+* **`circuit/`:** Passive data model and codecs: `Circuit.js`, `GateColumn.js`, `GateRegistry.js` (gate tables injected by `main.js`), `Flatten.js`, `Ascii.js`, `Serializer.js`, `URLCodec.js`, plus pure edit helpers `circuitEdits.js` and `circuitGroup.js` (subcircuit grouping). Never executes gates and never imports `gates/`.
+* **`sim/`:** Execution: `kernel.js` (hot-path scalar kernels), `Evaluator.js`, `StepTrace.js` with `stepTraceApply.js` / `stepTraceCompare.js`, `analytic.js` (analytic state checks), and `limits.js` (tiered qubit ceilings).
+* **`measurement/`:** Single-shot collapse and repeated-shot sampling (`measurement.js`). Kept as its own engine folder.
+* **`state/`:** `History.js`, the linear undo/redo stack of immutable `Circuit` references.
 
 ---
 
-## Group 3: Quantum Catalog & Algorithms (`src/` — Domain Content)
+## Group 3: Quantum Catalog & Algorithms (`src/` — domain content)
 
-Kept separate from the engine internals so the core circuit model never gets coupled to specific gate matrices or textbook circuits.
-
-* **`gates/` (The Gate Catalog):**
-  * Defines standard, rotation, control, and helper gates, plus the registry builder.
-  * *Boundary:* Imported **only** by the application bootstrap (`main.js` / CLI runner) and injected into `circuit/`.
-* **`algorithms/` (Canonical Algorithm Builders):**
-  * Houses the verified circuit generators and runners for Deutsch–Jozsa, Grover, QFT, and Shor.
-  * *Fluid Seam:* Can stay flat or group by algorithm if helper subcircuits grow large.
+* **`gates/`:** Gate definitions: `basis.js` (fixed gates), `param.js` (rotations and `Cu1`), `gateInfo.js` (descriptions for the UI). Imported **only** by `main.js`.
+* **`algorithms/`:** Canonical circuit builders and runners: `dj.js` (Deutsch–Jozsa and Bernstein–Vazirani), `grover.js`, `qft.js`, `shor.js`. Tests mirror these in `test/algorithms/`.
 
 ---
 
-## Group 4: Core IDE Shell & Editor (`src/` — Browser UI)
+## Group 4: Browser Editor, Canvas & Shell (`src/` — browser UI)
 
-The guaranteed visual workspace: the dark-mode VS Code dockable layout and interactive circuit grid.
+These modules may touch the DOM (`ui/`) or hold DOM-free geometry and painting (`editor/`, `canvas/`). None of them imports a discardable leaf (`debugger/`, `inspector/`, `ai/`, `examples/`); leaves reach the UI only through the dependency bag built by `main.js`.
 
-* **`ui/` (or `editor/` / `canvas/`):**
-  * Subfolders of `ui/`: `shell/` (layout, Tabs, ActivityBar, StatusBar, ContextMenu, themeToggle, layoutStore, storage, browserApp), `commands/` (CommandRegistry, registerAppCommands, keybinding dispatcher, CommandPalette, commandButtons), `canvas/` (renderer, placement state machine, selectionView, GateHoverCard, gateHoverInfo), `details/` (Details panel: pure card models `gateCard`/`columnCard`/`rowCard`/`summaryCard`/`detailsKind`, thin DOM renderers, `formatComplex`, θ/controls editors), `analysis/` (pure Scope/Condition/Result models, AnalysisRegistry, `analyses/*` = Explain, Explain with AI, Influence, Find step, Verify, Generate; deps arrive as injected `ctx`), `panel/` (inspector views, InsightsPanel, ResultCard, ConditionBuilder, AIStatus, OutputLog/outputView), `style/` (tokens.css, controls.css, shell.css, insights.css, theme.js), `controller/` (`AppController*` mixins incl. Selection and Trace), `sidebar/` (circuit library, SidebarViews registry, PaletteDrag, paletteButton). `learn/` (learning layer: Welcome tab, ExamplesView wiring, pure `Walkthrough` step engine + `walkthroughDefs` + `walkthroughContext`, `WalkthroughView` coach mark, `glossary` + `GlossaryTip`, `ShortcutSheet`, `helpSetup`). Sibling leaf `src/examples/` (`exampleCatalog.js`, built from `algorithms/` and injected by `main.js`; deletable, the Examples UI then disappears). Tests mirror under `test/ui/<sub>/`.
-  * Phase 1-2 additions elsewhere: `canvas/` (gateFamily, rulerItems, selectionItems), `editor/` (Selection, clipboard, controlEdit, freeRows, hitTest), `circuit/` (circuitEdits, circuitGroup).
-  * Handles pure grid coordinate math, canvas painting, gate drag-and-drop interactions, theme constants, and the dockable panel shell (Left Toolbox, Main Grid, Right Code/AI container, Bottom Inspector container).
-  * *Fluid Seam (`state/`):* Undo/redo history (`History`) and minimal reactive observables can live in a tiny `state/` sibling group or sit directly inside the editor shell group.
-
----
-
-## Group 5: Discardable Feature Leaves (`src/` — Optional Modules)
-
-Each folder in this group is a self-contained island wired only by `main.js`. Deleting any folder here must not break the build or any sibling leaf.
-
-* **`debugger/`:** Stepwise playback controls, timeline scrubber, and breakpoint triggers reading `StepTrace`.
-* **`inspector/`:** Bottom-panel visual readouts (amplitude/probability bars, shot histograms, per-qubit Bloch sphere subtabs) and the single-qubit purity ($\gamma_q$) row-glow calculator.
-* **`ai/`:** Built last. Houses the Ollama/LLM explainer, causal I/O analyzer, natural-language circuit builder, Sparse Top-$k$ state summarizer, and `SHA-256` cache.
-
----
-
-## Group 6: Verification & Tooling (`test/` & `cli/`)
-
-* **`test/` (Mirrored Test Tree):**
-  * Mirrors the `src/` groups (`test/core/`, `test/circuit/`, `test/sim/`, etc.) so `npm test` can run targeted or full-suite verification cleanly.
-* **`cli/` or `scripts/` (Headless Runner, Differential Pipe & CI Checks):**
-  * Houses the bare Node `stdin -> stdout` runner, the Python Qiskit/Cirq differential verification script (consuming `requirements.txt`), and lightweight CI guardrails (line-count cap, import-zone checker).
+* **`editor/` (pure editor logic, no DOM):** `Interaction.js` (drag-and-drop state machine), `Layout.js` and `gridGeometry.js` (cell coordinate math), `Selection.js`, `hitTest.js`, `freeRows.js`, `controlEdit.js`, `rewireGate.js`, `clipboard.js`, `gatePalette.js` (gate catalog shown in the palette), `subcircuitLibrary.js`.
+* **`canvas/` (pure painting items, no DOM):** `Renderer.js` plus item builders for the grid: `ribbonItems.js`, `rulerItems.js`, `playheadItems.js`, `selectionItems.js`, `cursorItems.js`, `readoutItems.js` (row-end P(1), Bloch disc, entanglement badge), `gateFamily.js`, `gateSymbols.js`, `basisBitFlags.js`, `geom.js`. Readout items are only emitted when a debugger/inspector provider supplies them.
+* **`ui/` (the DOM layer):**
+  * `shell/`: `browserApp.js` (the DOM orchestrator, the only place views are wired together), `layout.js` / `layoutStore.js` (dock sizes and persistence), `panels.js` / `panelView.js` (Left, Main, Right and Bottom regions), `Tabs.js`, `DocumentTabs.js` / `documentTabsModel.js` (circuit and subcircuit tabs), `ActivityBar.js`, `StatusBar.js` / `statusBarItems.js`, `ContextMenu.js`, `Toast.js`, `themeToggle.js`, `focusTrap.js`, `isEditableTarget.js`, storage (`BrowserUIStorage.js`, `safeStorage.js`, `storageKeys.js`, `circuitStore.js`, `breakpointStore.js`, `breakpointPersistence.js`, `ribbonStore.js`), and the setup helpers `debugSetup.js` and `insightsSetup.js`.
+  * `commands/`: `CommandRegistry.js` (every action is a registered command), `CommandPalette.js`, `keybindings.js` (chord dispatcher), `commandButtons.js`, `contextMenuItems.js`, `systemClipboard.js`, and the `register*Commands.js` groups (App, Edit, Help, Learn, Walkthrough).
+  * `controller/`: `AppController.js` composed from `AppController*` mixins: Breakpoints, Debugger, Details, Gates, Inspector, Placement, Ribbon, Selection, Shots, Structure, Trace, Transport. Plus `stepColumnMap.js`.
+  * `canvas/`: DOM painters and views for the grid: `BrowserUICanvas.js`, `canvasRenderer.js`, `placementView.js`, `playheadPainter.js`, `cursorPainter.js`, `readoutPainter.js`, `readoutLegend.js`, `stickyGutters.js` / `stickyPainter.js`, `selectionView.js`, `DebugBar.js` (floating step bar), `GateHoverCard.js`, `gateHoverInfo.js`, `cellDescription.js`.
+  * `details/` (Right panel): `DetailsPanel.js` with pure card models (`gateCard`, `columnCard`, `rowCard`, `basisCard`, `summaryCard`, `detailsKind`) and their DOM renderers (`gateCardView.js`, `infoCardsView.js`, `basisCardView.js`, `detailsDom.js`). Also `ParameterEditor.js`, `ControlsEditor.js`, `angleControl.js`, `blochSpherePainter.js`, `formatComplex.js`, `ketLabel.js`, `gateWords.js`, `purityWords.js`, `entropyColor.js`.
+  * `analysis/` (Insights models, pure): `Scope.js`, `Condition.js`, `Result.js`, `AnalysisRegistry.js` (each analysis is also a `Analyze: …` command), `analyses/` (Explain, Explain with AI, Influence, Find step, Verify, Generate), plus `columnEffects.js`, `rowEntropy.js`, `verifyCandidates.js`, `verifyDifference.js`, `gateSentence.js`, `resultText.js`. Dependencies arrive through an injected `ctx`.
+  * `panel/` (Bottom panel views): `inspectorTabsView.js`, `inspectorStateView.js`, `inspectorHistogramView.js`, `blochGridView.js` / `blochGridPainter.js` / `blochProjection.js`, `stateTable.js`, `measureOnceView.js`, `codeEditorView.js`, `markdownPreview.js`, `OutputLog.js` / `outputView.js`, `InsightsPanel.js`, `ResultCard.js`, `ConditionBuilder.js`, `AIStatus.js`.
+  * `sidebar/` (Left panel): `SidebarViews.js` (view registry), `BrowserUICircuitLibrary.js` / `LibraryView.js` / `subcircuitFiles.js` (saved subcircuits), `BreakpointsView.js` (Run & Debug), `ExamplesView.js`, `PaletteDrag.js`, `paletteButton.js`, `nameDialog.js`.
+  * `learn/`: the learning layer. `WelcomeView.js` and `welcomeStore.js` (Welcome tab), `exampleCard.js`, the pure `Walkthrough.js` step engine with `walkthroughDefs.js`, `walkthroughContext.js` and `walkthroughSetup.js`, `WalkthroughView.js` (coach mark), `coachPlacement.js` and `canvasRegionRect.js`, `glossary.js` with `GlossaryTip.js`, `ShortcutSheet.js` with `shortcutGroups.js`, and `helpSetup.js` / `learnSetup.js`.
+  * `style/`: `tokens.css` (design tokens), `shell.css`, `controls.css`, `insights.css`, `learn.css`, and `theme.js` (theme constants). Components use CSS classes and tokens rather than ad-hoc colours.
+* **`src/examples/` (leaf, see Group 5):** `exampleCatalog.js` builds the example circuits from `algorithms/`.
 
 ---
 
-## Open Fluid Choices to Settle When Ready
+## Group 5: Discardable Feature Leaves (`src/` — optional modules)
 
-1. **`measurement/` placement:** Keep as its own top-level engine folder (`src/measurement/`) or fold into `src/sim/`?
-2. **UI naming (`ui/` vs. `ui/` + `canvas/`):** Keep all core IDE chrome + circuit canvas inside `src/ui/`, or split the VS Code dockable panel chrome (`src/ui/`) from the 2D circuit grid (`src/canvas/`)?
-3. **`cli/` vs. `scripts/`:** Keep the Node `stdin -> stdout` pipe and Python Qiskit verifier together in `scripts/` (or `tools/`), or give the Node CLI its own `cli/` folder?
+Each folder here is a self-contained island. Deleting any of them must not break the build or any sibling leaf, and no two leaves import each other. `main.js` is the only file that imports them.
+
+* **`debugger/`:** `Debugger.js` (step state over `StepTrace`), `DebuggerUI.js`, `DebuggerPlayback.js`, `DebuggerBreakpoints.js`, `BreakpointManager.js`, `Timeline.js`.
+* **`inspector/`:** `Inspector.js`, `InspectorUI.js`, `Bloch.js` (per-qubit Bloch vectors), `Histogram.js` (shot histograms), `Purity.js` (single-qubit purity $\gamma_q$), `StepReadouts.js` (per-step row readouts).
+* **`ai/`:** `registry.js` (leaf entry point), `AIExplainer.js`, `AIBuilder.js` / `AIBuilderUI.js` (natural-language to circuit), `IOAnalyzer.js` / `IOAnalyzerUI.js`, `SparseSummary.js` (sparse top-$k$ state grounding), `Cache.js` (SHA-256 keyed cache), `OllamaStatus.js` and `ollama.js` (local Ollama client at `localhost:11434`).
+* **`examples/`:** `exampleCatalog.js`, the catalog of example circuits and their sizes, built from `algorithms/`. Without it the Examples sidebar view and the example commands disappear.
+
+---
+
+## Injection Flow (`main.js` → `browserApp`)
+
+1. **Gates are registered once.** `main.js` imports `gates/` and calls `registerFixedGate` / `registerParameterizedGate` on `circuit/GateRegistry.js`, then `seal()`s it. This is the single import edge from `gates/` into the app.
+2. **Leaves load dynamically.** `main.js` loads each leaf through `loadLeaf(path)`, a `try`/`catch` dynamic import. A missing leaf folder yields `undefined` instead of a link-time crash. Other load errors are logged as warnings.
+3. **Leaf exports are assembled.** AI classes come from `ai/registry.js`, `Debugger` and `DebuggerUI` from `debugger/`, `Inspector` and `InspectorUI` from `inspector/`, and `examples` from `examples/exampleCatalog.js`. Absent leaves become `undefined` or an empty list.
+4. **A dependency bag is returned.** `browserDeps()` returns `{ theme, gateInfo, createShell, analytic, examples, Inspector, Debugger, DebuggerUI, AIBuilderUI, IOAnalyzerUI, AIExplainer, AIBuilder, IOAnalyzer, SparseSummary, OllamaStatus }`.
+5. **The browser entry calls the shell.** `index.html` (a module script) imports `browserDeps` from `src/main.js` and `browserApp` from `src/ui/shell/browserApp.js`, then runs `browserApp(browserDeps())`. `browserApp` builds the controller, views, commands and sidebar from these injected pieces. Features whose leaf is missing are not registered.
+6. **UI never imports leaves.** `ui/`, `canvas/` and `editor/` receive leaf behaviour only through injected objects, so deleting a leaf needs at most a few lines of diff in `main.js`.
+
+---
+
+## Group 6: Verification & Tooling (`test/`, `cli/`, `scripts/`)
+
+* **`test/`:** Mirrors the `src/` tree (`test/core/`, `test/circuit/`, `test/sim/`, `test/gates/`, `test/algorithms/`, `test/canvas/`, `test/editor/`, `test/ui/<subfolder>/`, `test/debugger/`, `test/inspector/`, `test/ai/`, `test/examples/`, `test/state/`). Plus cross-cutting suites: `test/browser/` (real-browser integration), `test/cli/`, `test/scripts/`, `test/cross-validation/`, `test/differential.test.js` and `test/discardability.test.js`. Shared fixtures live in `test/helpers/` and `test/fixtures/`.
+* **`cli/cli.js`:** Headless runner. Reads canonical JSON from `stdin` and writes deterministic state-vector JSON to `stdout`. Diagnostics go to `stderr`.
+* **`scripts/`:** `run-tests.js` (the `npm test` runner), `lint.js` (400-line cap, import-zone rules and the DOM-global ban in the engine, run by `npm run lint`), `retrive.js` (fetches full logs for a failed run), and `ensure_venv.sh` (sets up the Python verifier environment).
+
+---
+
+## Settled Choices
+
+1. **`measurement/`** is its own top-level engine folder (`src/measurement/`).
+2. **UI split:** DOM chrome lives in `src/ui/`. Pure painting and geometry live in `src/canvas/` and `src/editor/`.
+3. **CLI:** the Node runner lives in `cli/`. The test and lint scripts live in `scripts/`.

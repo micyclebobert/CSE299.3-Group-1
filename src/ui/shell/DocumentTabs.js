@@ -27,6 +27,7 @@ export function DocumentTabs(stripEl, { doc = document, library, breadcrumbEl = 
     btn.setAttribute('role', 'tab');
     btn.setAttribute('aria-selected', tab.active ? 'true' : 'false');
     btn.setAttribute('tabindex', tab.active ? '0' : '-1');
+    btn.setAttribute('aria-controls', tab.id === WELCOME_TAB ? 'tab-welcome' : 'editor-body');
     const label = doc.createElement('span');
     label.textContent = tab.label;
     btn.appendChild(label);

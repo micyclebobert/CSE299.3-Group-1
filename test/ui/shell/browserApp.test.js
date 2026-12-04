@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
 import { browserApp } from '../../../src/ui/shell/browserApp.js';
+import { browserDeps } from '../../../src/main.js';
 import { AppController } from '../../../src/ui/controller/AppController.js';
 import { History } from '../../../src/state/History.js';
 import { Interaction } from '../../../src/editor/Interaction.js';
@@ -135,7 +136,7 @@ globalThis.URL = {
 test('browser-app imports and wires DOM without throwing', async () => {
   requestedIds.clear();
   windowAdded.length = 0;
-  browserApp();
+  browserApp(browserDeps());
   const expected = [
     'circuit', 'gate-palette', 'inspector-content', 'code-view', 'status',
     'tab-strip',

@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="src/ui/style/insights.css">
   <link rel="stylesheet" href="src/ui/style/learn.css">
   <script>
-    try { document.documentElement.dataset.theme = localStorage.getItem('simqc.theme') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }
+    try { document.documentElement.dataset.theme = localStorage.getItem('simqc.theme.v1') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }
   </script>
 </head>
 <body>
@@ -21,80 +21,82 @@
     <button type="button" id="titlebar-search" class="titlebar-search" data-command="palette.open" aria-label="Search commands">Search commands&hellip; <kbd>Ctrl+Shift+P</kbd></button>
   </header>
   <div id="workbench">
-  <nav id="activity-bar" class="activity-bar" aria-label="Side bar views"></nav>
+  <nav id="activity-bar" class="activity-bar" role="tablist" aria-orientation="vertical" aria-label="Side bar views"></nav>
   <div id="app">
     <aside class="panel left" id="panel-left" aria-label="Side bar panel">
       <button type="button" class="panel-toggle panel-expand" data-toggle="left" title="Expand side bar" aria-label="Expand side bar">&#9656;</button>
       <div class="panel-title" id="sidebar-title">Gates</div>
-      <div id="sidebar-view-gates" class="sidebar-view">
+      <div id="sidebar-view-gates" class="sidebar-view" role="tabpanel" aria-label="Gates">
       <div id="gate-palette" class="muted" role="region" aria-label="Gate Palette">Loading gates…</div>
       </div>
-      <div id="sidebar-view-library" class="sidebar-view" hidden>
-        <div class="localstorage-section">
-          <div class="panel-title">Library</div>
-          <button id="btn-localstorage-save">Save Circuit</button>
-          <button id="btn-localstorage-load">Load Circuit</button>
-          <button id="btn-layout-save">Save Layout</button>
-          <button id="btn-layout-load">Load Layout</button>
-          <button id="btn-localstorage-reset" title="Delete the saved circuit from this browser (does not change the open circuit)">Clear Saved Circuit</button>
-          <button id="btn-subcircuits-export">Export Subcircuits</button>
-          <button id="btn-subcircuits-import">Import Subcircuits</button>
-          <input id="subcircuits-file" type="file" accept=".json" hidden aria-label="Import subcircuit library file">
-          <div class="small">Persisted data (circuit, layout and saved subcircuits) remains in browser localStorage only and is not sent to any server.</div>
-        </div>
+      <div id="sidebar-view-library" class="sidebar-view" role="tabpanel" aria-label="Library" hidden>
+        <input id="subcircuits-file" type="file" accept=".json" hidden aria-label="Import subcircuit library file">
       </div>
-      <div id="sidebar-view-debug" class="sidebar-view" hidden>
+      <div id="sidebar-view-debug" class="sidebar-view" role="tabpanel" aria-label="Run and Debug" hidden>
       </div>
-      <div id="sidebar-view-examples" class="sidebar-view" hidden></div>
+      <div id="sidebar-view-examples" class="sidebar-view" role="tabpanel" aria-label="Examples" hidden></div>
     </aside>
-    <div class="resize-handle ew" id="resize-left-main"></div>
-    <div class="resize-handle ew" id="resize-main-right"></div>
+    <div class="resize-handle ew" id="resize-left-main" role="separator" aria-orientation="vertical" tabindex="0"></div>
+    <div class="resize-handle ew" id="resize-main-right" role="separator" aria-orientation="vertical" tabindex="0"></div>
     <section class="panel main" id="panel-main" aria-label="Circuit Editor panel">
+      <div class="editor-head" id="editor-head">
       <div class="doc-tabs-bar">
         <div class="tab-strip doc-tabs" id="doc-tabs" role="tablist" aria-label="Editor documents"></div>
         <button type="button" id="doc-back" class="doc-back" data-command="doc.back" title="Back to the parent circuit" hidden>&#8249; Back</button>
         <span id="doc-breadcrumb" class="doc-breadcrumb" aria-live="polite"></span>
       </div>
-    <div class="toolbar" id="main-toolbar">
-      <span class="panel-toggles" role="group" aria-label="Toggle panels">
-        <button class="panel-toggle selected" data-toggle="left" title="Toggle Gate Palette" aria-label="Toggle Gate Palette panel">◧</button>
-        <button class="panel-toggle selected" data-toggle="bottom" title="Toggle Inspector" aria-label="Toggle Inspector panel">⬓</button>
-        <button class="panel-toggle selected" data-toggle="right" title="Toggle Details" aria-label="Toggle Details panel">◨</button>
-      </span>
-      <button id="btn-simulate" class="primary" title="Simulate">Simulate</button>
-      <button id="btn-reset" class="icon-btn" title="Rewind the debugger to step 0" aria-label="Rewind debugger">&#9198;</button>
-      <span class="toolbar-sep" aria-hidden="true"></span>
-      <span class="toolbar-group" role="group" aria-label="Rows and columns">
-        <button id="btn-add-row" title="Add a row" aria-label="Add row">+R</button>
-        <button id="btn-remove-row" title="Remove the last row" aria-label="Remove row">&minus;R</button>
-        <button id="btn-add-col" title="Add a column" aria-label="Add column">+C</button>
-        <button id="btn-remove-col" title="Remove the last column" aria-label="Remove column">&minus;C</button>
-      </span>
-      <span class="toolbar-sep" aria-hidden="true"></span>
-      <button id="btn-new-circuit" title="Start a new circuit (prompts to save the current one)">New</button>
-      <button id="btn-save-circuit" title="Save as a subcircuit (Ctrl+S)">Save</button>
-      <button id="btn-undo" class="icon-btn" title="Undo" aria-label="Undo">↶</button>
-      <button id="btn-redo" class="icon-btn" title="Redo" aria-label="Redo">↷</button>
-      <span class="toolbar-sep" aria-hidden="true"></span>
-      <button id="btn-clear" class="danger" title="Clear Circuit" aria-label="Clear circuit">Clear</button>
-      <button id="btn-theme" class="theme-toggle icon-btn" title="Toggle light/dark theme" aria-label="Toggle light/dark theme">◐</button>
-      <span class="zoom-controls" role="group" aria-label="Zoom">
-        <button type="button" id="btn-zoom-out" class="icon-btn" aria-label="Zoom out">&minus;</button>
-        <span id="zoom-readout" class="zoom-readout" aria-live="polite">100%</span>
-        <button type="button" id="btn-zoom-in" class="icon-btn" aria-label="Zoom in">+</button>
-        <button type="button" id="btn-zoom-reset" class="icon-btn" aria-label="Reset zoom">1:1</button>
-      </span>
-    </div>
-      <div id="tab-welcome" class="tab-content welcome" role="tabpanel" aria-label="Welcome" tabindex="0"></div>
+      <div class="toolbar" id="main-toolbar" role="toolbar" aria-label="Editor actions">
+        <span class="panel-toggles" role="group" aria-label="Toggle panels">
+          <button class="panel-toggle selected" data-toggle="left" title="Toggle Gate Palette" aria-label="Toggle Gate Palette panel">◧</button>
+          <button class="panel-toggle selected" data-toggle="bottom" title="Toggle Inspector" aria-label="Toggle Inspector panel">⬓</button>
+          <button class="panel-toggle selected" data-toggle="right" title="Toggle Details" aria-label="Toggle Details panel">◨</button>
+        </span>
+        <span class="toolbar-group" role="group" aria-label="Run">
+          <button id="btn-simulate" class="primary" title="Run the whole circuit and show the final state">Run to end</button>
+          <button id="btn-reset" class="icon-btn" title="Rewind the debugger to step 0" aria-label="Rewind debugger">&#9198;</button>
+        </span>
+        <span class="toolbar-sep" aria-hidden="true"></span>
+        <span class="toolbar-group" role="group" aria-label="Qubits and columns">
+          <button id="btn-add-row" title="Add a qubit row" aria-label="Add qubit">+ Qubit</button>
+          <button id="btn-remove-row" title="Remove the last qubit row" aria-label="Remove qubit">&minus; Qubit</button>
+          <button id="btn-add-col" title="Add a column" aria-label="Add column">+ Column</button>
+          <button id="btn-remove-col" title="Remove the last column" aria-label="Remove column">&minus; Column</button>
+        </span>
+        <span class="toolbar-sep" aria-hidden="true"></span>
+        <span class="toolbar-group" role="group" aria-label="File and history">
+          <button id="btn-new-circuit" title="Start a new circuit (prompts to save the current one)">New</button>
+          <button id="btn-save-circuit" title="Save as a subcircuit (Ctrl+S)">Save</button>
+          <button id="btn-undo" class="icon-btn" title="Undo" aria-label="Undo">↶</button>
+          <button id="btn-redo" class="icon-btn" title="Redo" aria-label="Redo">↷</button>
+        </span>
+        <span class="toolbar-sep" aria-hidden="true"></span>
+        <span class="toolbar-group" role="group" aria-label="Clear and theme">
+          <button id="btn-clear" class="danger" title="Clear Circuit" aria-label="Clear circuit">Clear</button>
+          <button id="btn-theme" class="theme-toggle icon-btn" title="Toggle light/dark theme" aria-label="Toggle light/dark theme">◐</button>
+        </span>
+        <span class="zoom-controls" role="group" aria-label="Zoom">
+          <button type="button" id="btn-zoom-out" class="icon-btn" aria-label="Zoom out">&minus;</button>
+          <span id="zoom-readout" class="zoom-readout" aria-live="polite">100%</span>
+          <button type="button" id="btn-zoom-in" class="icon-btn" aria-label="Zoom in">+</button>
+          <button type="button" id="btn-zoom-reset" class="icon-btn" aria-label="Reset zoom">1:1</button>
+        </span>
+      </div>
       <div class="debug-bar-dock" id="debug-bar" hidden></div>
-      <canvas id="circuit" role="application" aria-label="Quantum circuit editor canvas" tabindex="0" title="Quantum circuit grid: select a gate in the palette, then click a cell to place it. Drag a placed gate to move it; arrow keys move the cursor.">Your browser does not support the HTML canvas element, which is required for the circuit editor.</canvas>
+      </div>
+      <div class="editor-body" id="editor-body" role="tabpanel" aria-label="Circuit editor">
+        <div class="editor-scroll" id="editor-scroll">
+          <canvas id="circuit" role="application" aria-label="Quantum circuit editor canvas. Arrow keys move the cursor." aria-describedby="canvas-live" tabindex="0" title="Quantum circuit grid: select a gate in the palette, then click a cell to place it. Drag a placed gate to move it; arrow keys move the cursor.">Your browser does not support the HTML canvas element, which is required for the circuit editor.</canvas>
+        </div>
+        <div id="canvas-live" class="sr-only" role="status" aria-live="polite"></div>
+        <div id="tab-welcome" class="tab-content welcome" role="tabpanel" aria-label="Welcome" tabindex="0"></div>
+      </div>
     </section>
     <aside class="panel right" id="panel-right" aria-label="Details panel">
       <button type="button" class="panel-toggle panel-expand" data-toggle="right" title="Expand Details panel" aria-label="Expand Details panel">&#9666;</button>
       <div class="panel-title">Details</div>
       <div id="details-content" class="details" tabindex="-1" aria-live="polite"></div>
     </aside>
-    <div class="resize-handle ns" id="resize-main-bottom"></div>
+    <div class="resize-handle ns" id="resize-main-bottom" role="separator" aria-orientation="horizontal" tabindex="0"></div>
     <aside class="panel bottom" id="panel-bottom" aria-label="Bottom panel">
       <button type="button" class="panel-toggle panel-expand" data-toggle="bottom" title="Expand bottom panel" aria-label="Expand bottom panel">&#9652;</button>
       <div class="panel-head">
@@ -169,7 +171,7 @@
   </div>
   <footer id="statusbar" class="statusbar" aria-label="Status bar"></footer>
   </div>
-  <div id="status" class="status" role="alert" aria-live="assertive"></div>
+  <div id="status" class="status" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <dialog id="save-dialog" class="save-dialog" aria-labelledby="save-dialog-title">
     <form method="dialog">
@@ -186,8 +188,9 @@
   </dialog>
 
   <script type="module">
+    import { browserDeps } from './src/main.js';
     import { browserApp } from './src/ui/shell/browserApp.js';
-    browserApp();
+    browserApp(browserDeps());
   </script>
 </body>
 </html>

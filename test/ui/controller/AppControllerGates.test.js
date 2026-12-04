@@ -92,24 +92,28 @@ test('gates: deserialize rejects 24-qubit circuit without mutating state', () =>
   strictEqual(app.numQubits, 2, 'state must not be mutated on rejected import');
 });
 
-test('gates: deserialize accepts 20-qubit circuit and shows advisory', () => {
-  const { app, statusEl } = buildApp();
+test('gates: deserialize accepts 20-qubit circuit and reports the advisory to Output', () => {
+  const { app } = buildApp();
+  const messages = [];
+  app.onStatus((msg) => messages.push(msg));
   const circuit = new Circuit({ numQubits: 20, columns: [] });
   const json = Serializer.toJson(circuit);
   const result = app.deserialize(json);
   strictEqual(result.ok, true);
   strictEqual(app.numQubits, 20);
-  ok(statusEl.textContent.includes('Advisory'), 'advisory should be shown for 20 qubits');
+  ok(messages.some((m) => m.startsWith('Advisory: 20 qubits')), 'advisory should be reported for 20 qubits');
 });
 
-test('gates: deserialize accepts 15-qubit circuit and shows advisory', () => {
-  const { app, statusEl } = buildApp();
+test('gates: deserialize accepts 15-qubit circuit and reports the advisory to Output', () => {
+  const { app } = buildApp();
+  const messages = [];
+  app.onStatus((msg) => messages.push(msg));
   const circuit = new Circuit({ numQubits: 15, columns: [] });
   const json = Serializer.toJson(circuit);
   const result = app.deserialize(json);
   strictEqual(result.ok, true);
   strictEqual(app.numQubits, 15);
-  ok(statusEl.textContent.includes('Advisory'), 'advisory should be shown for 15 qubits');
+  ok(messages.some((m) => m.startsWith('Advisory: 15 qubits')), 'advisory should be reported for 15 qubits');
 });
 
 test('gates: applyCircuit rejects 21-qubit circuit without mutating state', () => {
@@ -132,22 +136,26 @@ test('gates: applyCircuit rejects 24-qubit circuit without mutating state', () =
   strictEqual(app.numQubits, 2, 'state must not be mutated on rejected apply');
 });
 
-test('gates: applyCircuit accepts 20-qubit circuit and shows advisory', () => {
-  const { app, statusEl } = buildApp();
+test('gates: applyCircuit accepts 20-qubit circuit and reports the advisory to Output', () => {
+  const { app } = buildApp();
+  const messages = [];
+  app.onStatus((msg) => messages.push(msg));
   const circuit = new Circuit({ numQubits: 20, columns: [] });
   const result = app.applyCircuit(circuit);
   strictEqual(result.conflict, false);
   strictEqual(app.numQubits, 20);
-  ok(statusEl.textContent.includes('Advisory'), 'advisory should be shown for 20 qubits');
+  ok(messages.some((m) => m.startsWith('Advisory: 20 qubits')), 'advisory should be reported for 20 qubits');
 });
 
-test('gates: applyCircuit accepts 15-qubit circuit and shows advisory', () => {
-  const { app, statusEl } = buildApp();
+test('gates: applyCircuit accepts 15-qubit circuit and reports the advisory to Output', () => {
+  const { app } = buildApp();
+  const messages = [];
+  app.onStatus((msg) => messages.push(msg));
   const circuit = new Circuit({ numQubits: 15, columns: [] });
   const result = app.applyCircuit(circuit);
   strictEqual(result.conflict, false);
   strictEqual(app.numQubits, 15);
-  ok(statusEl.textContent.includes('Advisory'), 'advisory should be shown for 15 qubits');
+  ok(messages.some((m) => m.startsWith('Advisory: 15 qubits')), 'advisory should be reported for 15 qubits');
 });
 
 test('gates: setGateParameter sets theta on Rx gate', () => {

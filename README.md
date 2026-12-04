@@ -269,11 +269,11 @@ The editor and state displays are layered on top, then the full simulator, then 
 - **Gates are flat tuples.** Each 2×2 gate is defined with `Complex`/`Matrix` once, then flattened to a canonical 8-number tuple `[g00re, g00im, g01re, g01im, g10re, g10im, g11re, g11im]`. Kernel signatures take flat tuples, never `Matrix` objects: `applyGate(state, gateFlat, targetQubit, controlMask = 0)`. A parameterized gate (e.g. `Rx(θ)`) is a function `θ → flat tuple`, with θ in radians (`Rx(π)` ≡ X up to global phase — a test case, not an implementation shortcut). Multi-qubit gates (CNOT, CZ, SWAP, Toffoli) are dedicated kernels, not dense 4×4 products; SWAP is three CNOTs or a direct three-way exchange, and the choice must be tested for both orderings.
 - **Unitarity is validated at construction.** Every gate passes ‖G†G − I‖ < 1e-12 or the library throws.
 - **Controls.** The pair update runs only when `(i & controlMask) === controlMask`; every other amplitude stays bit-identical — a controlled gate never perturbs, rounds, or rewrites amplitudes it does not act on. A gate may never use the same qubit as both control and target (asserted at application time; throws in tests, warns in production).
-- **Columns.** Gates within a column act on disjoint qubits — enforced by the editor, asserted by the executor — and are applied in left-to-right wire order. Columns execute in order, column 0 first; the composite unitary composes right-to-left ($U = U_k \cdots U_2 U_1$), and no code may build the composite matrix.
+- **Columns.** Gates within a column act on disjoint qubits — enforced by the editor, asserted by the executor — and are applied in top-to-bottom row order. Columns execute in order, column 0 first; the composite unitary composes right-to-left ($U = U_k \cdots U_2 U_1$), and no code may build the composite matrix.
 - **State vector.** Two private `Float64Array`s (`re[]`, `im[]`) behind a facade (`numQubits`, `size`, `getRe`, `getIm`, `get`, `set`, `normSquared`, `probability`, `probabilities`, `clone`). A fresh state is exactly `|00…0⟩` — `re[0] = 1`, every other entry `0`, never `NaN`, never `undefined`.
 - **Numerical invariants.** The norm is checked after every gate: drift ≤ 1e-9 does nothing; drift > 1e-9 renormalizes **and logs a warning** (silent renormalization is forbidden — it masks exactly the bugs the validation plan is designed to catch); any `NaN`/`Infinity` throws immediately. Amplitudes untouched by a gate stay bit-identical (`Object.is` semantics). No global-phase canonicalization: `|ψ⟩` and `e^{iφ}|ψ⟩` remain distinct in memory. Test tolerances: 1e-12 for n ≤ 8, 1e-9 for larger states.
 - **Measurement is a module, not a gate.** It is non-unitary and breaks the reversible pipeline. A single shot draws outcome `i` with probability `|αᵢ|²`, then collapses in place (`re[i] = 1, im[i] = 0`, all other entries `0`). Repeated-shot sampling always re-simulates from the pre-measurement state (`clone()` before the first collapse). The debugger owns the pre-measurement copy of the state.
-- **Display.** The UI renders basis labels as `|q_{n-1} … q_1 q_0⟩` (big-endian strings) because circuit diagrams draw qubit 0 as the top wire. This reversal happens only in `visualization/` and `editor/` — never in the core, and never in test assertions, which always compare raw indices.
+- **Display.** The UI renders basis labels as `|q_{n-1} … q_1 q_0⟩` (big-endian strings) because circuit diagrams draw qubit 0 as the top row. This reversal happens only in `ui/`, `canvas/` and `editor/` — never in the core, and never in test assertions, which always compare raw indices.
 
 ---
 
@@ -381,55 +381,55 @@ The UI is a dockable, VS Code-style workspace in dark or light theme (toggle in 
 **Layout**
 
 - **Activity bar and side bar (left):** *Gates* (palette, drag or click to place), *Library* (saved subcircuits), *Run & Debug* (breakpoint list) and, when example circuits are present, *Examples*.
-- **Editor (centre):** document tabs (a circuit, a subcircuit opened from its parent with a breadcrumb back, and the **Welcome** tab with New circuit, Open example, Recent circuits, Walkthroughs and Keyboard shortcuts). The canvas draws qubit rows top to bottom and columns left to right, with a ruler on top (click to seek, dot strip for breakpoints), a playhead at the debugger step and a floating debug bar.
+- **Editor (centre):** document tabs (a circuit, a subcircuit opened from its parent with a breadcrumb back, and the **Welcome** tab with New circuit, Open example, Recent circuits, Walkthroughs and Keyboard shortcuts). The canvas draws qubit rows top to bottom and columns left to right, with a ruler on top (click a column number to seek the debugger there, click the thin strip above it to toggle a breakpoint), a playhead at the debugger step and a floating debug bar.
 - **Details (right):** a card for what is selected: a gate (description, matrix, angle and control editors, replace), a column (state before and after), a row (Bloch sphere, P(0)/P(1), purity, linear entropy), a basis state (amplitude, phase, probability) or, with nothing selected, a circuit summary.
 - **Bottom panel:** *State*, *Bloch Spheres*, *Shots*, *Output*, *Code* (canonical JSON, share URL, export) and *Insights*.
 - **Status bar:** qubits, columns, step, zoom, theme and AI availability.
 
-**Commands and keys.** `Ctrl+Shift+P` (or `F1`) opens the command palette; `?` (outside text fields) or *Help: Keyboard Shortcuts* opens a sheet generated from the live command registry, so it never drifts from the real bindings. Common keys: `Ctrl+Enter` simulate, `Ctrl+Z` / `Ctrl+Shift+Z` undo and redo, `Ctrl+C/X/V` clipboard, `Ctrl+G` group into a subcircuit, `F5`, `F8` and `F10` for the debugger, arrow keys to move the canvas cursor.
+**Commands and keys.** `Ctrl+Shift+P` (or `F1`) opens the command palette; `?` (outside text fields) or *Help: Keyboard Shortcuts* opens a sheet generated from the live command registry, so it never drifts from the real bindings. Common keys: `Ctrl+Enter` simulate, `Ctrl+Z` / `Ctrl+Shift+Z` undo and redo, `Ctrl+C/X/V` clipboard, `Ctrl+G` group into a subcircuit, arrow keys to move the canvas cursor. With the debugger present: `F5` continue to the next breakpoint, `F8` play/pause, `F10` step, `Shift+F10` step back, `Ctrl+Home` restart and `Ctrl+End` run to the end.
 
 **Readouts.** At the end of each row: P(1) bar, a Bloch disc and an entanglement badge that grows with linear entropy. The ribbon, the playhead and the readouts follow the debugger step. Selecting rows, columns or cells scopes the analyses.
 
+**Debugger and breakpoints.** Breakpoints are set on columns from the ruler strip and listed under *Run & Debug*, where they can be enabled, disabled, removed or made conditional (*Add Conditional Breakpoint…*). The debug bar floats over the canvas for step, back, play/pause and restart. The debugger controls appear only when the `debugger/` leaf is present.
+
 **Analyses (Insights tab).** *Explain* (plain-language description of a scope, built from the circuit and state, no model needed), *Influence*, *Find step* (first step where a structured condition holds), *Verify* (does the circuit do what you claim, checked on the actual state) and *Generate* (candidate circuits that satisfy a condition, verified before they are shown).
 
-**Examples.** Bell, GHZ, phase kickback, teleportation, superdense coding, Deutsch-Jozsa (constant and balanced), Bernstein-Vazirani, Grover (2 and 3 qubits) and the QFT, each with a short note on what to look for. Each opens in a new tab. The catalog is built from the `algorithms/` builders and injected by `main.js`.
+**Examples.** Superposition, Bell pair, GHZ, phase kickback, teleportation, superdense coding, Deutsch-Jozsa (constant and balanced), Bernstein-Vazirani, Shor order finding (N = 15, a = 7), and Grover search and the QFT with a selectable size (2 to 5 qubits), each with a short note on what to look for. Examples are listed in the Examples side-bar view and the palette. The catalog is built from the `algorithms/` builders and injected by `main.js`.
 
 **Walkthroughs.** Four guided lessons (Superposition, Entanglement, Interference, Phase kickback), listed on the Welcome tab and under *Help: Start Walkthrough...* in the palette. A small card points at the part of the UI to use, checks your circuit and the resulting state after every change, advances itself when the goal is met, and has Back, Next and Skip. Progress is saved in `localStorage`.
 
 **Glossary.** Terms such as phase, amplitude, probability, purity, linear entropy, Bloch vector and bit order are underlined with dots in the Details cards and the state table; hover or focus them for a plain-language definition.
 
-**AI is optional.** The *Explain with AI*, *Builder* and *I/O Analyzer* features use a local Ollama model when one is reachable and are shown as unavailable otherwise. Deleting `src/ai/` removes them without affecting anything else; the deterministic analyses above need no model.
+**AI is optional.** *Explain with AI* (Insights), the natural-language *Builder* and the *I/O Analyzer* use a local Ollama server at `http://localhost:11434` when one is reachable (status shown in the status bar and the AI panel) and are shown as unavailable otherwise. Deleting `src/ai/` removes them without affecting anything else; the deterministic analyses above need no model.
+
+**Browser support.** There is no build step: the app is plain ES modules served over HTTP (opening `index.html` from `file://` is blocked by browser CORS). It needs a current evergreen browser with native ES modules and ES2020 syntax; the real-browser integration test drives headless Chromium. Layout, saved circuits, breakpoints and walkthrough progress are kept in `localStorage`, and the app still works if storage is unavailable.
 
 ---
 
 ## 📁 Repository structure
 
-The layout follows the course manual's required organization. `CONVENTIONS.md` refers to the core directories by their short names (`core/`, `gates/`, `circuit/`, `measurement/`, `algorithms/`, `visualization/`, `editor/`); in this repository they live under `support/`.
+The full folder map, with the role of each folder and the injection flow from `main.js` to the browser shell, is in [`FOLDER_STRUCTURE.md`](FOLDER_STRUCTURE.md). In short:
 
 ```
 .
-├── main.js                  # main entry point
-├── index.html               # application page
-├── README.md                # this file
-├── requirements.txt         # tools and libraries the project needs
-│
-├── data/                    # datasets and saved example circuits
-│
-├── support/                 # all other code
-│   ├── core/                # complex numbers, quantum state
-│   ├── gates/               # gate definitions and registry
-│   ├── circuit/             # circuit model, columns, executor
-│   ├── measurement/         # measurement and shot sampling
-│   ├── algorithms/          # Deutsch–Jozsa, Grover, QFT, ...
-│   ├── visualization/       # probability, amplitude, histogram views
-│   ├── editor/              # drag-and-drop editor, toolbox
-│   ├── storage/             # JSON and URL save/load
-│   ├── ai/                  # explainer and builder AI (swappable backend)
-│   └── tests/               # automated test suite
-│
-└── others/                  # final presentation (PPTX), final report (PDF),
-                             # update presentation (PPTX), update report (PDF),
-                             # one-minute demo video
+├── index.html               # browser entry: browserApp(browserDeps())
+├── src/
+│   ├── main.js              # bootstrap: gate registry, leaf loading, dependency bag
+│   ├── core/ circuit/ sim/  # headless engine (zero DOM)
+│   ├── measurement/ state/  # shot sampling; undo/redo history
+│   ├── gates/ algorithms/   # gate catalog; canonical circuit builders
+│   ├── editor/ canvas/      # pure editor logic and canvas painting items
+│   ├── ui/                  # DOM shell: shell, commands, controller, canvas,
+│   │                        #   details, analysis, panel, sidebar, learn, style
+│   └── debugger/ inspector/ # discardable feature leaves
+│       ai/ examples/
+├── cli/cli.js               # headless stdin -> stdout runner
+├── test/                    # mirrored test tree (npm test)
+├── scripts/                 # test runner, lint, log retrieval, venv setup
+├── docs/                    # agent logs, plans and study notes
+├── others/                  # presentations, reports and demo video
+├── requirements.txt         # Python verifier dependencies
+└── .tmp/ .dump/             # scratch and semi-permanent outputs
 ```
 
 ---

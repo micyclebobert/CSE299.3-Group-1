@@ -32,13 +32,13 @@ function candidates(n, analytic) {
   return out;
 }
 
-// Highest overlap first. Computational basis states are checked directly.
+// Highest overlap first; entries carry the expected `state` (or the `basis` index). Computational basis states are checked directly.
 export function verifyCandidates(re, im, n, analytic) {
   const state = { re, im };
-  const ranked = candidates(n, analytic).map((c) => ({ name: c.name, fidelity: overlap(c.state, state) }));
+  const ranked = candidates(n, analytic).map((c) => ({ name: c.name, fidelity: overlap(c.state, state), state: c.state }));
   for (let k = 0; k < re.length; k += 1) {
     const p = re[k] * re[k] + im[k] * im[k];
-    if (p > 0.5) ranked.push({ name: `the basis state ${ketLabel(k, n)}`, fidelity: p });
+    if (p > 0.5) ranked.push({ name: `the basis state ${ketLabel(k, n)}`, fidelity: p, basis: k });
   }
   return ranked.sort((a, b) => b.fidelity - a.fidelity);
 }

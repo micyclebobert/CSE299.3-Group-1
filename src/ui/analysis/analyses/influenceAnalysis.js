@@ -40,7 +40,7 @@ export const influenceAnalysis = Object.freeze({
     const { influenced, edges } = propagate(instructions, inputs);
     const names = inputs.map((r) => `q${r}`).join(', ');
     const reached = influenced.filter((r) => !inputs.includes(r));
-    const items = edges.map((e) => `q${e.from} influences q${e.to} via the ${e.gate} in column ${e.column + 1}`);
+    const items = edges.map((e) => `q${e.from} and q${e.to} are linked by the ${e.gate} in column ${e.column + 1}`);
     return {
       summary: reached.length ? `${names} influences ${reached.map((r) => `q${r}`).join(', ')}.` : `${names} does not influence any other row.`,
       sections: [

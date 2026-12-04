@@ -3,7 +3,9 @@
 // -----------------------------------------------------------------------------
 // Pure 3D view maths for the Bloch grid. The shared view is two angles: yaw
 // (turn about the vertical z axis) and pitch (tilt toward the viewer). Screen
-// x is right, screen y is up, depth > 0 faces the viewer.
+// x is right, screen y is up, depth > 0 faces the viewer. The map is right-handed
+// (determinant +1): at yaw 0, pitch 0 Bloch x is right, z is up and +y points INTO
+// the screen, so x cross y = z holds on screen.
 // =============================================================================
 
 export const DEFAULT_VIEW = Object.freeze({ yaw: 0.5, pitch: 0.4 });
@@ -15,8 +17,8 @@ export function rotateBloch(p, { yaw, pitch }) {
   const y1 = p.x * Math.sin(yaw) + p.y * Math.cos(yaw);
   return {
     sx: x1,
-    sy: p.z * Math.cos(pitch) - y1 * Math.sin(pitch),
-    depth: y1 * Math.cos(pitch) + p.z * Math.sin(pitch),
+    sy: p.z * Math.cos(pitch) + y1 * Math.sin(pitch),
+    depth: p.z * Math.sin(pitch) - y1 * Math.cos(pitch),
   };
 }
 

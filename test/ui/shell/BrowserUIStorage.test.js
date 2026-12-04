@@ -103,9 +103,6 @@ test('initStorageAndHash with mock app does not throw and returns API object', (
   const codeEl = { value: '' };
   const result = BrowserUIStorage(app, codeEl);
   ok(result);
-  strictEqual(typeof result.saveToLocalStorage, 'function');
-  strictEqual(typeof result.loadFromLocalStorage, 'function');
-  strictEqual(typeof result.resetLocalStorage, 'function');
   strictEqual(typeof result.loadHashCircuit, 'function');
   strictEqual(typeof result.setShareUrl, 'function');
   strictEqual(typeof result.setExportCode, 'function');

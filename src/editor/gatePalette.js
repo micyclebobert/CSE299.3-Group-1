@@ -15,8 +15,6 @@ export const CATEGORY_SUBCIRCUITS = 'Subcircuits';
 
 import { Circuit } from '../circuit/Circuit.js';
 import { Gate, GateColumn } from '../circuit/GateColumn.js';
-import { qft } from '../algorithms/qft.js';
-import { grover } from '../algorithms/grover.js';
 
 const PI_2 = Math.PI / 2;
 const TWO_PI = 2 * Math.PI;
@@ -32,16 +30,21 @@ function builtinEntry(name, label, circuit) {
   });
 }
 
-// Read-only definitions; Bell is hand-built, the others come from algorithms/.
+// Read-only, hand-built definitions (editor/ never imports algorithms/; main.js injects those).
+const g2 = (name) => gate(name, 0);
+const pairs = (name) => col(gate(name, 0), gate(name, 1));
+const QFT2_ANGLE = Math.PI / 2;
 const BUILTIN_ENTRIES = [
   builtinEntry('Bell', 'Bell State', new Circuit({ numQubits: 2, columns: [col(gate('H', 0)), col(gate('CNOT', 1, [0]))] })),
-  builtinEntry('QFT2', 'QFT 2-q', qft(2)),
-  builtinEntry('Grover2', 'Grover 2-q', grover(
-    2,
-    [gate('CZ', 1, [0])],
-    [gate('H', 0), gate('H', 1), gate('X', 0), gate('X', 1), gate('CZ', 1, [0]), gate('X', 0), gate('X', 1), gate('H', 0), gate('H', 1)],
-    1,
-  )),
+  builtinEntry('QFT2', 'QFT 2-q', new Circuit({ numQubits: 2, columns: [
+    col(gate('H', 1)),
+    col(new Gate({ name: 'Cu1', target: 1, controls: [{ row: 0, on: true }], thetaRad: QFT2_ANGLE })),
+    col(g2('H')),
+    col(new Gate({ name: 'SWAP', target: 0, target2: 1 })),
+  ] })),
+  builtinEntry('Grover2', 'Grover 2-q', new Circuit({ numQubits: 2, columns: [
+    pairs('H'), col(gate('CZ', 1, [0])), pairs('H'), pairs('X'), col(gate('CZ', 1, [0])), pairs('X'), pairs('H'),
+  ] })),
 ];
 
 export const GATE_CATALOG = Object.freeze([

@@ -4,25 +4,34 @@ import { gridGeometry } from '../../editor/gridGeometry.js';
 import { gateSymbol } from '../../canvas/gateSymbols.js';
 import { paintReadout } from './readoutPainter.js';
 import { paintPlayhead } from './playheadPainter.js';
+import { paintCursor } from './cursorPainter.js';
+import { viewportOf, stickyOffsets, shiftItem, isLabelItem, isReadoutItem } from './stickyGutters.js';
+import { paintStickyBackings } from './stickyPainter.js';
 
 const MIN_COLUMNS = gridGeometry.minColumns;
 const TINT_ALPHA = 0.28;
 const EMPTY_HINT = 'Click a gate, then click a cell \u2014 or press Ctrl+Shift+P';
 
 export function canvasRenderer(app, canvas, ctx) {
-  app.onRender(({
+  let last = null;
+  const paint = ({
     circuit,
     purity,
     readouts,
+    readoutsDeferred,
     selectedCell,
     hoverCell,
     conflictCells,
     selection,
     highlights,
     rubberBand,
+    cursor,
+    cursorGhost,
+    pastePreview,
     currentVirtualColumn,
     breakpoints,
     playheadBoundary,
+    playheadLabel,
     rulerHover,
     ribbon,
     highlightBasis,
@@ -31,7 +40,7 @@ export function canvasRenderer(app, canvas, ctx) {
     if (!circuit) return;
     const theme = getActiveTheme();
     const dpr = window.devicePixelRatio || 1;
-    const options = { labelGutter: gridGeometry.labelGutter, headerHeight: gridGeometry.rulerHeight, minColumns: MIN_COLUMNS, emptyHint: EMPTY_HINT, purity, readouts, readoutGutter: gridGeometry.readoutGutter, selectedCell, hoverCell, conflictCells, selection, highlights, rubberBand, currentVirtualColumn, breakpoints, playheadBoundary, rulerHover, ribbon, highlightBasis, scale };
+    const options = { labelGutter: gridGeometry.labelGutter, headerHeight: gridGeometry.rulerHeight, minColumns: MIN_COLUMNS, emptyHint: EMPTY_HINT, purity, readouts, readoutsDeferred, readoutGutter: gridGeometry.readoutGutter, selectedCell, hoverCell, conflictCells, selection, highlights, rubberBand, cursor, cursorGhost, pastePreview, currentVirtualColumn, breakpoints, playheadBoundary, playheadLabel, rulerHover, ribbon, highlightBasis, scale };
     // Lay the circuit out first: when it outgrows the panel the canvas grows (min size) and the
     // panel scrolls, instead of clipping columns/rows that could then never be reached.
     const drawing = Renderer(circuit, theme, options);
@@ -45,7 +54,7 @@ export function canvasRenderer(app, canvas, ctx) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssW, cssH);
     const { gateFill, gateStroke, foreground, entanglementGlow, entropyAccent } = theme;
-    for (const g of drawing.gates) {
+    const drawItem = (g) => {
       if (g.kind === 'label') {
         ctx.fillStyle = g.color; ctx.font = '13px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(g.text, g.x - 4, g.y);
       } else if (g.kind === 'inputLabel') {
@@ -118,13 +127,37 @@ export function canvasRenderer(app, canvas, ctx) {
       } else if (g.kind === 'selectionCell' || g.kind === 'selectionBand' || g.kind === 'rubberBand') {
         ctx.save(); ctx.globalAlpha = g.alpha; ctx.fillStyle = g.color; ctx.fillRect(g.x, g.y, g.w, g.h);
         ctx.globalAlpha = 1; ctx.strokeStyle = g.color; ctx.lineWidth = 1; if (g.kind !== 'selectionBand') ctx.strokeRect(g.x, g.y, g.w, g.h); ctx.restore();
+      } else if (g.kind === 'cursorCell' || g.kind === 'pastePreview') {
+        paintCursor(ctx, g);
       } else if (g.kind === 'breakpointMarker' || g.kind.startsWith('playhead') || g.kind.startsWith('ribbon')) {
         paintPlayhead(ctx, g);
-      } else if (g.kind === 'readoutBar' || g.kind === 'readoutBloch' || g.kind === 'readoutBadge') {
+      } else if (g.kind === 'readoutBar' || g.kind === 'readoutPending' || g.kind === 'readoutBloch' || g.kind === 'readoutBadge') {
         paintReadout(ctx, g);
       }
+    };
+    // Row labels and readouts are pinned to the visible edges of the scrolling editor: the grid is
+    // drawn first, then opaque backings, then the shifted gutter items on top.
+    const hasReadouts = drawing.gates.some(isReadoutItem);
+    const readoutWidth = hasReadouts ? gridGeometry.readoutGutter * scale : 0;
+    const labelWidth = gridGeometry.labelGutter * scale;
+    const offsets = stickyOffsets(viewportOf(canvas), { labelWidth, readoutLeft: drawing.rects.totalWidth - readoutWidth, readoutWidth });
+    for (const g of drawing.gates) if (!isLabelItem(g) && !isReadoutItem(g)) drawItem(g);
+    paintStickyBackings(ctx, {
+      theme, height: cssH, labelX: offsets.labelDx, labelWidth, showLabels: offsets.labelDx > 0,
+      readoutX: drawing.rects.totalWidth - readoutWidth + offsets.readoutDx, readoutWidth, showReadouts: hasReadouts,
+      headerY: (gridGeometry.rulerHeight * scale) / 2,
+    });
+    for (const g of drawing.gates) {
+      if (isLabelItem(g)) drawItem(shiftItem(g, offsets.labelDx));
+      else if (isReadoutItem(g)) drawItem(shiftItem(g, offsets.readoutDx));
     }
-  });
+  };
+  app.onRender((payload) => { last = payload; paint(payload ?? {}); });
+  // Scrolling moves the pinned gutters: repaint from the last payload (no controller round trip).
+  const scroller = canvas.parentElement;
+  if (scroller && typeof scroller.addEventListener === 'function') {
+    scroller.addEventListener('scroll', () => { if (last) paint(last); }, { passive: true });
+  }
 }
 
 

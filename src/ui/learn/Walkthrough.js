@@ -2,13 +2,16 @@
 // src/ui/learn/Walkthrough.js
 // -----------------------------------------------------------------------------
 // Pure step engine. A definition is { id, title, description, summary, steps }
-// with steps { title, body, target, hint, check(ctx) -> boolean }. notify(ctx)
-// advances one step when the current step's check passes; back()/next()/skip()
-// are manual. Progress { index, done } persists per walkthrough id in the
+// with steps { title, body, target, hint, check(ctx) -> boolean, show?(app, ui),
+// final? }. notify(ctx) records whether the current step's check passes
+// (`passed`); the UI enables Next only then. next() moves on, skipStep() is the
+// explicit "Skip this step", back() goes back, skip() dismisses. Progress { index, done } persists per walkthrough id in the
 // injected storage (best-effort). `target` is a CSS selector or "canvas:<id>".
 // =============================================================================
 
-const KEY = 'simqc.walkthrough.';
+import { STORAGE_KEYS } from '../shell/storageKeys.js';
+
+const KEY = STORAGE_KEYS.walkthroughPrefix;
 
 function load(storage, id, total) {
   try {
@@ -26,7 +29,11 @@ export class Walkthrough {
     const saved = storage ? load(storage, def.id, def.steps.length) : { index: 0, done: false };
     this._index = saved.index;
     this._done = saved.done;
+    this._passed = false;
   }
+
+  // True when the current step's check passed at the last notify().
+  get passed() { return this._passed; }
 
   get id() { return this._def.id; }
 
@@ -54,17 +61,22 @@ export class Walkthrough {
   _go(index, done = false) {
     this._index = index;
     this._done = done;
+    this._passed = false;
     this._save();
   }
 
-  // Returns true when the walkthrough moved forward.
+  // Evaluates the current step's check; returns whether it passed (the walkthrough does not advance by itself).
   notify(ctx) {
     const step = this.current;
     if (!step) return false;
     let passed = false;
     try { passed = step.check(ctx) === true; } catch { passed = false; }
-    return passed ? this.next() : false;
+    this._passed = passed;
+    return passed;
   }
+
+  // Moves past the current step without its check having passed.
+  skipStep() { return this.next(); }
 
   next() {
     if (this._done) return false;

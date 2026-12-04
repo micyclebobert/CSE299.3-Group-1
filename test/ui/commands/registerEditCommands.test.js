@@ -27,11 +27,14 @@ function setup(over = {}) {
 }
 const key = (k, mods = {}) => ({ key: k, target: { tagName: 'DIV' }, preventDefault() {}, ...mods });
 
-test('clipboard shortcuts dispatch to the selection actions', () => {
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test('clipboard shortcuts dispatch to the selection actions', async () => {
   const { dispatch, log } = setup();
   strictEqual(dispatch(key('c', { ctrlKey: true })), true);
   dispatch(key('x', { ctrlKey: true }));
   dispatch(key('v', { ctrlKey: true }));
+  await flush();
   dispatch(key('d', { ctrlKey: true }));
   dispatch(key('a', { ctrlKey: true }));
   deepStrictEqual(log.map((l) => l[0]), ['copy', 'cut', 'refresh', 'paste', 'refresh', 'dup', 'refresh', 'all']);
@@ -39,18 +42,79 @@ test('clipboard shortcuts dispatch to the selection actions', () => {
 
 test('shortcuts are inert without gates, a clipboard, or while text is selected', () => {
   const none = setup({ hasGates: false, clipboard: false });
-  for (const k of ['c', 'x', 'v', 'd', 'g']) strictEqual(none.dispatch(key(k, { ctrlKey: true })), false, k);
+  for (const k of ['c', 'x', 'd', 'g']) strictEqual(none.dispatch(key(k, { ctrlKey: true })), false, k);
   const editing = setup();
   strictEqual(editing.dispatch(key('c', { ctrlKey: true, target: { tagName: 'TEXTAREA' } })), false);
 });
 
-test('group prompts for a name and does nothing when cancelled', () => {
+test('group prompts for a name (sync or async dialog) and does nothing when cancelled', async () => {
   const named = setup();
   named.reg.run('edit.group');
+  await flush();
   deepStrictEqual(named.log[0], ['group', 'Named']);
+  const asyncNamed = setup({ promptName: async () => 'Later' });
+  asyncNamed.reg.run('edit.group');
+  await flush();
+  deepStrictEqual(asyncNamed.log[0], ['group', 'Later']);
   const cancelled = setup({ promptName: () => null });
   cancelled.reg.run('edit.group');
+  await flush();
   strictEqual(cancelled.log.length, 0);
+});
+
+test('paste is available without an in-app clipboard (the system clipboard may hold a circuit)', async () => {
+  const { reg } = setup({ clipboard: false });
+  strictEqual(reg.isEnabled('edit.paste'), true);
+});
+
+test('copy mirrors canonical JSON to the system clipboard; paste adopts foreign JSON but not our own', async () => {
+  const written = [];
+  let incoming = null;
+  const system = { write: async (t) => { written.push(t); return true; }, read: async () => incoming };
+  const log = [];
+  const app = {
+    catalog: [], selectionHasGates: () => true, copySelection: () => ({ conflict: false }), clipboardJson: () => '{"clip":1}',
+    setClipboardFromJson: (t) => log.push(['adopt', t]), pasteClipboard: () => log.push(['paste']), setStatus() {},
+  };
+  const reg = new CommandRegistry();
+  registerEditCommands(reg, { app, refresh() {}, promptName: () => null, doc: { getSelection: () => ({ toString: () => '' }) }, systemClipboard: system });
+  reg.run('edit.copy');
+  await flush();
+  deepStrictEqual(written, ['{"clip":1}']);
+  incoming = '{"clip":1}'; // our own text: not re-adopted
+  reg.run('edit.paste');
+  await flush();
+  deepStrictEqual(log, [['paste']]);
+  incoming = '{"other":2}';
+  reg.run('edit.paste');
+  await flush();
+  deepStrictEqual(log.slice(1), [['adopt', '{"other":2}'], ['paste']]);
+});
+
+test('a failed system write keeps the newer in-app copy over the stale system text', async () => {
+  const log = [];
+  const system = { write: async () => false, read: async () => '{"stale":1}' };
+  const app = {
+    catalog: [], selectionHasGates: () => true, copySelection: () => ({ conflict: false }), clipboardJson: () => '{"clip":2}',
+    setClipboardFromJson: (t) => log.push(['adopt', t]), pasteClipboard: () => log.push(['paste']), setStatus() {},
+  };
+  const reg = new CommandRegistry();
+  registerEditCommands(reg, { app, refresh() {}, promptName: () => null, doc: { getSelection: () => ({ toString: () => '' }) }, systemClipboard: system });
+  reg.run('edit.copy');
+  await flush();
+  reg.run('edit.paste');
+  await flush();
+  deepStrictEqual(log, [['paste']]);
+});
+
+test('Replace Gate With… opens the palette filtered to the replacement commands', () => {
+  const log = [];
+  const { reg } = setup({ cell: { column: 0, row: 0 } });
+  const r2 = new CommandRegistry();
+  registerEditCommands(r2, { app: { catalog: [{ name: 'X', label: 'X' }], getSelectedCell: () => ({ column: 0, row: 0 }), replacementCandidates: () => [{ name: 'X' }] }, refresh() {}, promptName: () => null, doc: {}, palette: { open: (q) => log.push(q) } });
+  r2.run('edit.replaceGate');
+  deepStrictEqual(log, ['Replace Gate With ']);
+  strictEqual(reg.isEnabled('edit.replaceGate'), true);
 });
 
 test('row commands use the selected row span', () => {

@@ -1,7 +1,11 @@
 button { background: var(--simqc-control); border: 1px solid transparent; color: var(--simqc-foreground); padding: 5px var(--simqc-space-3); font: inherit; font-size: var(--simqc-font-size-sm); cursor: pointer; border-radius: var(--simqc-radius-md); transition: background 0.1s, border-color 0.1s; }
 button:hover { background: var(--simqc-control-hover); }
 button:active { background: var(--simqc-accent); color: var(--simqc-accent-contrast); }
-button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 1px solid var(--simqc-focus); outline-offset: 1px; }
+/* One focus ring for every focusable widget: buttons, inputs, custom tabs, the canvas, cards, handles. */
+:focus-visible { outline: var(--simqc-focus-ring-width) solid var(--simqc-focus); outline-offset: var(--simqc-focus-ring-offset); }
+.activity-item:focus-visible, .tab:focus-visible, .statusbar-item:focus-visible, .debug-bar-btn:focus-visible, .context-menu-item:focus-visible, .command-palette-input:focus-visible, .panel-expand:focus-visible, [role="tabpanel"]:focus-visible, canvas#circuit:focus-visible, .details:focus-visible { outline-offset: calc(var(--simqc-focus-ring-width) * -1); }
+.command-palette-input:focus-visible { outline: none; box-shadow: inset 0 -2px 0 var(--simqc-focus); }
+.result-card:focus-within { outline: var(--simqc-focus-ring-width) solid var(--simqc-focus); outline-offset: -1px; }
 button:disabled { color: var(--simqc-text-muted); cursor: not-allowed; opacity: 0.55; }
 button:disabled:hover { background: var(--simqc-control); }
 button.selected { background: var(--simqc-accent); color: var(--simqc-accent-contrast); }
@@ -89,18 +93,18 @@ textarea { width: 100%; height: 140px; font-family: var(--simqc-font-mono); padd
 .gate-hover-theta { margin-top: 4px; font-family: monospace; }
 
 /* Main editor toolbar: one compact row, zoom pinned to the right end */
-#main-toolbar { flex-wrap: nowrap; align-items: center; overflow-x: auto; }
+#main-toolbar { flex: 0 0 auto; flex-wrap: wrap; align-items: center; row-gap: var(--simqc-space-1); margin-bottom: 0; }
 #main-toolbar button { flex: 0 0 auto; padding: 3px var(--simqc-space-2); }
 #main-toolbar .icon-btn { min-width: 26px; padding: 3px 6px; text-align: center; }
 #main-toolbar .zoom-controls { flex: 0 0 auto; }
-.toolbar-group { display: inline-flex; gap: 1px; }
+.toolbar-group { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 2px; }
 .toolbar-sep { flex: 0 0 1px; align-self: stretch; margin: 2px var(--simqc-space-2); background: var(--simqc-border-strong); }
-#main-toolbar .danger { margin-left: var(--simqc-space-3); color: var(--simqc-danger); border-color: var(--simqc-danger); }
+#main-toolbar .danger { color: var(--simqc-danger); border-color: var(--simqc-danger); }
 
-/* Floating debug bar: sticky dock that reserves its own row so it never covers the column ruler. */
-.debug-bar-dock { position: sticky; top: 64px; z-index: 18; height: 30px; display: flex; justify-content: center; align-items: flex-start; pointer-events: none; }
+/* Debug bar: its own row under the toolbar (never over the column ruler). */
+.debug-bar-dock { flex: 0 0 auto; display: flex; justify-content: center; }
 .debug-bar-dock[hidden] { display: none; }
-.debug-bar { pointer-events: auto; display: flex; align-items: center; gap: var(--simqc-space-1); padding: 3px 8px; background: var(--simqc-panel-raised); border: 1px solid var(--simqc-border); border-radius: 6px; box-shadow: 0 2px 8px var(--simqc-border); font-size: var(--simqc-font-size-sm); }
+.debug-bar { display: flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: var(--simqc-space-1); padding: 3px 8px; background: var(--simqc-panel-raised); border: 1px solid var(--simqc-border); border-radius: 6px; box-shadow: 0 2px 8px var(--simqc-border); font-size: var(--simqc-font-size-sm); }
 .debug-bar-btn { min-width: 26px; padding: 2px 6px; }
 .debug-track { position: relative; width: 180px; height: 22px; }
 .debug-ticks { position: absolute; left: 7.5px; right: 7.5px; top: 0; bottom: 0; pointer-events: none; }
@@ -129,8 +133,11 @@ textarea { width: 100%; height: 140px; font-family: var(--simqc-font-mono); padd
 .details-presets { display: flex; flex-wrap: wrap; gap: var(--simqc-space-1); }
 .details-select { max-width: 100%; }
 .details-toggle, .details-remove, .details-unit, .details-preset { min-width: 28px; }
-.details-diff { display: grid; grid-template-columns: repeat(4, auto); gap: var(--simqc-space-1) var(--simqc-space-2); }
-.details-diff-head { font-size: var(--simqc-font-size-xs); color: var(--simqc-text-muted); }
+.details-diff { list-style: none; display: flex; flex-direction: column; gap: var(--simqc-space-1); }
+.details-diff-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--simqc-space-2); padding: 2px var(--simqc-space-2); background: var(--simqc-panel-raised); border: 1px solid var(--simqc-border); border-radius: var(--simqc-radius-sm); }
+.details-diff-state { font-weight: 600; }
+.details-diff-amp { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.details-diff-delta { color: var(--simqc-text-muted); }
 .details-bloch { display: block; margin: var(--simqc-space-2) auto; }
 .chip { display: inline-block; padding: 1px var(--simqc-space-2); border: 1px solid var(--simqc-border); border-radius: var(--simqc-radius-lg); font-size: var(--simqc-font-size-xs); color: var(--simqc-text-muted); }
 .chip-single { color: var(--simqc-gate-single); }
@@ -175,8 +182,8 @@ details.section > summary { cursor: pointer; font-weight: 600; padding: var(--si
 .measure-log { margin: var(--simqc-space-2) 0; font-family: var(--simqc-font-mono); font-size: var(--simqc-font-size-sm); }
 .measure-line.latest { font-weight: 600; color: var(--simqc-accent); }
 .code-error { color: var(--simqc-danger); font-size: var(--simqc-font-size-sm); padding: var(--simqc-space-1) 0; }
-.details-diff span { text-wrap: nowrap; }
-.bloch-caption { text-wrap: nowrap; }
+.details-diff-state, .details-diff-delta { text-wrap: nowrap; }
+.bloch-caption { max-width: 176px; text-align: center; overflow-wrap: anywhere; }
 #panel-bottom .panel-head { border-bottom: 1px solid var(--simqc-border); }
 #panel-bottom .tab-strip { margin-bottom: 0; border-bottom: none; }
 #panel-bottom .tab { text-transform: uppercase; letter-spacing: 0.04em; font-size: var(--simqc-font-size-xs); padding: 6px 12px; }
@@ -189,3 +196,16 @@ details.section > summary { cursor: pointer; font-weight: 600; padding: var(--si
 .breakpoint-label:hover { color: var(--simqc-accent); }
 .breakpoint-remove { padding: 0 6px; }
 .breakpoint-empty { padding: 4px 6px; color: var(--simqc-text-muted); }
+
+/* Library side bar: Circuits and Subcircuits lists */
+.library-section { margin-bottom: var(--simqc-space-2); }
+.library-heading { display: flex; align-items: center; gap: var(--simqc-space-1); padding-bottom: var(--simqc-space-1); border-bottom: 1px solid var(--simqc-border); }
+.library-title { flex: 1; font-weight: 600; }
+.library-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--simqc-space-1); }
+.library-item { display: flex; flex-wrap: wrap; align-items: center; gap: var(--simqc-space-1); padding: var(--simqc-space-1); border-radius: var(--simqc-radius-md); background: var(--simqc-panel-raised); }
+.library-name { flex: 1 1 100%; text-align: left; font-weight: 600; background: transparent; border: 0; padding: 0; }
+.library-meta { flex: 1; color: var(--simqc-text-muted); font-size: var(--simqc-font-size-xs); }
+.library-action { font-size: var(--simqc-font-size-xs); }
+.library-note { margin-top: var(--simqc-space-2); color: var(--simqc-text-muted); }
+
+.bloch-legend { margin: 0 0 var(--simqc-space-2); }

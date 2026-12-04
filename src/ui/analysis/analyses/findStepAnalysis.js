@@ -33,9 +33,10 @@ export const findStepAnalysis = Object.freeze({
     const total = app.getStepTrace()?.scheduleLength ?? 0;
     const step = firstStepWhere(condition, total, (s) => stateAfter(app, s), app.numQubits);
     if (step < 0) return { summary: `"${label}" never holds in this circuit (checked steps 0 to ${total}).` };
+    const describe = (s) => app.describeStep?.(s) ?? `at step ${s}`;
     const group = step > 0 ? columnGroups(flattenCircuit(app.currentCircuit)).find((g) => g.step === step) : null;
     return {
-      summary: step === 0 ? `"${label}" already holds at the start (step 0).` : `"${label}" first holds at step ${step}, after column ${group ? group.column + 1 : step}.`,
+      summary: step === 0 ? `"${label}" already holds at ${describe(0)}.` : `"${label}" first holds ${describe(step)}.`,
       highlights: { rows: [], columns: group ? [group.column] : [] },
       actions: [{ label: 'Go to step', run: () => { ctx.goToStep?.(step); } }],
     };

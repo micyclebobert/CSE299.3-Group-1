@@ -13,14 +13,15 @@ export const AppControllerInspector = {
   ketLabels() { return this._inspector ? this._inspector.ketLabels() : []; },
   linearEntropy(q) { return this._inspector && this._inspector.purity ? this._inspector.purity.linearEntropy(q) : 0; },
   purityGamma(q) { return this._inspector && this._inspector.purity && typeof this._inspector.purity.gamma === 'function' ? this._inspector.purity.gamma(q) : 1; },
-  // Computed once per (trace, step) and reused by notify() and draw().
+  // Per-row S_L (null when not computed). Computed once per (trace, step) and reused by notify() and draw().
   purityGammas() {
     const trace = this._stepTrace;
     const cache = this._purityCache;
     if (cache && cache.trace === trace && cache.step === (trace ? trace.step : 0)) return cache.value;
     const n = this.numQubits;
-    const out = new Float64Array(n);
-    if (this.heavyReadoutsEnabled()) for (let q = 0; q < n; q += 1) out[q] = this.linearEntropy(q);
+    // null = "not computed" (above the dense limit, until requested); never a zero array that reads as "not entangled".
+    let out = null;
+    if (this.heavyReadoutsEnabled()) { out = new Float64Array(n); for (let q = 0; q < n; q += 1) out[q] = this.linearEntropy(q); }
     this._purityCache = { trace, step: trace ? trace.step : 0, value: out };
     return out;
   },
@@ -32,6 +33,8 @@ export const AppControllerInspector = {
   },
   // Per-qubit readouts cost O(n * 2^n): automatic up to 14 qubits, on demand for 15-20.
   heavyReadoutsEnabled() { return this.numQubits <= HEAVY_AUTO_QUBITS || this._heavyReadouts === true; },
+  // True when an inspector exists but per-row readouts are not computed yet (above the dense limit).
+  readoutsDeferred() { return Boolean(this._inspector) && !this.heavyReadoutsEnabled(); },
   enableHeavyReadouts() { this._heavyReadouts = true; this._purityCache = null; this.notify(); },
   densityMatrix(q) {
     const idle = { rho00: 1, rho11: 0, re01: 0, im01: 0 };
@@ -69,6 +72,7 @@ export const AppControllerInspector = {
       purity: gammas,
       entropy: gammas,
       readouts: this.currentReadouts(),
+      readoutsDeferred: this.readoutsDeferred(),
       selectedCell: this.getSelectedCell(),
       currentVirtualColumn: this.getCurrentVirtualColumn(),
       breakpoints: this.getBreakpointColumns(),

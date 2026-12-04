@@ -5,7 +5,9 @@
 // Storage is injected (localStorage-shaped); every failure degrades to a no-op.
 // =============================================================================
 
-export const AUTO_LAYOUT_KEY = 'simqc.layout.auto.v2';
+import { STORAGE_KEYS } from './storageKeys.js';
+
+export const AUTO_LAYOUT_KEY = STORAGE_KEYS.layout;
 
 export function restoreLayout(storage, panelModel, key = AUTO_LAYOUT_KEY) {
   try {

@@ -45,3 +45,14 @@ test('toggle, backdrop click, the close button and Escape all dismiss', () => {
   body.children[body.children.length - 1].handlers.keydown[0]({ key: 'Escape' });
   strictEqual(sheet.isOpen, false);
 });
+
+test('the sheet is aria-modal, wraps Tab inside itself and returns focus to the opener', () => {
+  const { sheet, body } = setup();
+  const opener = { focus() { this.focused = true; } };
+  sheet._doc.activeElement = opener;
+  sheet.open();
+  const dialog = byClass(body, 'shortcut-sheet')[0];
+  strictEqual(dialog.attrs?.['aria-modal'] ?? dialog.getAttribute?.('aria-modal'), 'true');
+  sheet.close();
+  strictEqual(opener.focused, true);
+});

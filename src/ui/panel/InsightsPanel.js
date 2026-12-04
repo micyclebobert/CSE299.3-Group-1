@@ -57,7 +57,7 @@ export function InsightsPanel(rootEl, { registry, ctx, app, aiStatus, doc = docu
   let pendingCondition = null;
   let builder = null;
 
-  const currentScope = () => Scope.fromSelection(app.getSelection(), app.currentCircuit, app.getCurrentStep(), app.getTotalSteps?.());
+  const currentScope = () => Scope.fromSelection(app.getSelection(), app.currentCircuit, app.getCurrentStep(), app.getTotalSteps?.(), app.describeStep?.() ?? null);
   const highlight = (h) => { if (typeof app.setHighlights === 'function') app.setHighlights(h); };
   const doCopy = copy ?? ((text) => globalThis.navigator?.clipboard?.writeText(text));
 
@@ -88,12 +88,22 @@ export function InsightsPanel(rootEl, { registry, ctx, app, aiStatus, doc = docu
     return entry;
   }
 
+  // Another analysis started while the Find step form was open: close the form and drop its pending card.
+  function cancelCondition() {
+    conditionHost.style.display = 'none';
+    const done = pendingCondition;
+    pendingCondition = null;
+    if (done) done(null);
+  }
+
   async function run(id, scope = currentScope(), reuse = null) {
     if (!registry.has(id)) return null;
+    if (pendingCondition && id !== 'findStep') cancelCondition();
     const previous = reuse?.result ?? null;
     const entry = reuse ?? addEntry(scope, id);
     entry.card.update(Result.pending(id, registry.get(id).title, Scope.describe(scope)));
     paintResults();
+    entry.card.el.scrollIntoView?.({ block: 'nearest' });
     const result = await registry.run(id, scope, ctx);
     if (!entries.includes(entry)) return result;
     if (result === null) {

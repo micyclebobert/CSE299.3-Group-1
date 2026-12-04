@@ -176,7 +176,8 @@ test('inspector: per-qubit readouts are on demand above 14 qubits', () => {
   const { app } = buildApp();
   app.resetCircuit(15);
   strictEqual(app.heavyReadoutsEnabled(), false);
-  ok(app.purityGammas().every((v) => v === 0), 'purity is skipped until requested');
+  strictEqual(app.purityGammas(), null, 'not computed (null, never a zero array) until requested');
+  strictEqual(app.readoutsDeferred(), true);
   app.enableHeavyReadouts();
   strictEqual(app.heavyReadoutsEnabled(), true);
   app.resetCircuit(2);

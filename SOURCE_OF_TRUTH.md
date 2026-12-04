@@ -119,19 +119,21 @@ Derived from a line-by-line audit of `Strilanc/Quirk` (`src/`, $106$ files / $27
 * **Scratch Directories:**
   * `.tmp/` — Ephemeral scratch files and folders; may disappear at any time.
   * `.dump/` — Semi-permanent artifacts, benchmark logs, and differential test dumps.
-* **Source Tree Layout:** `TBD Placeholder` *(final folder hierarchy deferred until module boundaries stabilize; conceptual layer responsibilities are fixed below)*:
-  * **`main.js`:** Application bootstrap and dependency wiring. The **only** file permitted to import `gates/` or discardable feature modules.
+* **Source Tree Layout:** the folder hierarchy is settled and documented in `FOLDER_STRUCTURE.md`; the layer responsibilities are:
+  * **`main.js`:** Application bootstrap and dependency wiring. The **only** file permitted to import `gates/` or discardable feature modules. It registers and seals the gate table, loads each leaf through a guarded dynamic import, and exports `browserDeps()`. `index.html` passes that bag to `browserApp(deps)` in `ui/shell/browserApp.js`.
   * **`core/` (L1 — Pure Math & State Memory):** `Complex.js`, `Matrix.js`, `StateVector.js`. Zero DOM, zero upward imports.
-  * **`circuit/` (L2 — Passive Data Model & Serialization):** `Gate.js`, `GateColumn.js`, `Circuit.js`, `SubCircuit.js`, `GateRegistry.js`, `Flatten.js`, `Ascii.js`, `Serializer.js`. Imports `core/` only; **never** imports `gates/`.
-  * **`gates/` (Gate Definitions):** Standard, parameterized, controlled, and helper gates + registry builder. Imported by `main.js` **only**.
-  * **`sim/` & `measurement/` (L3 — Execution Engine):** `kernel.js` (bare-function hot-path operations), `Evaluator.js`, `StepTrace.js`, `Analytic.js`, `measurement/` (single-shot collapse and repeated-shot sampling).
-  * **`algorithms/` (Canonical Quantum Algorithms):** Verified circuit builders and runners for Deutsch–Jozsa, Grover, QFT, and Shor.
-  * **`canvas/` / `editor/` / `visualization/` (L4 — VS Code IDE & Canvas):** `geom.js` (`Point`, `Rect`), `Layout.js` (pure coordinate math, Node-testable), `Renderer.js` (pure painting), `Interaction.js` (drag-and-drop state machine), `renderTypes.js` (`Map<renderType, painter>` with boxed-symbol default), dockable panel manager, bottom-panel readouts, and row-end readout overlays (P(1) bar, Bloch disc, entanglement badge) that are pure draw items fed by an injected `inspector/` provider; with no provider they are simply not drawn.
-  * **`debugger/` (Discardable Leaf):** Step controls, breakpoint manager, and active virtual-column pointer reading `StepTrace`.
-  * **`inspector/` (Discardable Leaf):** Amplitude/probability bar charts, per-qubit Bloch sphere subtabs, and single-qubit purity ($\text{Tr}(\rho_q^2)$) calculator reading `StepTrace`.
-  * **`ai/` (Discardable Leaf — Built Last):** Explainer, Builder (`NL -> Canonical JSON`), Input/Output analyzer, and `SHA-256` explanation cache.
+  * **`circuit/` (L2 — Passive Data Model & Serialization):** `Circuit.js`, `GateColumn.js`, `GateRegistry.js`, `Flatten.js`, `Ascii.js`, `Serializer.js`, `URLCodec.js`, `circuitEdits.js`, `circuitGroup.js`. Imports `core/` only; **never** imports `gates/`.
+  * **`gates/` (Gate Definitions):** `basis.js` (fixed gates), `param.js` (rotations and `Cu1`), `gateInfo.js` (descriptions). Imported by `main.js` **only**.
+  * **`sim/` & `measurement/` (L3 — Execution Engine):** `kernel.js` (bare-function hot-path operations), `Evaluator.js`, `StepTrace.js` (with `stepTraceApply.js` and `stepTraceCompare.js`), `analytic.js`, `limits.js`, and `measurement/measurement.js` (single-shot collapse and repeated-shot sampling).
+  * **`algorithms/` (Canonical Quantum Algorithms):** Verified circuit builders and runners for Deutsch–Jozsa (and Bernstein–Vazirani), Grover, QFT, and Shor.
+  * **`editor/` (pure editor logic) and `canvas/` (pure painting items):** `editor/` holds `Interaction.js` (drag-and-drop state machine), `Layout.js` and `gridGeometry.js` (cell coordinate math), `Selection.js`, `hitTest.js`, `gatePalette.js`, and related helpers. `canvas/` holds `Renderer.js` and draw-item builders (ruler, ribbon, playhead, selection, cursor, readouts). Both are DOM-free and Node-testable.
+  * **`ui/` (L4 — DOM shell):** `shell/` (layout, tabs, status bar, storage, `browserApp.js`), `commands/` (every action is a registered command), `controller/` (`AppController` mixins), `canvas/` (DOM grid painters), `details/` (right-panel cards), `analysis/` (Insights models), `panel/` (bottom-panel views), `sidebar/` (Gates, Library, Run & Debug, Examples), `learn/` (Welcome, walkthroughs, glossary, shortcut sheet) and `style/` (`tokens.css`, `theme.js`, etc.). Never imports leaves or `algorithms/`.
+  * **`debugger/` (Discardable Leaf):** Step controls, breakpoint manager, and the active virtual-column pointer, reading `StepTrace`.
+  * **`inspector/` (Discardable Leaf):** Amplitude and probability data, shot histograms, per-qubit Bloch vectors, and the single-qubit purity ($\text{Tr}(\rho_q^2)$) calculator, reading `StepTrace`. Row-end readout items on the canvas are only drawn when this provider is injected.
+  * **`ai/` (Discardable Leaf — Built Last):** Explainer, Builder (`NL -> Canonical JSON`), I/O analyzer, sparse top-$k$ summary, Ollama status, and the `SHA-256` explanation cache. Optional; the UI shows these features as unavailable when it is absent.
+  * **`examples/` (Discardable Leaf):** `exampleCatalog.js`, the example circuits built from `algorithms/`. Without it the Examples sidebar view is not shown.
   * **`state/History.js`:** Linear undo/redo stack storing immutable `Circuit` object references compared via `isEqualTo()` (never serialized strings).
-  * **Layer-Local Config:** No root `Config.js` god file; simulation limits live in `sim/limits.js` and visual constants live in `canvas/theme.js`.
+  * **Layer-Local Config:** No root `Config.js` god file; simulation limits live in `sim/limits.js` and visual constants live in `ui/style/theme.js` (CSS tokens in `ui/style/tokens.css`).
 
 ### 3.3 Mechanically Enforced Layering Rules
 | # | Architectural Rule | Mechanical Enforcement |
@@ -167,7 +169,7 @@ Derived from a line-by-line audit of `Strilanc/Quirk` (`src/`, $106$ files / $27
 * Qubit row $q$ has bit mask `1 << q` and block stride $2^q$.
 * Partner index for target qubit row $t$: `j = i ^ (1 << t)` (or `i1 = i0 | (1 << t)` when bit $t$ of `i0` is $0$).
 * Positive control mask over control qubit rows $C$: bitwise OR of `(1 << c)` for all $c \in C$.
-* **UI Display Rule:** The UI renders basis labels in big-endian ket string order $\lvert q_{n-1} \dots q_1 q_0\rangle$ so top-to-bottom qubit rows read left-to-right in ket notation (e.g., for $n = 3$, index `0b010 = 2` has $q_0 = 0, q_1 = 1, q_2 = 0$ and displays as $\lvert 010\rangle$). This reversal happens **strictly** in `visualization/` and `editor/`—never in core modules or test assertions.
+* **UI Display Rule:** The UI renders basis labels in big-endian ket string order $\lvert q_{n-1} \dots q_1 q_0\rangle$ so top-to-bottom qubit rows read left-to-right in ket notation (e.g., for $n = 3$, index `0b010 = 2` has $q_0 = 0, q_1 = 1, q_2 = 0$ and displays as $\lvert 010\rangle$). This reversal happens **strictly** in `ui/` and `canvas/`—never in core modules or test assertions.
 
 **Normative Bidirectional CNOT Verification ($n = 3$, indices $0 \dots 7$):**
 To prevent big-endian intuition slips and catch directional loop-stride bugs ($\text{control} < \text{target}$ inner-loop filtering vs. $\text{control} > \text{target}$ outer-block filtering), unit tests must verify **both** directions:
@@ -374,14 +376,12 @@ Every function mutating state-vector buffers must obey these six rules:
 ## 7. VS Code-Style Dark-Mode UI, Purity Entanglement & Bloch Spheres
 
 ### 7.1 Dark-Mode First VS Code Dockable Layout
-* **Visual Theme:** Dark-mode-first palette (`canvas/theme.js`) with high-contrast phase and entropy accents.
+* **Visual Theme:** Dark-mode-first palette (`ui/style/theme.js` and `ui/style/tokens.css`, light theme via the status-bar toggle) with high-contrast phase and entropy accents. Components are styled with CSS classes and tokens, not inline colours.
 * **Toggleable & Draggable IDE Panels:**
-  1. **Left Panel (Gate Palette / Toolbox):** Categorized draggable gates (Core, Extensions, Subcircuits/Helpers).
+  1. **Left Panel (Side Bar, activity bar):** Views *Gates* (categorized draggable palette: Core, Extensions, Subcircuits/Helpers), *Library* (saved subcircuits), *Run & Debug* (breakpoint list) and, when the example catalog is present, *Examples*.
   2. **Main Panel (Qubit-Row Circuit Editor):** Interactive grid where each qubit is a horizontal **row** ($q \in \{0, \dots, n-1\}$, no wires). Supports drag-and-drop placement, column breakpoint markers, subcircuit expansion, and per-row end-of-row readout overlays (P(1), Bloch disc, entanglement badge sized by linear entropy) following the debugger step, supplied by the injected `inspector/` provider (never gates; absent if `inspector/` is deleted), plus a faint row-level entanglement tint.
   3. **Right Panel (Details):** Contextual cards for the current selection (gate: description, matrix, θ editor, controls editor, replace; column: before → after state diff; row: large Bloch sphere and purity in words; nothing: circuit summary), following the debugger step. State-dependent cards hide when `inspector/` is absent. Canonical JSON, share URL and exported code live in the bottom panel's **Code** tab; the analyses, AI Explainer / Builder and I/O Analyzer in its **Insights** tab.
-  4. **Bottom Panel (Inspector Readouts):**
-     * **Tab 1 — Amplitudes, Probabilities & Shot Histogram:** Interactive statevector bar chart (formatted in big-endian ket labels $\lvert q_{n-1}\dots q_0\rangle$) and repeated-shot measurement histogram.
-     * **Tab 2 — Bloch Spheres (with Per-Qubit Subtabs):** Contains individual subtabs `Qubit 0`, `Qubit 1`, ..., `Qubit n-1` (plus a register overview), rendering each qubit's reduced state vector $\vec{r}_q$ inside the Bloch sphere.
+  4. **Bottom Panel (Inspector Readouts & Tabs):** six tabs, in order: **State** (statevector table with amplitudes, probabilities and big-endian ket labels $\lvert q_{n-1}\dots q_0\rangle$), **Bloch Spheres** (per-qubit subtabs `Qubit 0` … `Qubit n-1` plus a register overview, rendering each qubit's reduced state vector $\vec{r}_q$), **Shots** (repeated-shot histogram, Sample and Measure-once actions), **Output** (log of measure-once and command results), **Code** (canonical JSON, share URL, export) and **Insights** (analyses, see item 6).
   5. **Learning layer (`ui/learn/`, `examples/`):** The Welcome editor tab (new circuit, examples, recent circuits, walkthroughs, shortcut list), an Examples side-bar view fed by the injected `examples/exampleCatalog.js` (empty when `examples/` is absent), four authored walkthroughs run by the pure `Walkthrough` step engine (steps check the circuit and final state through `Condition` evaluation; progress in `localStorage`; a DOM coach mark highlights the target), the glossary table with a hover tooltip (`glossary.js`, `GlossaryTip`), and the `?` shortcut sheet generated from the `CommandRegistry`. All of it is UI-side: the core never sees ket/π formatting or lesson text.
   6. **Analysis (`ui/analysis/`):** Pure `Scope`, `Condition` and `Result` models and an `AnalysisRegistry` (Explain, Explain with AI, Influence, Find step, Verify, Generate). Dependencies (state access, AI) arrive as an injected `ctx`; the results render in the bottom panel's Insights tab.
 
@@ -399,7 +399,7 @@ Every function mutating state-vector buffers must obey these six rules:
   $$\vec{r}_q = \left(2\,\text{Re}[\rho_{01}],\; -2\,\text{Im}[\rho_{01}],\; \rho_{00} - \rho_{11}\right), \qquad \lvert\vec{r}_q\rvert = \sqrt{2\gamma_q - 1}$$
 * **Zero-Allocation Execution & Decoupled Ownership:**
   * Computed by a bare function using stride-$2^q$ iteration over `re[]` and `im[]`, writing into pre-allocated `Float64Array` buffers ($< 0.2\text{ ms}$ for $n \le 12$, fitting in L1 cache).
-  * Owned strictly by `inspector/` / `visualization/`—never called inside `Evaluator` or `StepTrace`.
+  * Owned strictly by `inspector/` (with its DOM views in `ui/panel/`)—never called inside `Evaluator` or `StepTrace`.
 
 ---
 
@@ -463,17 +463,17 @@ SimQC adapts pretrained open-weights instruct models via a three-layer local sta
 | Step | Deliverable | Verification Exit Criterion | Status |
 |---|---|---|---|
 | **1a** | `core/Complex.js`, `core/Matrix.js` (with Kronecker product), `CONVENTIONS.md`, Ollama Phase 0–1 | Layer 1 analytical tests pass; Ollama throughput baselined | **Completed (Sprint 1)** |
-| **1b** | `core/StateVector.js`, `sim/kernel.js` (bare functions), core `gates/` ($X,Y,Z,H,\text{CNOT},R_x,R_y,R_z$), $n \le 6$ differential harness | Bell state $H(0) \to \text{CNOT}(0 \to 1)$ yields $(1/\sqrt{2}, 0, 0, 1/\sqrt{2})$ and matches naive `Matrix` path within $10^{-12}$ | **Active (Sprint 2)** |
-| **2** | `circuit/` — `Gate`, `GateColumn`, `Circuit`, `SubCircuit`, `Ascii.js` | `npm test` with `Ascii.js`: structural transforms preserve column and row counts | Planned |
-| **3** | `circuit/Serializer.js` (v1 JSON + URL codec) + `GateRegistry` injection | Property test: `fromJson(toJson(c)).isEqualTo(c)` across generated circuits | Planned |
-| **4** | `circuit/Flatten.js` (`flattenCircuit` + `scheduleColumns`) + `sim/Evaluator.js` + Tiered `StepTrace` + `measurement/` | Flatten 3-qubit circuit, evaluate & step in both Dense and Ephemeral modes, verify Born probabilities sum to $1 \pm 10^{-12}$ | Planned |
-| **5** | `sim/Analytic.js` + `algorithms/` ($\ge 3$ of DJ, Grover, QFT, Shor) | Curated closed-form expectations and theoretical algorithm distributions verified | Planned |
-| **6** | `canvas/` — `Layout.js` + `Renderer.js` (pure, Node-testable), then `Interaction.js` & VS Code dark-mode panels | `Layout.js` unit-tested in bare Node without DOM; interactive drag-and-drop verified | Planned |
-| **7** | Engine Breakpoints (`StepTrace.findStepWhere`) | `findStepWhere` returns exact virtual column index on known multi-qubit circuits | Planned |
-| **8** | `state/History.js` | Undo/redo round-trip over $100$ random circuit operations using `Circuit.isEqualTo` | Planned |
-| **9** | `inspector/` (Amplitudes, Shot Histogram, Purity $\gamma_q$ Row Glow, Per-Qubit Bloch Sphere Subtabs) | Reads `StepTrace` only; Bell/GHZ states shrink Bloch vectors to $0$ and glow rows at $S_L = 0.5$ | Planned |
-| **10** | `debugger/` UI (Timeline scrubber, step buttons, breakpoint toggles) | Reads `StepTrace` only; $O(1)$ scrubbing for $n \le 12$ and zero-allocation replay for $n > 12$ | Planned |
-| **11** | `ai/` — Explainer, I/O Analyzer, Builder, `SHA-256` Cache (**Built Strictly Last**) | Consumes 1D `Flatten.js` DTO + Sparse Top-$k$ state summary; Builder round-trips through `Serializer.fromJson` | Planned |
+| **1b** | `core/StateVector.js`, `sim/kernel.js` (bare functions), core `gates/` ($X,Y,Z,H,\text{CNOT},R_x,R_y,R_z$), $n \le 6$ differential harness | Bell state $H(0) \to \text{CNOT}(0 \to 1)$ yields $(1/\sqrt{2}, 0, 0, 1/\sqrt{2})$ and matches naive `Matrix` path within $10^{-12}$ | **Completed** |
+| **2** | `circuit/` — `Gate`, `GateColumn`, `Circuit`, `Ascii.js` | `npm test` with `Ascii.js`: structural transforms preserve column and row counts | **Completed** |
+| **3** | `circuit/Serializer.js` (v1 JSON + URL codec) + `GateRegistry` injection | Property test: `fromJson(toJson(c)).isEqualTo(c)` across generated circuits | **Completed** |
+| **4** | `circuit/Flatten.js` (`flattenCircuit` + `scheduleColumns`) + `sim/Evaluator.js` + Tiered `StepTrace` + `measurement/` | Flatten 3-qubit circuit, evaluate & step in both Dense and Ephemeral modes, verify Born probabilities sum to $1 \pm 10^{-12}$ | **Completed** |
+| **5** | `sim/analytic.js` + `algorithms/` ($\ge 3$ of DJ, Grover, QFT, Shor) | Curated closed-form expectations and theoretical algorithm distributions verified | **Completed** |
+| **6** | `editor/` (`Layout.js`, `Interaction.js`) + `canvas/` (`Renderer.js`, pure, Node-testable) + `ui/` panels | `Layout.js` unit-tested in bare Node without DOM; interactive drag-and-drop verified | **Completed** |
+| **7** | Engine Breakpoints (`StepTrace.findStepWhere`) | `findStepWhere` returns exact virtual column index on known multi-qubit circuits | **Completed** |
+| **8** | `state/History.js` | Undo/redo round-trip over $100$ random circuit operations using `Circuit.isEqualTo` | **Completed** |
+| **9** | `inspector/` (Amplitudes, Shot Histogram, Purity $\gamma_q$ Row Glow, Per-Qubit Bloch Sphere Subtabs) | Reads `StepTrace` only; Bell/GHZ states shrink Bloch vectors to $0$ and glow rows at $S_L = 0.5$ | **Completed** |
+| **10** | `debugger/` UI (Timeline scrubber, step buttons, breakpoint toggles) | Reads `StepTrace` only; $O(1)$ scrubbing for $n \le 12$ and zero-allocation replay for $n > 12$ | **Completed** |
+| **11** | `ai/` — Explainer, I/O Analyzer, Builder, `SHA-256` Cache (**Built Strictly Last**) | Consumes 1D `Flatten.js` DTO + Sparse Top-$k$ state summary; Builder round-trips through `Serializer.fromJson` | **Completed** |
 
 ---
 

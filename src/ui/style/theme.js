@@ -1,3 +1,5 @@
+import { STORAGE_KEYS } from '../shell/storageKeys.js';
+
 const DARK = {
   background: '#181818',
   panel: '#252526',
@@ -63,7 +65,7 @@ const LIGHT = {
 export const darkTheme = Object.freeze(DARK);
 export const lightTheme = Object.freeze(LIGHT);
 export const themes = Object.freeze({ dark: darkTheme, light: lightTheme });
-export const THEME_STORAGE_KEY = 'simqc.theme';
+export const THEME_STORAGE_KEY = STORAGE_KEYS.theme;
 
 // Back-compat: existing callers import the dark palette as `theme`.
 export const theme = darkTheme;

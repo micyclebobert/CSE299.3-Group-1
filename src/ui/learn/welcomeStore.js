@@ -5,7 +5,9 @@
 // failures (private mode, quota) fall back to the default silently.
 // =============================================================================
 
-const KEY = 'simqc.welcome.startup';
+import { STORAGE_KEYS } from '../shell/storageKeys.js';
+
+const KEY = STORAGE_KEYS.welcome;
 
 export function welcomeStore(storage) {
   return {

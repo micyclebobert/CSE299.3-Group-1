@@ -1,6 +1,6 @@
 import { encode as urlEncode, decode as urlDecode } from '../../circuit/URLCodec.js';
 import { classifyStatus } from '../panel/OutputLog.js';
-import { evaluate as evaluateLimits, MAX_EPHEMERAL_QUBITS } from '../../sim/limits.js';
+import { sizeAdvisory, MAX_EPHEMERAL_QUBITS } from '../../sim/limits.js';
 import { AppControllerPlacement } from './AppControllerPlacement.js';
 import { AppControllerGates } from './AppControllerGates.js';
 import { AppControllerStructure } from './AppControllerStructure.js';
@@ -13,6 +13,7 @@ import { AppControllerShots } from './AppControllerShots.js';
 import { AppControllerTrace } from './AppControllerTrace.js';
 import { AppControllerDetails } from './AppControllerDetails.js';
 import { AppControllerSelection } from './AppControllerSelection.js';
+import { Toast } from '../shell/Toast.js';
 import { decoratePaletteButton } from '../sidebar/paletteButton.js';
 export class AppController {
   // Properties prefixed with `_` are private and must not be accessed directly
@@ -42,6 +43,7 @@ export class AppController {
     this._inspectorEl = inspectorEl;
     this._codeEl = codeEl;
     this._statusEl = statusEl;
+    this._toast = statusEl ? Toast(statusEl, { onDismiss: (text) => { for (const cb of this._toastDismissCbs ?? []) cb(text); } }) : null;
     this._currentCircuit = null;
     this._stepTrace = null;
     this._debugger = null;
@@ -61,6 +63,7 @@ export class AppController {
     this._changeCbs = [];
     this._viewScale = 1;
     this._hoverCell = null;
+    this._cursor = null; this._pastePreview = false;
     this._multi = null; this._anchor = null; this._clipboard = null; this._rubberBand = null;
     this._renderPalette();
     this._bindPalette();
@@ -124,15 +127,12 @@ export class AppController {
     this.notify();
   }
   get currentCircuit() { return this._currentCircuit; }
+  // advisory: message for the Output log (null in the dense range); size: { tier, label, detail } for the status bar.
   getQubitLimitStatus(numQubits) {
     const maxQubits = MAX_EPHEMERAL_QUBITS;
     const allowed = Number.isInteger(numQubits) && numQubits >= 1 && numQubits <= maxQubits;
-    let advisory = null;
-    if (allowed && numQubits >= 15 && numQubits <= maxQubits) {
-      const policy = evaluateLimits(numQubits);
-      advisory = policy.advisory;
-    }
-    return { allowed, advisory, maxQubits };
+    const size = allowed ? sizeAdvisory(numQubits) : null;
+    return { allowed, advisory: size ? size.message : null, size, maxQubits };
   }
   get numQubits() { return this._currentCircuit ? this._currentCircuit.numQubits : 0; }
   get shots() { return this._shots; }
@@ -181,6 +181,7 @@ export class AppController {
   _resetDocumentState() {
     this.clearAllBreakpoints();
     this._selectedColumn = null; this._selectedRow = null; this._multi = null; this._anchor = null;
+    this._highlights = null; this._hoverCell = null; this._cursor = null; this._pastePreview = false;
     this._highlightBasis = null;
     this._pauseInfo = null;
     this.notify();
@@ -207,9 +208,10 @@ export class AppController {
   getPointer() { return this._pointer; }
   setPointer(x, y) { this._pointer = { x, y }; }
   getSelectedEntry() { return this._selectedEntry; }
-  setSelectedEntry(entry) { this._selectedEntry = entry; }
+  // The armed gate is also drawn as a ghost inside the keyboard cursor cell, so repaint when one is shown.
+  setSelectedEntry(entry) { this._selectedEntry = entry; if (this._cursor) this.draw(); }
   // The armed palette entry and the selected canvas gate are independent.
-  clearArmedEntry() { this._selectedEntry = null; this._armSticky = false; this._emitChange(); }
+  clearArmedEntry() { this._selectedEntry = null; this._armSticky = false; if (this._cursor) this.draw(); this._emitChange(); }
   _renderPalette() {
     this._paletteEl.textContent = '';
     const byCat = new Map();
@@ -317,17 +319,12 @@ export class AppController {
     const level = classifyStatus(msg);
     for (const cb of this._statusCbs ?? []) cb(msg, level);
     // With an Output log attached only errors toast; everything else lives in the log.
-    if (!this._statusEl || (this._statusCbs?.length && level !== 'error')) return;
-    this._statusEl.textContent = msg;
-    // Toasts fade after a few seconds so they never keep covering the inspector.
-    if (typeof setTimeout !== 'function') return;
-    if (this._statusTimer) clearTimeout(this._statusTimer);
-    this._statusTimer = setTimeout(() => {
-      this._statusTimer = null;
-      if (this._statusEl && this._statusEl.textContent === msg) this._statusEl.textContent = '';
-    }, 6000);
-    if (this._statusTimer && typeof this._statusTimer.unref === 'function') this._statusTimer.unref();
+    if (!this._toast || (this._statusCbs?.length && level !== 'error')) return;
+    this._toast.show(msg);
   }
+  // True while an error toast is on screen (the status bar then leaves that text to the toast).
+  get toastActive() { return Boolean(this._toast && this._toast.active); }
+  onToastDismiss(cb) { (this._toastDismissCbs ??= []).push(cb); }
   onStatus(cb) { (this._statusCbs ??= []).push(cb); }
   setStatus(msg) { this._status(msg); }
 }

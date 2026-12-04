@@ -63,3 +63,13 @@ test('menuKindForSelection picks the menu for the keyboard context-menu key', ()
   strictEqual(menuKindForSelection(Selection.empty(), false), 'canvas');
   strictEqual(menuKindForSelection(Selection.ofRect(0, 0, 1, 1), false), 'gate');
 });
+
+test('column menu omits breakpoint and seek entries when their commands are not registered', async () => {
+  const { contextMenuItems } = await import('../../../src/ui/commands/contextMenuItems.js');
+  const none = { has: () => false, list: () => [] };
+  const some = { has: () => true, list: () => [] };
+  const ids = (reg) => contextMenuItems('column', reg).map((i) => i.command).filter(Boolean);
+  strictEqual(ids(none).includes('column.toggleBreakpoint'), false);
+  strictEqual(ids(none).includes('column.seekAfter'), false);
+  strictEqual(ids(some).includes('column.toggleBreakpoint'), true);
+});

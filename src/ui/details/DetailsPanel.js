@@ -61,10 +61,12 @@ export function DetailsPanel(root, app, { doc = document, timers, getNote = () =
       }
     }
     if (kind.kind === 'column' && kind.column < circuit.columns.length) {
+      const beforeStep = kind.column === 0 ? 0 : app.stepAfterColumn(kind.column - 1);
+      const afterStep = app.stepAfterColumn(kind.column);
       const model = columnCardModel({
         column: kind.column, columnObj: circuit.columns[kind.column], gateInfo: app.gateInfo,
-        before: kind.column === 0 ? app.getStateAtStep(0) : app.getStateAtStep(app.stepAfterColumn(kind.column - 1)),
-        after: app.getStateAtStep(app.stepAfterColumn(kind.column)),
+        before: app.getStateAtStep(beforeStep), after: app.getStateAtStep(afterStep),
+        range: `${app.describeStep(beforeStep)} \u2192 ${app.describeStep(afterStep)}`,
       });
       renderColumnCard(root, model, { doc });
       return;
@@ -81,7 +83,7 @@ export function DetailsPanel(root, app, { doc = document, timers, getNote = () =
     }
     const note = kind.kind === 'summary' ? kind.note : '';
     renderSummaryCard(root, summaryCardModel({
-      circuit, note, lesson: kind.kind === 'summary' ? getNote() : '', step: app.getCurrentStep(), total: app.getTotalSteps(),
+      circuit, note, lesson: kind.kind === 'summary' ? getNote() : '', step: app.getCurrentStep(), total: app.getTotalSteps(), stepLabel: app.describeStep(),
       state: app.hasInspector() ? app.getStateAtStep(app.getCurrentStep()) : null,
     }), { doc });
   }

@@ -1,5 +1,5 @@
 import { test } from 'node:test';
-import { strictEqual, ok } from 'assert';
+import { strictEqual, ok, deepStrictEqual } from 'assert';
 import { AppController } from '../../../src/ui/controller/AppController.js';
 import { History } from '../../../src/state/History.js';
 import { gateCatalog } from '../../../src/editor/gatePalette.js';
@@ -249,4 +249,18 @@ test('controller: with a status listener only errors toast, everything is delive
   strictEqual(seen.length, 2);
   strictEqual(seen[0][1], 'info');
   strictEqual(seen[1][1], 'error');
+});
+
+test('controller: an error toast is reported active and hands its text on when dismissed', () => {
+  const { app, statusEl } = buildApp();
+  const gone = [];
+  app.onStatus(() => {});
+  app.onToastDismiss((text) => gone.push(text));
+  strictEqual(app.toastActive, false);
+  app.setStatus('Invalid JSON: nope');
+  strictEqual(app.toastActive, true);
+  app._toast.dismiss();
+  strictEqual(statusEl.textContent, '');
+  strictEqual(app.toastActive, false);
+  deepStrictEqual(gone, ['Invalid JSON: nope']);
 });

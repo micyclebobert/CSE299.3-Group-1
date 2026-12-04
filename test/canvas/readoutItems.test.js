@@ -35,3 +35,19 @@ test('Renderer reserves the gutter only when readouts are supplied', () => {
 test('gridEndX is the left edge of the gutter', () => {
   strictEqual(gridGeometry.gridEndX(2), gridGeometry.labelGutter + 2 * gridGeometry.colPitch - gridGeometry.colGap);
 });
+
+test('deferred (null) readouts become one dash per row and reserve the gutter', () => {
+  const items = readoutItems({ ...base, readouts: null });
+  strictEqual(items.length, 2);
+  ok(items.every((i) => i.kind === 'readoutPending' && i.text === '–'));
+  const circuit = new Circuit({ numQubits: 2, columns: [] });
+  const withGutter = Renderer(circuit, darkTheme, { readouts: null, readoutsDeferred: true, readoutGutter: gridGeometry.readoutGutter });
+  const without = Renderer(circuit, darkTheme, { readouts: null, readoutGutter: gridGeometry.readoutGutter });
+  ok(withGutter.rects.totalWidth > without.rects.totalWidth);
+  ok(withGutter.gates.some((g) => g.kind === 'readoutPending'));
+});
+
+test('the y marker differs by sign: +y into the screen is cross-marked', () => {
+  const [, bloch] = readoutItems({ ...base, rows: 1, readouts: { p1: [0.5], bloch: [0, 1, 0], entropy: [0] } });
+  strictEqual(bloch.y, 1);
+});

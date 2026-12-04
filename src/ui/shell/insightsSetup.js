@@ -29,7 +29,7 @@ export function insightsSetup(app, { commands, rootEl, doc = document, ai = null
     ai: ai && aiStatus.installed ? ai : null,
     analytic,
     getModel: () => aiStatus.getModel(),
-    getScope: () => Scope.fromSelection(app.getSelection(), app.currentCircuit, app.getCurrentStep(), app.getTotalSteps?.()),
+    getScope: () => Scope.fromSelection(app.getSelection(), app.currentCircuit, app.getCurrentStep(), app.getTotalSteps?.(), app.describeStep?.() ?? null),
     askCondition: (scope) => panel.askCondition(scope),
     askPrompt: () => panel.askPrompt(),
     goToStep: (step) => { app.seekDebugger(step); },
@@ -38,9 +38,18 @@ export function insightsSetup(app, { commands, rootEl, doc = document, ai = null
   };
   for (const analysis of ANALYSES) registry.register(analysis, ctx);
   commands.register({
-    id: 'ai.refreshStatus', title: 'AI: Check Connection', category: 'AI',
+    id: 'ai.refreshStatus', title: 'Check Connection', category: 'AI',
     when: () => aiStatus.installed,
     run: () => { aiStatus.refresh(); },
+  });
+  commands.register({
+    id: 'ai.pickModel', title: 'Choose Model…', category: 'AI',
+    when: () => aiStatus.installed,
+    run: () => {
+      showTab();
+      const select = rootEl?.querySelector?.('.insights-model');
+      if (select && typeof select.focus === 'function') select.focus();
+    },
   });
   const panel = rootEl ? InsightsPanel(rootEl, { registry, ctx, app, aiStatus, doc }) : null;
   if (panel) app.onRender(() => { panel.refresh(); });

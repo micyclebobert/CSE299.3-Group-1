@@ -10,12 +10,12 @@ h1 { font-size: var(--simqc-font-size-xl); margin-bottom: var(--simqc-space-2); 
 #workbench { display: flex; flex: 1; min-height: 0; }
 .panel { background: var(--simqc-panel); border: 1px solid var(--simqc-border); display: flex; flex-direction: column; overflow: hidden; padding: var(--simqc-space-2); gap: var(--simqc-space-2); }
 .panel.left { grid-area: left; }
-.panel.main { grid-area: main; position: relative; background: var(--simqc-background); overflow: auto; }
+.panel.main { grid-area: main; position: relative; background: var(--simqc-background); overflow: hidden; gap: 0; }
 .panel.right { grid-area: right; }
 .panel.bottom { grid-area: bottom; overflow-y: auto; }
-.panel.collapsed > * { display: none; }
+.panel.collapsed > * { display: none !important; }
 .panel-expand { display: none; }
-.panel.collapsed > .panel-expand { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--simqc-text-muted); cursor: pointer; }
+.panel.collapsed > .panel-expand { display: flex !important; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--simqc-text-muted); cursor: pointer; }
 .panel.collapsed > .panel-expand:hover { background: var(--simqc-control-hover); color: var(--simqc-foreground); }
 .panel.collapsed { padding: 0; gap: 0; min-height: 0; overflow: hidden; }
 
@@ -23,8 +23,11 @@ h1 { font-size: var(--simqc-font-size-xl); margin-bottom: var(--simqc-space-2); 
 .panel-head { display: flex; align-items: center; gap: var(--simqc-space-3); }
 .panel-head .panel-title { padding-bottom: 0; margin-bottom: 0; justify-content: flex-start; gap: 6px; flex: 0 0 auto; }
 .panel-head .tab-strip { border-bottom: none; padding-bottom: 0; margin-bottom: 0; flex: 1 1 auto; min-width: 0; }
-#panel-main .doc-tabs-bar { position: sticky; top: 0; z-index: 20; background: var(--simqc-background); }
-#panel-main .toolbar { position: sticky; top: 28px; z-index: 19; background: var(--simqc-background); }
+/* Editor column: the head (tabs, toolbar, debug bar) never shrinks; only the canvas area scrolls. */
+.editor-head { flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--simqc-space-1); background: var(--simqc-background); }
+.editor-body { position: relative; flex: 1 1 auto; min-height: 0; display: flex; margin-top: var(--simqc-space-1); }
+.editor-scroll { flex: 1 1 auto; min-width: 0; min-height: 0; overflow: auto; position: relative; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); text-wrap: nowrap; border: 0; }
 canvas#circuit { display: block; width: 100%; height: 100%; touch-action: none; background: var(--simqc-background); }
 
 .muted { color: var(--simqc-text-muted); font-size: var(--simqc-font-size-md); line-height: 1.4; }
@@ -34,13 +37,22 @@ canvas#circuit { display: block; width: 100%; height: 100%; touch-action: none; 
 .doc-name { text-transform: none; letter-spacing: 0; color: var(--simqc-foreground); }
 
 /* Outside the collapsible panels so messages stay visible whatever is collapsed. */
-.status { position: fixed; left: var(--simqc-space-2); bottom: 30px; max-width: min(70vw, 720px); z-index: 40; font-size: var(--simqc-font-size-xs); color: var(--simqc-foreground); background: var(--simqc-panel); padding: var(--simqc-space-1) var(--simqc-space-2); border: 1px solid var(--simqc-border); border-radius: var(--simqc-radius-md); pointer-events: none; }
+.status { position: fixed; left: var(--simqc-space-2); bottom: 30px; max-width: min(70vw, 720px); z-index: 40; font-size: var(--simqc-font-size-xs); color: var(--simqc-foreground); background: var(--simqc-panel); padding: var(--simqc-space-1) var(--simqc-space-2); border: 1px solid var(--simqc-border); border-radius: var(--simqc-radius-md); cursor: pointer; }
 .status:empty { display: none; }
 
-.resize-handle { position: absolute; z-index: 50; background: transparent; }
-.resize-handle:hover { background: var(--simqc-accent); }
-.resize-handle.ew { cursor: ew-resize; width: 4px; top: 0; bottom: 0; }
-.resize-handle.ns { cursor: ns-resize; height: 4px; }
+.resize-handle { position: absolute; z-index: 50; background: transparent; touch-action: none; }
+.resize-handle::before { content: ''; position: absolute; background: transparent; transition: background 0.1s; }
+.resize-handle::after { content: ''; position: absolute; background: var(--simqc-border-strong); border-radius: var(--simqc-radius-lg); opacity: 0.55; }
+.resize-handle:hover::before, .resize-handle:focus-visible::before, .resize-handle.dragging::before { background: var(--simqc-accent); }
+.resize-handle:hover::after, .resize-handle:focus-visible::after, .resize-handle.dragging::after { opacity: 1; }
+.resize-handle:focus-visible { outline: none; }
+.resize-handle.ew { cursor: ew-resize; width: var(--simqc-resize-hit); margin-left: calc(var(--simqc-resize-hit) / -2); top: 0; bottom: 0; }
+#resize-main-right { margin-left: 0; margin-right: calc(var(--simqc-resize-hit) / -2); }
+.resize-handle.ew::before { left: calc(50% - 1px); width: 2px; top: 0; bottom: 0; }
+.resize-handle.ew::after { left: calc(50% - 1px); width: 2px; height: 28px; top: calc(50% - 14px); }
+.resize-handle.ns { cursor: ns-resize; height: var(--simqc-resize-hit); margin-bottom: calc(var(--simqc-resize-hit) / -2); }
+.resize-handle.ns::before { top: calc(50% - 1px); height: 2px; left: 0; right: 0; }
+.resize-handle.ns::after { top: calc(50% - 1px); height: 2px; width: 28px; left: calc(50% - 14px); }
 
 .save-dialog { margin: auto; min-width: 340px; max-width: 460px; background: var(--simqc-panel); color: var(--simqc-foreground); border: 1px solid var(--simqc-border-strong); border-radius: var(--simqc-radius-lg); padding: var(--simqc-space-3); }
 .save-dialog::backdrop { background: var(--simqc-background); opacity: 0.6; }
@@ -48,19 +60,23 @@ canvas#circuit { display: block; width: 100%; height: 100%; touch-action: none; 
 .save-dialog .field input { width: 100%; }
 .dialog-actions { justify-content: flex-end; margin: var(--simqc-space-2) 0 0; }
 
+/* Narrow screens: the editor keeps the whole width; side panels are drawers opened from the activity bar. */
+#app[data-narrow] { grid-template-areas: "main" "bottom"; grid-template-columns: 1fr; }
+#app[data-narrow] .panel.main { grid-area: main; }
+#app[data-narrow] .panel.bottom { grid-area: bottom; }
+#app[data-narrow] .panel.left, #app[data-narrow] .panel.right { position: absolute; top: 0; bottom: 0; width: min(320px, 88%); z-index: 60; box-shadow: 0 0 24px var(--simqc-border-strong); grid-area: auto; }
+#app[data-narrow] .panel.left { left: 0; }
+#app[data-narrow] .panel.right { right: 0; }
+#app[data-narrow] .panel.collapsed.left, #app[data-narrow] .panel.collapsed.right { display: none; }
 @media (max-width: 900px) {
-  .resize-handle { display: none !important; }
-  #app { grid-template-areas: "main" "left" "right" "bottom"; grid-template-rows: 1fr 200px 200px 150px; grid-template-columns: 1fr; }
-  .panel.left, .panel.right, .panel.bottom, .panel.main { grid-area: auto; }
+  .titlebar-search { min-width: 0; flex: 1 1 auto; }
+  .titlebar-search kbd { display: none; }
 }
 @media (max-width: 600px) {
-  #app { grid-template-rows: 1fr 160px 160px 120px; }
   .panel { padding: 6px; gap: 6px; }
   .panel-title { margin-bottom: var(--simqc-space-1); }
   button { padding: var(--simqc-space-1) var(--simqc-space-2); font-size: var(--simqc-font-size-sm); }
 }
-@media (max-width: 360px) { #app { grid-template-rows: 1fr 140px 140px 100px; } }
-@media (max-width: 320px) { #app { grid-template-rows: 1fr 120px 120px 90px; } }
 @media (min-width: 1025px) and (max-width: 1280px) { #app { grid-template-columns: 220px 1fr 220px; } }
 
 .command-palette-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; }
@@ -92,6 +108,8 @@ canvas#circuit { display: block; width: 100%; height: 100%; touch-action: none; 
 .statusbar { display: flex; align-items: center; gap: 2px; height: 24px; flex: 0 0 auto; padding: 0 var(--simqc-space-2); background: var(--simqc-panel); border-top: 1px solid var(--simqc-border); overflow: hidden; }
 .statusbar-item { padding: 0 var(--simqc-space-2); height: 100%; border: 0; border-radius: 0; background: transparent; color: var(--simqc-text-muted); font-size: var(--simqc-font-size-xs); text-wrap: nowrap; cursor: pointer; }
 .statusbar-item:hover { background: var(--simqc-control-hover); color: var(--simqc-foreground); }
+.statusbar-warn { color: var(--simqc-warning); }
+.statusbar-warn:hover { color: var(--simqc-warning); }
 .statusbar-message { margin-left: auto; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
 .output-log { font-family: var(--simqc-font-mono); font-size: var(--simqc-font-size-xs); overflow: auto; }

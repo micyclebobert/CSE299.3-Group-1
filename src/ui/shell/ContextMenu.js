@@ -39,6 +39,7 @@ export class ContextMenu {
     const root = d.createElement('div');
     root.className = 'context-menu';
     root.setAttribute('role', 'menu');
+    root.setAttribute('aria-label', 'Context menu');
     root.addEventListener('keydown', (ev) => { this.handleKey(ev); });
     root.addEventListener('contextmenu', (ev) => { ev.preventDefault?.(); });
     (d.body ?? d.documentElement).appendChild(root);

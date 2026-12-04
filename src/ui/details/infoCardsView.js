@@ -8,6 +8,7 @@
 import { el, add, section, termLine } from './detailsDom.js';
 import { percent } from './columnCard.js';
 import { paintBlochSphere } from './blochSpherePainter.js';
+import { purityFromLength } from './purityWords.js';
 
 const SPHERE_SIZE = 220;
 
@@ -18,15 +19,20 @@ export function renderColumnCard(root, model, { doc }) {
   const list = el(doc, 'ul', 'details-list');
   for (const g of model.gates) add(list, el(doc, 'li', '', g));
   add(root, add(gates, list));
+  if (model.range) add(root, el(doc, 'div', 'small', model.range));
   if (!model.hasState) return;
   const diff = section(doc, 'State before → after');
   if (model.unchanged) add(diff, el(doc, 'div', 'small details-none', 'This column leaves every amplitude unchanged.'));
   else {
-    const table = el(doc, 'div', 'details-diff');
-    for (const h of ['State', 'Before', 'After', 'P change']) add(table, el(doc, 'span', 'details-diff-head', h));
+    // Stacked per basis state: "|01⟩  0 → 1/√2∠π/2  (+50%)" wraps instead of overflowing a 260px panel.
+    const table = el(doc, 'ul', 'details-diff');
     for (const c of model.changes) {
-      add(table, el(doc, 'span', 'details-mono', c.label), el(doc, 'span', 'details-mono', c.before),
-        el(doc, 'span', 'details-mono', c.after), el(doc, 'span', 'details-mono', `${c.probBefore}\u2192${c.probAfter}`));
+      const line = el(doc, 'li', 'details-diff-row');
+      add(line, el(doc, 'span', 'details-mono details-diff-state', c.label),
+        el(doc, 'span', 'details-mono details-diff-amp', `${c.before} \u2192 ${c.after}`),
+        el(doc, 'span', 'details-mono details-diff-delta', `(${c.delta})`));
+      line.title = `Chance ${c.probBefore} \u2192 ${c.probAfter}`;
+      add(table, line);
     }
     add(diff, table);
   }
@@ -36,7 +42,7 @@ export function renderColumnCard(root, model, { doc }) {
 export function renderRowCard(root, model, { doc }) {
   add(root, el(doc, 'div', 'details-title', model.title));
   if (!model.available) {
-    add(root, el(doc, 'div', 'small details-none', 'Qubit readouts are not available (no inspector, or the circuit is too large to read out automatically).'));
+    add(root, el(doc, 'div', 'small details-none', 'Qubit readouts are not available (no inspector, or not computed above 12 qubits \u2014 click the readout column beside a row on the canvas to compute).'));
     return;
   }
   const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
@@ -45,7 +51,7 @@ export function renderRowCard(root, model, { doc }) {
   canvas.height = SPHERE_SIZE * dpr;
   canvas.style.width = `${SPHERE_SIZE}px`;
   canvas.style.height = `${SPHERE_SIZE}px`;
-  canvas.setAttribute('aria-label', `Bloch sphere for row ${model.title.slice(4)}`);
+  canvas.setAttribute('aria-label', `Bloch sphere for ${model.title}`);
   const ctx = canvas.getContext('2d');
   if (ctx) { if (ctx.setTransform) ctx.setTransform(dpr, 0, 0, dpr, 0, 0); paintBlochSphere(ctx, { size: SPHERE_SIZE, vector: model.bloch, entropy: model.entropy }); }
   const odds = section(doc, 'Measurement odds', 'probability');
@@ -54,7 +60,8 @@ export function renderRowCard(root, model, { doc }) {
   const purity = section(doc, 'Bloch vector', 'bloch-vector');
   const { x, y, z } = model.bloch;
   add(purity, el(doc, 'div', 'details-mono', `(x, y, z) = (${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)})`),
-    termLine(doc, 'purity', 'purity |r|', model.length.toFixed(3)),
+    termLine(doc, 'bloch-length', 'Bloch length |r|', model.length.toFixed(3)),
+    termLine(doc, 'purity', 'purity \u03b3', purityFromLength(model.length).toFixed(3)),
     termLine(doc, 'linear-entropy', 'S_L', model.entropy.toFixed(3)));
   add(root, canvas, odds, purity);
 }
@@ -73,7 +80,7 @@ export function renderSummaryCard(root, model, { doc }) {
   if (model.counts.length) add(size, el(doc, 'div', 'small', model.counts.map((c) => `${c.name} ×${c.count}`).join(', ')));
   add(root, size);
   const step = section(doc, 'Current step', 'column');
-  add(step, el(doc, 'div', '', `Step ${model.step} of ${model.total}`));
+  add(step, el(doc, 'div', '', model.stepLabel ?? `Step ${model.step} of ${model.total}`));
   add(root, step);
   if (model.outcomes) {
     const top = section(doc, 'Most likely outcomes', 'probability');

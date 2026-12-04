@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strictEqual, deepStrictEqual } from 'assert';
-import { stateDiff, columnCardModel, percent } from '../../../src/ui/details/columnCard.js';
+import { stateDiff, columnCardModel, percent, probabilityDelta } from '../../../src/ui/details/columnCard.js';
 
 const R = Math.SQRT1_2;
 function state(re, im = re.map(() => 0)) {
@@ -44,4 +44,10 @@ test('column card words the gates and formats the diff', () => {
   const none = columnCardModel({ column: 0, columnObj: null, before: null, after: null });
   strictEqual(none.hasState, false);
   strictEqual(none.unchanged, false);
+});
+
+test('probabilityDelta signs the percentage-point change', () => {
+  strictEqual(probabilityDelta(0, 0.5), '+50%');
+  strictEqual(probabilityDelta(0.5, 0.375), '\u221212.5%');
+  strictEqual(probabilityDelta(0.25, 0.25), '\u00b10%');
 });

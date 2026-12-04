@@ -78,3 +78,24 @@ test('disabled commands do not run and Escape closes', () => {
   palette.toggle();
   strictEqual(palette.isOpen, true);
 });
+
+test('open(query) starts with the filter applied and typed into the input', () => {
+  const { palette, doc } = setup();
+  palette.open('zoom');
+  deepStrictEqual(palette.results.map((c) => c.id), ['zoom']);
+  strictEqual(doc.body.children[0].children[0].children[0].value, 'zoom');
+});
+
+test('the palette is a modal dialog that traps Tab and restores focus on close', () => {
+  const { palette, doc } = setup();
+  const opener = { focus() { this.focused = true; } };
+  doc.activeElement = opener;
+  palette.open();
+  const root = doc.body.children[0];
+  const box = root.children[0];
+  strictEqual(box.attrs['aria-modal'], 'true');
+  strictEqual(box.attrs.role, 'dialog');
+  strictEqual(typeof root.handlers.keydown, 'function', 'Tab trap is attached to the overlay');
+  palette.close();
+  strictEqual(opener.focused, true);
+});

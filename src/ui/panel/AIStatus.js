@@ -7,7 +7,9 @@
 // null when the leaf is not installed. The model choice persists in storage.
 // =============================================================================
 
-const STORAGE_KEY = 'simqc-ai-model';
+import { STORAGE_KEYS } from '../shell/storageKeys.js';
+
+const STORAGE_KEY = STORAGE_KEYS.aiModel;
 const FALLBACK_MODEL = 'qwen2.5:3b';
 
 export class AIStatus {

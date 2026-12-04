@@ -57,9 +57,9 @@ test('the debugger step re-renders step-dependent cards', () => {
   const { root, app } = build();
   app.clearSelection();
   app.seek(0);
-  ok(textOf(root).includes('Step 0 of'));
+  ok(textOf(root).includes('start (step 0/'));
   app.seek(1);
-  ok(textOf(root).includes('Step 1 of'));
+  ok(textOf(root).includes('(step 1/'));
 });
 
 test('editing from the card changes the circuit; a theta drag is one undo step', () => {

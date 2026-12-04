@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
-import { blochGridView } from '../../../src/ui/panel/blochGridView.js';
+import { blochGridView, BLOCH_LEGEND } from '../../../src/ui/panel/blochGridView.js';
 import { paintBlochGrid } from '../../../src/ui/panel/blochGridPainter.js';
 import { makeEl, fakeDoc, textOf, byClass } from '../../helpers/fakeDom.js';
 
@@ -31,7 +31,7 @@ test('renders one sphere per qubit with |r| and purity captions', () => {
   const canvases = host.all('canvas');
   strictEqual(canvases.length, 3);
   const text = textOf(host);
-  ok(text.includes('q0') && text.includes('q2') && text.includes('|r| 1.00') && text.includes('purity 1.00'));
+  ok(text.includes('q0') && text.includes('q2') && text.includes('|r| 1.00') && text.includes('purity \u03b3 1.00') && text.includes('S_L 0.00'));
   view.renderBloch(host);
   strictEqual(host.all('canvas').length, 3, 'a second render repaints instead of rebuilding');
 });
@@ -79,4 +79,16 @@ test('the painter labels all six poles and draws the arrow', () => {
   const labels = ctx.calls.filter((c) => c[0] === 'fillText').map((c) => c[1]);
   strictEqual(labels.join(' '), '|0⟩ |1⟩ |+⟩ |−⟩ |i⟩ |−i⟩');
   ok(ctx.calls.some((c) => c[0] === 'fill'), 'arrow tip drawn');
+});
+
+test('a one-line legend explains the arrow and entanglement, and hides with the spheres', () => {
+  const host = makeEl('div');
+  const view = blochGridView(app(2), host, { doc: doc() });
+  view.renderBloch(host);
+  ok(textOf(host).includes(BLOCH_LEGEND));
+  ok(BLOCH_LEGEND.includes('not entangled') && BLOCH_LEGEND.includes('entangled with other qubits'));
+  const off = makeEl('div');
+  const big = blochGridView(app(3, { heavyReadoutsEnabled: () => false, enableHeavyReadouts() {} }), off, { doc: doc() });
+  big.renderBloch(off);
+  strictEqual(byClass(off, 'bloch-legend')[0].hidden, true);
 });

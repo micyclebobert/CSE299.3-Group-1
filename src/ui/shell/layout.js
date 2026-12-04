@@ -1,7 +1,19 @@
 import { PANEL_LEFT, PANEL_MAIN, PANEL_RIGHT, PANEL_BOTTOM } from './panels.js';
 
-const BREAKPOINT_MAX = 900;
+const BREAKPOINT_MAX = 1100;
 const COLLAPSED_SIZE = 28;
+const LEGACY_BOTTOM_HEIGHT = 260; // the pre-adaptive default; treated as "not resized by the user"
+const BOTTOM_MIN = 180;
+const BOTTOM_MAX_DEFAULT = 360;
+const KEY_STEP = 16;
+const KEY_STEP_BIG = 64;
+
+// Default bottom panel height: ~30% of the app area, never below 180px nor a dominating slab.
+export function adaptiveBottomHeight(appHeight) {
+  return Math.max(BOTTOM_MIN, Math.min(BOTTOM_MAX_DEFAULT, Math.round(appHeight * 0.3)));
+}
+
+const setAttr = (el, name, value) => { if (el && typeof el.setAttribute === 'function') el.setAttribute(name, String(value)); };
 const COLLAPSIBLE = new Set([PANEL_LEFT, PANEL_RIGHT, PANEL_BOTTOM]);
 
 export function layout({ app, panelModel, renderInspector, onLayout }) {
@@ -17,15 +29,52 @@ export function layout({ app, panelModel, renderInspector, onLayout }) {
     return { x: 0, y: 0, w, h };
   }
 
+  // Wide <-> narrow: side panels and the bottom panel start closed on narrow screens (the editor gets the
+  // space) and the wide-mode visibility comes back afterwards. Narrow toggles are never autosaved.
+  let narrow = false;
+  let wideVisibility = null;
+  const REGIONS = [PANEL_LEFT, PANEL_RIGHT, PANEL_BOTTOM];
+
+  function syncMode() {
+    if (narrowMQ.matches === narrow) return;
+    narrow = narrowMQ.matches;
+    if (narrow) {
+      wideVisibility = {};
+      for (const id of REGIONS) {
+        const region = panelModel.getRegion(id);
+        wideVisibility[id] = region ? region.visible : true;
+        if (region && typeof panelModel.setVisible === 'function') panelModel.setVisible(id, false);
+      }
+    } else if (wideVisibility) {
+      for (const id of REGIONS) {
+        if (panelModel.getRegion(id) && typeof panelModel.setVisible === 'function') panelModel.setVisible(id, wideVisibility[id]);
+      }
+      wideVisibility = null;
+    }
+  }
+
+  // One-shot per layout: a bottom height still at the old fixed default becomes the adaptive default.
+  function adaptBottom(vp) {
+    const region = panelModel.getRegion(PANEL_BOTTOM);
+    if (!region || region.rect.h !== LEGACY_BOTTOM_HEIGHT || typeof panelModel.resizeRegion !== 'function') return;
+    panelModel.resizeRegion(PANEL_BOTTOM, { height: adaptiveBottomHeight(vp.h) });
+  }
+
   function applyLayout() {
     const appEl = document.getElementById('app');
     if (!appEl) return;
+    syncMode();
     const vp = viewportForApp();
-    const isNarrow = narrowMQ.matches;
-    if (isNarrow) {
+    if (narrow) {
+      const bottomRegion = panelModel.getRegion(PANEL_BOTTOM);
+      const open = bottomRegion && bottomRegion.visible;
+      const bottomH = open ? Math.max(BOTTOM_MIN, Math.min(bottomRegion.rect.h, Math.round(vp.h * 0.35))) : COLLAPSED_SIZE;
       appEl.style.gridTemplateColumns = '';
-      appEl.style.gridTemplateRows = '';
+      appEl.style.gridTemplateRows = `1fr ${bottomH}px`;
+      setAttr(appEl, 'data-narrow', '');
     } else {
+      adaptBottom(vp);
+      if (typeof appEl.removeAttribute === 'function') appEl.removeAttribute('data-narrow');
       const layout = panelModel.applyLayoutRects(vp);
       const leftRegion = panelModel.getRegion(PANEL_LEFT);
       const rightRegion = panelModel.getRegion(PANEL_RIGHT);
@@ -42,7 +91,7 @@ export function layout({ app, panelModel, renderInspector, onLayout }) {
       const panel = document.getElementById('panel-' + id);
       const region = panelModel.getRegion(id);
       if (panel && region) {
-        panel.style.display = 'flex';
+        panel.style.display = narrow && !region.visible && (id === PANEL_LEFT || id === PANEL_RIGHT) ? 'none' : 'flex';
         if (region.visible || !COLLAPSIBLE.has(id)) {
           panel.classList.remove('collapsed');
         } else {
@@ -53,11 +102,11 @@ export function layout({ app, panelModel, renderInspector, onLayout }) {
     }
     app.draw();
     positionResizeHandles();
-    if (typeof onLayout === 'function') onLayout();
+    if (typeof onLayout === 'function' && !narrow) onLayout();
   }
 
   function positionResizeHandles() {
-    const isNarrow = narrowMQ.matches;
+    const isNarrow = narrow;
     const leftRegion = panelModel.getRegion(PANEL_LEFT);
     const rightRegion = panelModel.getRegion(PANEL_RIGHT);
     const bottomRegion = panelModel.getRegion(PANEL_BOTTOM);
@@ -67,64 +116,99 @@ export function layout({ app, panelModel, renderInspector, onLayout }) {
 
     const lh = document.getElementById('resize-left-main');
     if (lh) {
-      lh.style.left = (leftW > 0) ? leftW + 'px' : '-4px';
+      lh.style.left = (leftW > 0) ? leftW + 'px' : '0px';
       lh.style.top = '0';
       lh.style.bottom = bottomH + 'px';
       lh.style.display = (!isNarrow && leftW > COLLAPSED_SIZE) ? '' : 'none';
+      setAttr(lh, 'aria-valuenow', Math.round(leftW));
     }
     const rh = document.getElementById('resize-main-right');
     if (rh) {
-      rh.style.right = (rightW > 0) ? rightW + 'px' : '-4px';
+      rh.style.right = (rightW > 0) ? rightW + 'px' : '0px';
       rh.style.top = '0';
       rh.style.bottom = bottomH + 'px';
       rh.style.display = (!isNarrow && rightW > COLLAPSED_SIZE) ? '' : 'none';
+      setAttr(rh, 'aria-valuenow', Math.round(rightW));
     }
     const bh = document.getElementById('resize-main-bottom');
     if (bh) {
-      bh.style.bottom = (bottomH > 0) ? bottomH + 'px' : '-4px';
+      bh.style.bottom = (bottomH > 0) ? bottomH + 'px' : '0px';
       bh.style.left = '0';
       bh.style.right = '0';
       bh.style.display = (!isNarrow && bottomH > COLLAPSED_SIZE) ? '' : 'none';
+      setAttr(bh, 'aria-valuenow', Math.round(bottomH));
     }
   }
 
   // One drag-to-resize binding per splitter. Capture is taken on pointerdown and released
   // with the same pointer id, so unrelated clicks never touch pointer capture.
-  function bindResize(handleId, { regionId, axis, dimension, direction, min, max, fallback }) {
+  function bindResize(handleId, { regionId, axis, dimension, direction, min, max, fallback, label }) {
     const handle = document.getElementById(handleId);
     if (!handle) return;
+    setAttr(handle, 'aria-label', label);
+    setAttr(handle, 'aria-valuemin', min);
+    setAttr(handle, 'aria-valuemax', max);
+    const current = () => { const region = panelModel.getRegion(regionId); return region ? region.rect[sizeKey] : fallback; };
+    const setSize = (value) => {
+      panelModel.resizeRegion(regionId, { [dimension]: Math.max(min, Math.min(max, value)) });
+      applyLayout();
+      renderInspector();
+    };
     const sizeKey = dimension === 'width' ? 'w' : 'h';
     const coord = (ev) => (axis === 'x' ? ev.clientX : ev.clientY);
+    const grow = axis === 'x' ? { ArrowRight: 1, ArrowLeft: -1 } : { ArrowDown: 1, ArrowUp: -1 };
     let drag = null;
+    // Arrow keys move the splitter along its axis (Shift = bigger steps); Home/End jump to the limits.
+    handle.addEventListener('keydown', (ev) => {
+      const sign = grow[ev.key];
+      if (sign === undefined && ev.key !== 'Home' && ev.key !== 'End') return;
+      if (typeof ev.preventDefault === 'function') ev.preventDefault();
+      if (ev.key === 'Home') setSize(min);
+      else if (ev.key === 'End') setSize(max);
+      else setSize(current() + direction * sign * (ev.shiftKey ? KEY_STEP_BIG : KEY_STEP));
+    });
     handle.addEventListener('pointerdown', (ev) => {
       const region = panelModel.getRegion(regionId);
       drag = { pointerId: ev.pointerId, start: coord(ev), size: region ? region.rect[sizeKey] : fallback };
       handle.setPointerCapture(ev.pointerId);
+      if (handle.classList && typeof handle.classList.add === 'function') handle.classList.add('dragging');
     });
     window.addEventListener('pointermove', (ev) => {
       if (!drag || ev.pointerId !== drag.pointerId) return;
-      const next = Math.max(min, Math.min(max, drag.size + direction * (coord(ev) - drag.start)));
-      panelModel.resizeRegion(regionId, { [dimension]: next });
-      applyLayout();
-      renderInspector();
+      setSize(drag.size + direction * (coord(ev) - drag.start));
     });
     const end = (ev) => {
       if (!drag || ev.pointerId !== drag.pointerId) return;
       if (typeof handle.hasPointerCapture === 'function' && handle.hasPointerCapture(drag.pointerId)) {
         handle.releasePointerCapture(drag.pointerId);
       }
+      if (handle.classList && typeof handle.classList.remove === 'function') handle.classList.remove('dragging');
       drag = null;
     };
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
   }
 
-  bindResize('resize-left-main', { regionId: 'left', axis: 'x', dimension: 'width', direction: 1, min: 120, max: 500, fallback: 260 });
-  bindResize('resize-main-right', { regionId: 'right', axis: 'x', dimension: 'width', direction: -1, min: 120, max: 500, fallback: 260 });
-  bindResize('resize-main-bottom', { regionId: 'bottom', axis: 'y', dimension: 'height', direction: -1, min: 80, max: 520, fallback: 260 });
+  bindResize('resize-left-main', { regionId: 'left', axis: 'x', dimension: 'width', direction: 1, min: 120, max: 500, fallback: 260, label: 'Resize side bar' });
+  bindResize('resize-main-right', { regionId: 'right', axis: 'x', dimension: 'width', direction: -1, min: 120, max: 500, fallback: 260, label: 'Resize details panel' });
+  bindResize('resize-main-bottom', { regionId: 'bottom', axis: 'y', dimension: 'height', direction: -1, min: 80, max: 520, fallback: 260, label: 'Resize bottom panel' });
+
+  // Narrow screens: a drawer closes when the editor is used (so an armed gate can be placed right away).
+  const editorBody = document.getElementById('editor-body');
+  if (editorBody && typeof editorBody.addEventListener === 'function') {
+    editorBody.addEventListener('pointerdown', () => {
+      if (!narrow) return;
+      let changed = false;
+      for (const id of [PANEL_LEFT, PANEL_RIGHT]) {
+        const region = panelModel.getRegion(id);
+        if (region && region.visible && typeof panelModel.setVisible === 'function') { panelModel.setVisible(id, false); changed = true; }
+      }
+      if (changed) applyLayout();
+    });
+  }
 
   window.addEventListener('resize', () => { applyLayout(); });
   narrowMQ.addEventListener('change', () => { applyLayout(); });
 
-  return { applyLayout };
+  return { applyLayout, isNarrow: () => narrow };
 }

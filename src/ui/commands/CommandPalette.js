@@ -6,6 +6,8 @@
 // the global key dispatcher never sees them. Document is injected for testing.
 // =============================================================================
 
+import { trapFocus } from '../shell/focusTrap.js';
+
 export class CommandPalette {
   constructor(registry, getContext = () => ({}), doc = document) {
     this._registry = registry;
@@ -17,6 +19,7 @@ export class CommandPalette {
     this._input = null;
     this._list = null;
     this._prevFocus = null;
+    this._release = null;
   }
 
   get isOpen() { return this._root !== null; }
@@ -25,7 +28,7 @@ export class CommandPalette {
 
   get selectedIndex() { return this._index; }
 
-  open() {
+  open(query = '') {
     if (this._root) { this._input.focus(); return; }
     const d = this._doc;
     this._prevFocus = d.activeElement ?? null;
@@ -35,14 +38,19 @@ export class CommandPalette {
     box.className = 'command-palette';
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', 'Command palette');
+    box.setAttribute('aria-modal', 'true');
     const input = d.createElement('input');
     input.type = 'text';
     input.className = 'command-palette-input';
     input.placeholder = 'Type a command…';
     input.setAttribute('aria-label', 'Command search');
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-expanded', 'true');
+    input.setAttribute('aria-controls', 'command-palette-list');
     const list = d.createElement('ul');
     list.className = 'command-palette-list';
     list.setAttribute('role', 'listbox');
+    list.id = 'command-palette-list';
     box.appendChild(input);
     box.appendChild(list);
     root.appendChild(box);
@@ -50,15 +58,18 @@ export class CommandPalette {
     input.addEventListener('keydown', (ev) => { this.handleKey(ev); });
     root.addEventListener('pointerdown', (ev) => { if (ev.target === root) this.close(); });
     (d.body ?? d.documentElement).appendChild(root);
+    this._release = trapFocus(root, { doc: d });
     this._root = root;
     this._input = input;
     this._list = list;
-    this.setQuery('');
+    input.value = query;
+    this.setQuery(query);
     input.focus();
   }
 
   close() {
     if (!this._root) return;
+    if (this._release) { this._release(); this._release = null; }
     if (typeof this._root.remove === 'function') this._root.remove();
     this._root = null;
     this._input = null;

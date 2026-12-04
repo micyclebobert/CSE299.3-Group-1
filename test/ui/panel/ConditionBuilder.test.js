@@ -6,7 +6,8 @@ import { fakeDoc } from '../../helpers/fakeDom.js';
 test('parseConditionFields builds each condition kind', () => {
   deepStrictEqual(parseConditionFields({ kind: 'basisProb', basis: '|11⟩', op: '>', value: '0.5' }, 2).condition, { kind: 'basisProb', basis: 3, op: '>', value: 0.5 });
   deepStrictEqual(parseConditionFields({ kind: 'qubitP1', row: '1', op: '<', value: '0.2' }, 2).condition, { kind: 'qubitP1', row: 1, op: '<', value: 0.2 });
-  deepStrictEqual(parseConditionFields({ kind: 'entanglement', row: '0', op: '>', value: '0.9' }, 2).condition, { kind: 'entanglement', row: 0, op: '>', value: 0.9 });
+  deepStrictEqual(parseConditionFields({ kind: 'entanglement', row: '0', op: '>', value: '0.4' }, 2).condition, { kind: 'entanglement', row: 0, op: '>', value: 0.4, scale: 'sl' });
+  ok(parseConditionFields({ kind: 'entanglement', row: '0', op: '>', value: '0.9' }, 2).error.includes('0.5'), 'S_L tops out at 0.5');
   deepStrictEqual(parseConditionFields({ kind: 'step', value: '3' }, 2).condition, { kind: 'step', step: 3 });
 });
 

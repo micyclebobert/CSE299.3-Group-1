@@ -302,19 +302,19 @@ test('moveGate moves a whole box and rejects overlapping moves', () => {
   strictEqual(app.currentCircuit.columns[0].gates.length, 0);
 });
 
-test('the debugger marker follows editor columns, not virtual columns', () => {
+test('the ruler highlight is the last applied editor column (none inside the first box)', () => {
   const { app } = buildApp();
   app.resetCircuit(3);
   app.placeSubcircuitAt(0, 0, bellEntry(app));
   app.placeGateAt(1, 2, 'X');
   app._stepTrace.seek(0);
-  strictEqual(app.getCurrentVirtualColumn(), 0);
+  strictEqual(app.getCurrentVirtualColumn(), -1, 'nothing applied yet');
   app._stepTrace.seek(1);
-  strictEqual(app.getCurrentVirtualColumn(), 0, 'still inside the box');
+  strictEqual(app.getCurrentVirtualColumn(), -1, 'still inside the box: its column is not complete');
   app._stepTrace.seek(2);
-  strictEqual(app.getCurrentVirtualColumn(), 1);
+  strictEqual(app.getCurrentVirtualColumn(), 0, 'box column complete');
   app._stepTrace.seek(3);
-  strictEqual(app.getCurrentVirtualColumn(), 2);
+  strictEqual(app.getCurrentVirtualColumn(), app.currentCircuit.columns.length - 1, 'end: last column applied');
 });
 
 test('keyboard placement works with no preceding pointer pick (interaction idle)', () => {

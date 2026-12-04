@@ -29,7 +29,7 @@ export function topOutcomes(state, k = 3) {
   return out.sort((a, b) => b.prob - a.prob || a.index - b.index).slice(0, k);
 }
 
-export function summaryCardModel({ circuit, step, total, state, note = '', lesson = '' }) {
+export function summaryCardModel({ circuit, step, total, stepLabel = null, state, note = '', lesson = '' }) {
   const counts = gateCounts(circuit);
   return {
     note,
@@ -38,7 +38,7 @@ export function summaryCardModel({ circuit, step, total, state, note = '', lesso
     columns: circuit.columns.length,
     totalGates: counts.reduce((sum, c) => sum + c.count, 0),
     counts,
-    step, total,
+    step, total, stepLabel,
     outcomes: topOutcomes(state),
   };
 }

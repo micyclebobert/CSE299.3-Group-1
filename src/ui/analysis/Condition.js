@@ -4,12 +4,18 @@
 // Structured stop conditions, evaluated on raw state buffers (re[], im[]).
 //   basisProb   { basis, op, value }  P(|basis>) op value
 //   qubitP1     { row, op, value }    P(row = 1) op value
-//   entanglement{ row, op, value }    linear entropy of the row's reduced state,
-//                                     scaled to [0,1] (1 - |Bloch vector|^2)
+//   entanglement{ row, op, value, scale } linear entropy S_L = (1 - |r|^2) / 2 of the row's
+//                                     reduced state, in [0, 0.5] (0.5 = maximally entangled).
+//                                     scale: 'sl' marks the current scale. Conditions saved by
+//                                     older versions have no scale and used 1 - |r|^2 in [0, 1];
+//                                     parse() halves their value (documented migration).
 //   step        { step }              true when the current step equals step
 // Row q is bit q of the basis index; labels are big-endian kets (|q2 q1 q0>).
 // =============================================================================
 
+import { rowLinearEntropy } from './rowEntropy.js';
+
+const SL_SCALE = 'sl';
 const KINDS = ['basisProb', 'qubitP1', 'entanglement', 'step'];
 const compare = (a, op, b) => (op === '>' ? a > b : a < b);
 
@@ -18,7 +24,7 @@ export const Condition = Object.freeze({
 
   basisProb(basis, op, value) { return { kind: 'basisProb', basis, op, value }; },
   qubitP1(row, op, value) { return { kind: 'qubitP1', row, op, value }; },
-  entanglement(row, op, value) { return { kind: 'entanglement', row, op, value }; },
+  entanglement(row, op, value) { return { kind: 'entanglement', row, op, value, scale: SL_SCALE }; },
   step(step) { return { kind: 'step', step }; },
 
   label(c, numQubits) {
@@ -27,7 +33,7 @@ export const Condition = Object.freeze({
     switch (c.kind) {
       case 'basisProb': return `P(|${c.basis.toString(2).padStart(n, '0')}⟩) ${c.op} ${v(c.value)}`;
       case 'qubitP1': return `P(q${c.row} = 1) ${c.op} ${v(c.value)}`;
-      case 'entanglement': return `Entanglement(q${c.row}) ${c.op} ${v(c.value)}`;
+      case 'entanglement': return `S_L(q${c.row}) ${c.op} ${Number(c.value).toFixed(3)}`;
       case 'step': return `Step = ${c.step}`;
       default: return 'Unknown condition';
     }
@@ -47,23 +53,7 @@ export const Condition = Object.freeze({
         for (let i = 0; i < dim; i++) if (i & mask) p1 += re[i] * re[i] + im[i] * im[i];
         return compare(p1, c.op, c.value);
       }
-      case 'entanglement': {
-        const mask = 1 << c.row;
-        let p0 = 0;
-        let p1 = 0;
-        let cr = 0;
-        let ci = 0;
-        for (let i = 0; i < dim; i++) {
-          if (i & mask) { p1 += re[i] * re[i] + im[i] * im[i]; continue; }
-          const j = i | mask;
-          p0 += re[i] * re[i] + im[i] * im[i];
-          cr += re[i] * re[j] + im[i] * im[j]; // rho01 = sum a0 * conj(a1)
-          ci += im[i] * re[j] - re[i] * im[j];
-        }
-        const d = p0 - p1;
-        const r2 = 4 * (cr * cr + ci * ci) + d * d;
-        return compare(Math.max(0, 1 - r2), c.op, c.value);
-      }
+      case 'entanglement': return compare(rowLinearEntropy(re, im, numQubits, c.row), c.op, c.value);
       default: return false;
     }
   },
@@ -78,6 +68,11 @@ export const Condition = Object.freeze({
     if (raw.op !== '>' && raw.op !== '<') return null;
     if (typeof raw.value !== 'number' || !Number.isFinite(raw.value)) return null;
     if (raw.kind === 'basisProb') return int(raw.basis) && raw.basis < 2 ** Math.min(numQubits, 52) ? { kind: 'basisProb', basis: raw.basis, op: raw.op, value: raw.value } : null;
-    return int(raw.row) && raw.row < numQubits ? { kind: raw.kind, row: raw.row, op: raw.op, value: raw.value } : null;
+    if (!int(raw.row) || raw.row >= numQubits) return null;
+    if (raw.kind === 'entanglement') {
+      const value = raw.scale === SL_SCALE ? raw.value : raw.value / 2; // legacy 1 - |r|^2 scale -> S_L
+      return { kind: 'entanglement', row: raw.row, op: raw.op, value, scale: SL_SCALE };
+    }
+    return { kind: raw.kind, row: raw.row, op: raw.op, value: raw.value };
   },
 });

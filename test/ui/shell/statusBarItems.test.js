@@ -40,3 +40,20 @@ test('AI item appears when a label is given and checks the connection on click',
   strictEqual(item.title, 'why');
   strictEqual(item.command, 'ai.refreshStatus');
 });
+
+test('step and trace items are omitted when the debugger leaf is absent', () => {
+  const ids = (info) => statusBarItems(info).map((i) => i.id);
+  strictEqual(ids({ numQubits: 2, hasDebugger: false }).includes('step'), false);
+  strictEqual(ids({ numQubits: 2, hasDebugger: false }).includes('trace'), false);
+  strictEqual(ids({ numQubits: 2, hasDebugger: true }).includes('step'), true);
+});
+
+test('size advisory adds a warning item right after the qubit count, and only when given', () => {
+  strictEqual(statusBarItems({ numQubits: 2 }).some((i) => i.id === 'size'), false);
+  const items = statusBarItems({ numQubits: 15, size: { label: '15 qubits · slow', detail: 'Above 14 qubits each simulation is slower.' } });
+  const size = items.find((i) => i.id === 'size');
+  strictEqual(size.text, '15 qubits · slow');
+  ok(size.title.includes('Above 14 qubits'));
+  strictEqual(size.warn, true);
+  strictEqual(items[1].id, 'size');
+});

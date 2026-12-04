@@ -10,7 +10,7 @@ const memory = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ?
 
 function setup(defs) {
   const renders = [];
-  const app = bellApp({ getTotalSteps: () => 2, hasInspector: () => true, getSelection: () => Selection.empty(), onRender: (cb) => renders.push(cb) });
+  const app = bellApp({ getTotalSteps: () => 2, getCurrentStep: () => 2, hasInspector: () => true, getSelection: () => Selection.empty(), onRender: (cb) => renders.push(cb) });
   const calls = [];
   const commands = new CommandRegistry();
   const body = makeEl('body');
@@ -30,7 +30,33 @@ test('opening shows the document, starts the card and advances when a render sat
   deepStrictEqual(calls, ['document']);
   strictEqual(body.children[1].style.display, 'block');
   renders[0]();
+  strictEqual(api.list()[0].progress.index, 0);
+  const next = body.children[1].all('button').find((b) => b.textContent === 'Next');
+  strictEqual(next.disabled, false);
+  next.fire('click');
   strictEqual(api.list()[0].progress.index, 1);
+});
+
+test('Next stays disabled while the check fails; Skip moves on; Show me runs the step action; final steps jump to the end', () => {
+  const log = [];
+  const gated = [{ id: 'g', title: 'G', summary: 's', steps: [
+    { title: 'one', body: 'b', check: () => false, show: (app, ui) => log.push(['show', typeof app.runToEnd, typeof ui.showTab]) },
+    { title: 'two', body: 'b', final: true, check: () => false },
+  ] }];
+  const renders = [];
+  const app = bellApp({ getTotalSteps: () => 2, getCurrentStep: () => 2, hasInspector: () => true, getSelection: () => Selection.empty(), onRender: (cb) => renders.push(cb), runToEnd: () => log.push('end') });
+  const body = makeEl('body');
+  const api = walkthroughSetup(app, { commands: new CommandRegistry(), defs: gated, doc: { createElement: makeEl, body, querySelector: () => null, defaultView: null }, storage: memory() });
+  api.open('g');
+  const button = (label) => body.children[1].all('button').find((b) => b.textContent === label);
+  strictEqual(button('Next').disabled, true);
+  button('Next').fire('click');
+  strictEqual(api.list()[0].progress.index, 0);
+  button('Show me').fire('click');
+  deepStrictEqual(log, [['show', 'function', 'function']]);
+  button('Skip').fire('click');
+  strictEqual(api.list()[0].progress.index, 1);
+  deepStrictEqual(log.slice(1), ['end']);
 });
 
 test('renders do nothing before a walkthrough is open or after it is closed', () => {

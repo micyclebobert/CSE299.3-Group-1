@@ -160,6 +160,15 @@ const OllamaStatus = registry ? await registry.get('OllamaStatus') : undefined;
 const exampleMod = await loadLeaf('./examples/exampleCatalog.js');
 const examples = exampleMod.exampleCatalog ? exampleMod.exampleCatalog() : [];
 
+// Everything the browser shell needs from the leaves; index.html hands it to browserApp(deps).
+export function browserDeps() {
+  return {
+    theme, gateInfo, createShell, analytic, examples,
+    Inspector, Debugger, DebuggerUI,
+    AIBuilderUI, IOAnalyzerUI, AIExplainer, AIBuilder, IOAnalyzer, SparseSummary, OllamaStatus,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Application entry point (browser / CLI wiring would go here).
 // ---------------------------------------------------------------------------

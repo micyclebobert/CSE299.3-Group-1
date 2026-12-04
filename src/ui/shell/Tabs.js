@@ -32,6 +32,7 @@ export function Tabs(stripEl, { doc = document, onShow } = {}) {
       const on = content.id === 'tab-' + name;
       content.classList.toggle('active', on);
       content.setAttribute('tabindex', on ? '0' : '-1');
+      if (on && typeof target.setAttribute === 'function') target.setAttribute('aria-controls', content.id);
     }
     if (typeof target.scrollIntoView === 'function') target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (typeof onShow === 'function') onShow(name);

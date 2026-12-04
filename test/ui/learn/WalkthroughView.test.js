@@ -13,7 +13,8 @@ function setup(rect = { left: 40, top: 60, width: 100, height: 20 }) {
   const calls = [];
   const view = new WalkthroughView(fakeDoc(), {
     resolveTarget: (t) => { calls.push(['resolve', t]); return rect; },
-    onBack: () => calls.push('back'), onNext: () => calls.push('next'), onSkip: () => calls.push('skip'),
+    onBack: () => calls.push('back'), onNext: () => calls.push('next'), onSkip: () => calls.push('skip'), onShow: () => calls.push('show'), onClose: () => calls.push('close'),
+    resolveAvoid: () => [],
   });
   const parent = makeEl('body');
   view.mount(parent);
@@ -33,14 +34,50 @@ test('shows step text, hint, progress dots and highlights the target', () => {
   deepStrictEqual(calls, [['resolve', '#a']]);
 });
 
-test('buttons call the handlers; Back is disabled on the first step', () => {
+const named = (card, label) => card.all('button').find((b) => b.textContent === label);
+
+test('Back is disabled on step one; Next is disabled until the check passed; Show me, Skip and Exit call their handlers', () => {
   const { view, card, calls } = setup();
+  const w = new Walkthrough({ id: 'v', title: 'Demo', summary: 's', steps: [{ title: 'First', body: 'b', target: '#a', check: () => false, show: () => {} }, { title: 'Second', body: 'b', check: () => false }] });
+  view.show(w);
+  strictEqual(named(card, 'Back').disabled, true);
+  strictEqual(named(card, 'Next').disabled, true);
+  named(card, 'Show me').fire('click');
+  named(card, 'Skip').fire('click');
+  named(card, 'Exit').fire('click');
+  w.notify({}); // still failing
+  strictEqual(named(card, 'Next').disabled, true);
+  deepStrictEqual(calls.filter((c) => typeof c === 'string'), ['show', 'skip', 'close']);
+  const passing = new Walkthrough({ id: 'p', title: 'P', steps: [{ title: 'x', body: 'b', check: () => true }] });
+  view.show(passing);
+  passing.notify({});
+  view.refresh();
+  strictEqual(named(card, 'Next').disabled, false);
+  named(card, 'Next').fire('click');
+  ok(calls.includes('next'));
+});
+
+test('steps without a show action offer no Show me button; final steps say the playhead jumps', () => {
+  const { view, card } = setup();
+  view.show(new Walkthrough({ id: 'f', title: 'F', steps: [{ title: 'x', body: 'b', final: true, check: () => false }] }));
+  strictEqual(named(card, 'Show me'), undefined);
+  ok(textOf(card).includes('end of the circuit'));
+});
+
+test('the card is placed clear of the target and avoid rectangles', () => {
+  const target = { left: 40, top: 60, width: 100, height: 20 };
+  const bottom = { left: 0, top: 500, width: 1280, height: 300 };
+  const calls = [];
+  const view = new WalkthroughView({ createElement: makeEl, defaultView: { innerWidth: 1280, innerHeight: 800 } }, { resolveTarget: () => target, resolveAvoid: () => [bottom] });
+  const parent = makeEl('body');
+  view.mount(parent);
   view.show(walk());
-  const buttons = card.all('button');
-  strictEqual(buttons[0].disabled, true);
-  buttons[1].fire('click');
-  buttons[2].fire('click');
-  deepStrictEqual(calls.filter((c) => typeof c === 'string'), ['next', 'skip']);
+  const card = parent.children[1];
+  const left = parseFloat(card.style.left);
+  const top = parseFloat(card.style.top);
+  const hit = (r) => left < r.left + r.width && r.left < left + 300 && top < r.top + r.height && r.top < top + 220;
+  ok(!hit(target) && !hit(bottom), `${left},${top}`);
+  ok(calls.length === 0);
 });
 
 test('a missing target hides the ring; a finished walkthrough shows the summary and Close', () => {

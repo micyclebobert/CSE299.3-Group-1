@@ -77,10 +77,10 @@ test('save prompts for a name, stores the circuit, and publishes a palette entry
   ok(lib.isDirty());
   strictEqual(el('doc-name').textContent, '— Untitled •');
   env.prompts.push('My Bell');
-  await lib.save();
+  await lib.saveSubcircuit();
   strictEqual(app.entries.length, 1);
   strictEqual(app.entries[0].label, 'My Bell');
-  ok(env.storage.get('simqc-subcircuits-v1').includes('My Bell'));
+  ok(env.storage.get('simqc.subcircuits.v1').includes('My Bell'));
   ok(!lib.isDirty());
   strictEqual(el('doc-name').textContent, '— My Bell');
 });
@@ -91,7 +91,7 @@ test('saving notifies onRelabel so the document tab can pick up the new name', a
   const lib = BrowserUICircuitLibrary(app, { onRelabel: () => { calls += 1; } });
   const before = calls;
   env.prompts.push('Relabeled');
-  await lib.save();
+  await lib.saveSubcircuit();
   ok(calls > before);
 });
 
@@ -102,7 +102,8 @@ test('New Circuit on unsaved work saves when the user picks save', async () => {
   env.prompts.push('Kept');
   await lib.newCircuit();
   strictEqual(app.circuit.columns.length, 0);
-  deepStrictEqual(app.entries.map((e) => e.label), ['Kept']);
+  deepStrictEqual(lib.listCircuits().map((c) => c.name), ['Kept']);
+  deepStrictEqual(app.entries, [], 'the unsaved-work guard saves a circuit, not a subcircuit');
   strictEqual(el('doc-name').textContent, '— Untitled');
 });
 
@@ -136,7 +137,7 @@ test('double-clicking a saved entry opens it for editing and later saves overwri
   const app = fakeApp(bell());
   const lib = BrowserUICircuitLibrary(app);
   env.prompts.push('Pair');
-  await lib.save();
+  await lib.saveSubcircuit();
   await lib.newCircuit();
   strictEqual(app.circuit.columns.length, 0);
   const target = { dataset: { name: 'user:Pair' } };
@@ -146,16 +147,16 @@ test('double-clicking a saved entry opens it for editing and later saves overwri
   strictEqual(el('doc-name').textContent, '— Pair');
   app.circuit = bell(3);
   ok(lib.isDirty());
-  await lib.save();
+  await lib.saveSubcircuit();
   strictEqual(env.prompts.length, 0);
-  strictEqual(JSON.parse(JSON.parse(env.storage.get('simqc-subcircuits-v1'))[0].circuit).numQubits, 3);
+  strictEqual(JSON.parse(JSON.parse(env.storage.get('simqc.subcircuits.v1'))[0].circuit).numQubits, 3);
 });
 
 test('right-clicking a saved entry deletes it after confirmation', async () => {
   const app = fakeApp(bell());
   const lib = BrowserUICircuitLibrary(app);
   env.prompts.push('Gone');
-  await lib.save();
+  await lib.saveSubcircuit();
   const target = { dataset: { name: 'user:Gone' } };
   let prevented = false;
   el('gate-palette').fire('contextmenu', { target: { closest: () => target }, preventDefault() { prevented = true; } });
@@ -165,7 +166,7 @@ test('right-clicking a saved entry deletes it after confirmation', async () => {
 });
 
 test('saved library is restored on init', () => {
-  env.storage.set('simqc-subcircuits-v1', JSON.stringify([{ name: 'Old', circuit: Serializer.toJson(bell()) }]));
+  env.storage.set('simqc.subcircuits.v1', JSON.stringify([{ name: 'Old', circuit: Serializer.toJson(bell()) }]));
   const app = fakeApp(new Circuit({ numQubits: 2, columns: [] }));
   BrowserUICircuitLibrary(app);
   deepStrictEqual(app.entries.map((e) => e.label), ['Old']);
@@ -190,16 +191,16 @@ test('Ctrl+S after the circuit was replaced from outside asks for a name instead
   const app = epochApp(bell());
   const lib = BrowserUICircuitLibrary(app);
   env.prompts.push('Pair');
-  await lib.save();
+  await lib.saveSubcircuit();
   await lib.newCircuit();
   await openSaved(app, lib, 'Pair');
   strictEqual(el('doc-name').textContent, '— Pair');
   // An import / share link / AI build replaces the whole document.
   app.deserialize(Serializer.toJson(bell(3)));
   env.prompts.push('Other');
-  await lib.save();
+  await lib.saveSubcircuit();
   strictEqual(env.prompts.length, 0, 'the name prompt was consumed, so save() asked for a name');
-  const items = JSON.parse(env.storage.get('simqc-subcircuits-v1'));
+  const items = JSON.parse(env.storage.get('simqc.subcircuits.v1'));
   deepStrictEqual(items.map((it) => it.name).sort(), ['Other', 'Pair']);
   const pair = items.find((it) => it.name === 'Pair');
   strictEqual(JSON.parse(pair.circuit).numQubits, 2, 'Pair is untouched');
@@ -211,7 +212,7 @@ test('undoing back past the opened document detaches it from its library name', 
   app.historyReaches = () => app.reach;
   const lib = BrowserUICircuitLibrary(app);
   env.prompts.push('Pair');
-  await lib.save();
+  await lib.saveSubcircuit();
   await lib.newCircuit();
   await openSaved(app, lib, 'Pair');
   strictEqual(el('doc-name').textContent, '— Pair');
@@ -254,7 +255,7 @@ test('subcircuit edit reports its parent and restore puts the parent back', asyn
   const app = fakeApp(bell());
   const lib = BrowserUICircuitLibrary(app, { onOpened: (k, p) => opened.push([k, p]) });
   env.prompts.push('Pair');
-  await lib.save();
+  await lib.saveSubcircuit();
   app.circuit = bell(3);
   env.confirms.push(false); // discard the parent edits when opening Pair
   await lib.open('Pair');
@@ -276,7 +277,7 @@ test('restoring a parent after a child edit keeps its name and is not dirty', ()
   const box = new Gate({ subcircuit: 'S', target: 0, rowSpan: 2 });
   const parentCircuit = new Circuit({ numQubits: 2, columns: [new GateColumn({ gates: [box] })], subcircuits: { S: stale } });
   const fresh = new Circuit({ numQubits: 2, columns: [new GateColumn({ gates: [new Gate({ name: 'X', target: 0 })] })] });
-  env.storage.set('simqc-subcircuits-v1', JSON.stringify([
+  env.storage.set('simqc.subcircuits.v1', JSON.stringify([
     { name: 'S', circuit: Serializer.toJson(fresh) },
     { name: 'P', circuit: Serializer.toJson(parentCircuit) },
   ]));
@@ -285,4 +286,70 @@ test('restoring a parent after a child edit keeps its name and is not dirty', ()
   strictEqual(lib.restore({ name: 'P', json: Serializer.toJson(parentCircuit) }), true);
   strictEqual(lib.documentInfo().name, 'P');
   strictEqual(lib.documentInfo().dirty, false);
+});
+
+test('Save Circuit asks for a name once, stores a document (not a subcircuit) and later saves overwrite it', async () => {
+  const app = fakeApp(bell());
+  const lib = BrowserUICircuitLibrary(app);
+  env.prompts.push('Doc');
+  await lib.save();
+  deepStrictEqual(lib.listCircuits().map((c) => [c.name, c.qubits]), [['Doc', 2]]);
+  deepStrictEqual(app.entries, [], 'nothing is published to the Subcircuits palette');
+  strictEqual(el('doc-name').textContent, '— Doc');
+  ok(!lib.isDirty());
+  app.circuit = bell(3);
+  await lib.save();
+  strictEqual(env.prompts.length, 0, 'no second prompt');
+  deepStrictEqual(lib.listCircuits().map((c) => [c.name, c.qubits]), [['Doc', 3]]);
+});
+
+test('Save As always asks for a name and keeps both documents', async () => {
+  const app = fakeApp(bell());
+  const lib = BrowserUICircuitLibrary(app);
+  env.prompts.push('One');
+  await lib.save();
+  env.prompts.push('Two');
+  await lib.saveCircuitAs();
+  deepStrictEqual(lib.listCircuits().map((c) => c.name).sort(), ['One', 'Two']);
+  strictEqual(lib.currentName(), 'Two');
+});
+
+test('open, rename and delete a saved circuit; the list notifies listeners', async () => {
+  const app = fakeApp(bell());
+  const lib = BrowserUICircuitLibrary(app);
+  let changes = 0;
+  lib.onChange(() => { changes += 1; });
+  env.prompts.push('Doc');
+  await lib.save();
+  app.circuit = new Circuit({ numQubits: 1, columns: [new GateColumn({ gates: [new Gate({ name: 'H', target: 0 })] })] });
+  env.confirms.push(false); // discard the unsaved one-qubit circuit
+  strictEqual(await lib.openCircuit('Doc'), true);
+  strictEqual(app.circuit.numQubits, 2);
+  strictEqual(el('doc-name').textContent, '— Doc');
+  env.prompts.push('Renamed');
+  await lib.renameCircuit('Doc');
+  deepStrictEqual(lib.listCircuits().map((c) => c.name), ['Renamed']);
+  strictEqual(el('doc-name').textContent, '— Renamed');
+  env.confirms.push(true);
+  lib.deleteCircuit('Renamed');
+  deepStrictEqual(lib.listCircuits(), []);
+  ok(changes >= 3);
+  strictEqual(await lib.openCircuit('Gone'), false);
+});
+
+test('Save as Subcircuit publishes to the palette and lists it with its qubit count', async () => {
+  const app = fakeApp(bell(3));
+  const lib = BrowserUICircuitLibrary(app);
+  env.prompts.push('Sub');
+  await lib.saveSubcircuit();
+  deepStrictEqual(lib.listSubcircuits(), [{ name: 'Sub', qubits: 3 }]);
+  deepStrictEqual(lib.listCircuits(), []);
+});
+
+test('promptName resolves the typed name or null, for Group into Subcircuit', async () => {
+  const lib = BrowserUICircuitLibrary(fakeApp(bell()));
+  env.prompts.push('Grouped');
+  strictEqual(await lib.promptName('Group', 'Name', 'Group'), 'Grouped');
+  env.prompts.push(null);
+  strictEqual(await lib.promptName('Group', 'Name', 'Group'), null);
 });

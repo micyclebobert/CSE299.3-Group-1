@@ -87,7 +87,7 @@ export function DebugBar(rootEl, registry, app, { doc = document } = {}) {
     if (!info.available) return info;
     scrub.max = String(info.total);
     scrub.value = String(info.step);
-    label.textContent = `step ${info.step} / ${info.total}`;
+    label.textContent = info.label ?? `step ${info.step} / ${info.total}`;
     paused.textContent = info.paused ?? '';
     buttons.play.textContent = info.playing ? '⏸' : '▶';
     buttons.restart.disabled = info.atStart;

@@ -147,7 +147,7 @@ test('browser shell stylesheets use theme variables instead of ad-hoc hex colors
     strictEqual(found.length, 0, `${sheet} contains ad-hoc colors: ${found.join(', ')}`);
     for (const match of css.matchAll(/var\(--simqc-([a-z0-9-]+)/g)) {
       const name = `--simqc-${match[1]}`;
-      ok(name in themeCssVariables || /^--simqc-(font|space|radius)-/.test(name), `${sheet} references unknown variable: ${name}`);
+      ok(name in themeCssVariables || /^--simqc-(font|space|radius|focus-ring|resize)-/.test(name), `${sheet} references unknown variable: ${name}`);
     }
   }
 });
