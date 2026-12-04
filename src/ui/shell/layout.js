@@ -121,7 +121,7 @@ export function layout({ app, panelModel, renderInspector, onLayout }) {
 
   bindResize('resize-left-main', { regionId: 'left', axis: 'x', dimension: 'width', direction: 1, min: 120, max: 500, fallback: 260 });
   bindResize('resize-main-right', { regionId: 'right', axis: 'x', dimension: 'width', direction: -1, min: 120, max: 500, fallback: 260 });
-  bindResize('resize-main-bottom', { regionId: 'bottom', axis: 'y', dimension: 'height', direction: -1, min: 80, max: 300, fallback: 140 });
+  bindResize('resize-main-bottom', { regionId: 'bottom', axis: 'y', dimension: 'height', direction: -1, min: 80, max: 520, fallback: 260 });
 
   window.addEventListener('resize', () => { applyLayout(); });
   narrowMQ.addEventListener('change', () => { applyLayout(); });

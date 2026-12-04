@@ -11,6 +11,9 @@ const CORE_EXPORTS = [
   'createShell',
   'URLCodec',
   'theme',
+  'gateInfo',
+  'getGateInfo',
+  'gateDescriptions',
 ];
 
 // Discardable-leaf symbols are undefined when their leaf folder is deleted

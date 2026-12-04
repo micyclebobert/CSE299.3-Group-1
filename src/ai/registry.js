@@ -18,6 +18,7 @@ const AI_MODULES = [
   'AIBuilderUI',
   'IOAnalyzerUI',
   'Cache',
+  'OllamaStatus',
 ];
 
 // A deleted leaf rejects with ERR_MODULE_NOT_FOUND in Node and a code-less TypeError

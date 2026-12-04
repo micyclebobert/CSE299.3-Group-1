@@ -47,6 +47,7 @@ export const AppControllerDebugger = {
       clearInterval(this._playInterval);
       this._playInterval = null;
       this._status('Paused.');
+      this.notify();
       return;
     }
     const stepMs = 400;
@@ -55,22 +56,26 @@ export const AppControllerDebugger = {
         clearInterval(this._playInterval);
         this._playInterval = null;
         this._status('Playback reached end.');
+        this.notify();
         return;
       }
+      this._lastHit = null;
       this._debugger.next();
-      const hit = this._debugger.getBreakpointManager().checkBreakpoints(this._debugger.getCurrentStep());
-      if (hit !== null) {
+      if (this._reportPause()) {
         clearInterval(this._playInterval);
         this._playInterval = null;
-        this._status(`Paused at breakpoint (step ${this._debugger.getCurrentStep()}).`);
       }
       this.notify();
     }, stepMs);
     this._status('Playing...');
+    this.notify();
   },
+  // Runs to the next breakpoint, or to the end when none is set (F5 / "continue").
   runToBreakpoint() {
     if (!this._debugger) return;
+    this._lastHit = null;
     this._batched(() => this._debugger.runToBreakpoint());
+    this._reportPause();
     this.notify();
   },
   runToPreviousBreakpoint() {
@@ -88,6 +93,7 @@ export const AppControllerDebugger = {
   },
   addBreakpoint(col) {
     if (!this._debugger || !this._validBreakpointCol(col)) { this._status(`Invalid breakpoint step ${col}.`); return false; }
+    this._bpModel().disabledSteps.delete(col);
     try { return this._debugger.addColumnBreakpoint(col); } catch (err) { this._status(`Invalid breakpoint step ${col}: ${err.message}`); return false; }
   },
   removeBreakpoint(col) {
@@ -96,6 +102,7 @@ export const AppControllerDebugger = {
   },
   toggleBreakpoint(col) {
     if (!this._debugger || !this._validBreakpointCol(col)) { this._status(`Invalid breakpoint step ${col}.`); return false; }
+    this._bpModel().disabledSteps.delete(col);
     try { return this._debugger.toggleColumnBreakpoint(col); } catch (err) { this._status(`Invalid breakpoint step ${col}: ${err.message}`); return false; }
   },
   // Breakpoints are step indices; the ruler works in editor columns. A column's breakpoint sits on the
@@ -112,7 +119,6 @@ export const AppControllerDebugger = {
     }
     return this.addBreakpoint(steps[0]);
   },
-  clearAllBreakpoints() { if (this._debugger) this._debugger.clearAllBreakpoints(); },
   getBreakpoints() { return this._debugger?.getColumnBreakpoints() ?? []; },
   getBreakpointsWithStatus() {
     const step = this.getDebuggerStep();
@@ -134,35 +140,6 @@ export const AppControllerDebugger = {
   getStepBreakpoints() { return this._debugger?.getStepBreakpoints() ?? []; },
   hasStepBreakpoint(step) { return this._debugger?.hasStepBreakpoint(step) ?? false; },
 
-  // ------------------------------------------------------------------
-  // Predicate breakpoints (V-10)
-  // ------------------------------------------------------------------
-  addPredicateBreakpoint(id, predicate) {
-    if (!this._debugger) { this._status('Debugger not available.'); return false; }
-    try { return this._debugger.addPredicateBreakpoint(id, predicate); } catch (err) { this._status(`Predicate breakpoint error: ${err.message}`); return false; }
-  },
-  removePredicateBreakpoint(id) {
-    if (!this._debugger) { this._status('Debugger not available.'); return false; }
-    return this._debugger.removePredicateBreakpoint(id);
-  },
-  togglePredicateBreakpoint(id) {
-    if (!this._debugger) { this._status('Debugger not available.'); return false; }
-    const enabled = this._debugger.isPredicateBreakpointEnabled(id);
-    return this._debugger.setPredicateBreakpointEnabled(id, !enabled);
-  },
-  setPredicateBreakpointEnabled(id, enabled) {
-    if (!this._debugger) { this._status('Debugger not available.'); return false; }
-    return this._debugger.setPredicateBreakpointEnabled(id, Boolean(enabled));
-  },
-  isPredicateBreakpointEnabled(id) {
-    return this._debugger?.isPredicateBreakpointEnabled(id) ?? false;
-  },
-  getPredicateBreakpointIds() {
-    return this._debugger?.getPredicateBreakpointIds() ?? [];
-  },
-  clearPredicateBreakpoints() {
-    if (this._debugger) this._debugger.clearPredicateBreakpoints();
-  },
   getDebuggerStep() { return this._debuggerUI?.getCurrentStep() ?? 0; },
   getDebuggerTotal() { return this._debuggerUI?.getTotalSteps() ?? 0; },
   isDebuggerAtStart() { return this._debuggerUI?.isAtStart() ?? true; },
@@ -179,6 +156,37 @@ export const AppControllerDebugger = {
       if (Number.isInteger(column) && !out.includes(column)) out.push(column);
     }
     return out;
+  },
+  // Number of top-level columns fully executed at the current step (0..columns): the playhead sits in
+  // the gap after that many columns. Steps inside a subcircuit box have not completed its column yet,
+  // and at the final step every column (even trailing empty ones) counts as done.
+  getPlayheadBoundary() {
+    const trace = this._stepTrace;
+    const map = this._columnOfStep;
+    if (!trace || !map || !this._currentCircuit) return 0;
+    const step = trace.step;
+    if (step <= 0) return 0;
+    if (step >= map.length) return this._currentCircuit.columns.length;
+    return map[step] === map[step - 1] ? map[step] : map[step - 1] + 1;
+  },
+  // Step count whose state is "after column": every step belonging to columns 0..column has run.
+  stepAfterColumn(column) {
+    const map = this._columnOfStep ?? [];
+    let steps = 0;
+    while (steps < map.length && map[steps] <= column) steps += 1;
+    return steps;
+  },
+  seekAfterColumn(column) {
+    if (!this._stepTrace || !Number.isInteger(column) || column < 0) return false;
+    this.seek(this.stepAfterColumn(column));
+    return true;
+  },
+  // Ruler hover column (shows the ghost breakpoint dot); null when the pointer is elsewhere.
+  setRulerHover(column) { this._rulerHover = Number.isInteger(column) ? column : null; },
+  getRulerHover() { return this._rulerHover ?? null; },
+  // Debugger/ruler/ribbon overlay state shared by notify() and draw().
+  playheadPayload() {
+    return { playheadBoundary: this.getPlayheadBoundary(), rulerHover: this.getRulerHover(), ribbon: this.getRibbon() };
   },
   getCurrentVirtualColumn() {
     if (!this._stepTrace) return 0;

@@ -10,6 +10,8 @@
 import { Circuit } from '../circuit/Circuit.js';
 import { Gate } from '../circuit/GateColumn.js';
 import { GateColumn } from '../circuit/GateColumn.js';
+import { nearestFreeRows } from './freeRows.js';
+import { rewireGate } from './rewireGate.js';
 
 export const PHASE_IDLE = 'idle';
 export const PHASE_PICKED = 'picked';
@@ -215,27 +217,17 @@ export class Interaction {
     }
     usedRows.add(row);
 
-    const freeRows = [];
-    for (let r = 0; r < circuit.numQubits; r++) {
-      if (!usedRows.has(r)) {
-        freeRows.push(r);
-      }
-    }
-
     const totalExtra = controlCount + (needsTarget2 ? 1 : 0);
-    if (freeRows.length < totalExtra) {
+    const extraRows = nearestFreeRows(circuit.numQubits, usedRows, row, totalExtra);
+    if (extraRows.length < totalExtra) {
       return { circuit: null, column, row, gateEntry, conflict: true, reason: 'insufficient free rows' };
     }
 
     const controls = [];
-    let freeIndex = 0;
     for (let i = 0; i < controlCount; i++) {
-      controls.push({ row: freeRows[freeIndex++], on: !(Array.isArray(gateEntry.controlOn) && gateEntry.controlOn[i] === false) });
+      controls.push({ row: extraRows[i], on: !(Array.isArray(gateEntry.controlOn) && gateEntry.controlOn[i] === false) });
     }
-    let target2 = undefined;
-    if (needsTarget2) {
-      target2 = freeRows[freeIndex++];
-    }
+    const target2 = needsTarget2 ? extraRows[controlCount] : undefined;
 
     const gate = new Gate({
       name: gateEntry.name,
@@ -383,6 +375,10 @@ export class Interaction {
       return afterDelete;
     }
 
+    const rewired = selected.gate.subcircuit === undefined && !gateEntry.subcircuit
+      ? rewireGate(selected.gate, gateEntry, usedRowsOf(afterDelete.circuit.columns[column] ?? null))
+      : null;
+    if (rewired) return { circuit: insertGate(afterDelete.circuit, column, rewired), column, row, gateEntry, conflict: false };
     return this._placeGate(afterDelete.circuit, gateEntry, column, row);
   }
 }

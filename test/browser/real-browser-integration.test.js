@@ -10,9 +10,9 @@ const SELECTORS = [
   '#gate-palette', '#circuit', '#tab-strip', '#panel-left', '#panel-main',
   '#panel-right', '#panel-bottom', '#btn-simulate', '#btn-reset', '#btn-undo',
   '#btn-redo', '#btn-copy', '#btn-import', '#btn-export', '#btn-share',
-  '#code-view', '#ai-output', '#ai-prompt', '#builder-output', '#io-input-row',
-  '#io-output-row', '#io-output', '#shots-input', '#btn-sample',
-  '[data-tab="debugger"]', '#tab-debugger', '#inspector-content', '#status',
+  '#code-view', '#insights-root',
+  '#shots-input', '#btn-sample',
+  '#inspector-content', '#status',
 ];
 
 function waitForDebuggingPort(port, timeoutMs = 30000) {

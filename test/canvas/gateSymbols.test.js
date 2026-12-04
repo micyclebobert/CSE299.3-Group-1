@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strictEqual, ok } from 'node:assert';
-import { gateSymbol, hasSpecialSymbol, GATE_SYMBOLS } from '../../src/canvas/gateSymbols.js';
+import { gateSymbol, hasSpecialSymbol, paletteGlyph, GATE_SYMBOLS } from '../../src/canvas/gateSymbols.js';
 
 test('gateSymbol returns the special glyph for symbol gates', () => {
   strictEqual(gateSymbol('CNOT'), '\u2295');
@@ -23,4 +23,11 @@ test('hasSpecialSymbol mirrors gateSymbol presence', () => {
   }
   ok(!hasSpecialSymbol('H'));
   ok(!hasSpecialSymbol('unknown'));
+});
+test('paletteGlyph shows controls as dots and is null for boxed gates', () => {
+  strictEqual(paletteGlyph('CNOT'), '⊕');
+  strictEqual(paletteGlyph('CZ'), '●Z');
+  strictEqual(paletteGlyph('SWAP'), '×');
+  strictEqual(paletteGlyph('Toffoli'), '●●⊕');
+  strictEqual(paletteGlyph('H'), null);
 });

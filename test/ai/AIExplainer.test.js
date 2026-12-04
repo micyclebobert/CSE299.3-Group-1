@@ -89,6 +89,18 @@ describe('AIExplainer', () => {
     assert.equal(body.model, 'qwen2.5-coder:7b');
   });
 
+  it('strict mode rethrows instead of returning the template', async () => {
+    mockFetch(new Error('connection refused'));
+    await assert.rejects(() => new AIExplainer().explain(instructions, summaries, 2, { strict: true }), /connection refused/);
+  });
+
+  it('buildPrompt exposes the prompt explain() sends', async () => {
+    const fetchMock = mockFetch(okResponse('ok'));
+    await new AIExplainer().explain(instructions, summaries, 2);
+    const sent = JSON.parse(fetchMock.callArgs().init.body).messages[0].content;
+    assert.equal(AIExplainer.buildPrompt(instructions, summaries, 2), sent);
+  });
+
   it('falls back to template when fetch throws', async () => {
     mockFetch(new Error('connection refused'));
     const explainer = new AIExplainer();
@@ -99,6 +111,14 @@ describe('AIExplainer', () => {
     assert.ok(result.includes('Total instructions: 2'));
     assert.ok(result.includes('apply Hadamard (creates superposition) on qubit row 0'));
     assert.ok(result.includes('apply controlled-NOT (entangles two qubits) on qubit row 1 controlled on row 0'));
+  });
+
+  it('uses injected gate descriptions in the template fallback', async () => {
+    mockFetch(new Error('connection refused'));
+    const explainer = new AIExplainer();
+    const result = await explainer.explain(instructions, summaries, 2, { gateDescriptions: { H: 'INJECTED-H' } });
+    assert.ok(result.includes('apply INJECTED-H on qubit row 0'));
+    assert.ok(result.includes('apply CNOT gate on qubit row 1'));
   });
 
   it('falls back to template when Ollama returns non-ok', async () => {

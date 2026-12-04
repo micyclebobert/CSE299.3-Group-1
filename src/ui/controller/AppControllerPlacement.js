@@ -134,6 +134,13 @@ export const AppControllerPlacement = {
     }
     const built = build(gate, columnUsedRows(check.columnObj));
     if (built.conflict) { this._status(built.reason); return built; }
+    // CNOT / CZ / Toffoli / Cu1 / SWAP need an exact control count in the simulator: polarity and moves are fine, add / remove is not.
+    const entry = this.findEntry(gate.name) ?? {};
+    const fixedCount = (entry.controls ?? 0) > 0 || entry.target2 === true;
+    if (fixedCount && built.controls.length !== gate.controls.length) {
+      this._status(`${gate.name} needs exactly ${gate.controls.length} control${gate.controls.length === 1 ? '' : 's'}; move one or flip it to an anti-control, but do not add or remove one.`);
+      return { conflict: true, reason: 'fixed-control-count' };
+    }
     const next = new Gate({ name: gate.name, target: gate.target, target2: gate.target2, thetaRad: gate.thetaRad, controls: built.controls });
     this._setCircuit(this._withColumnReplaced(column, this._rebuildColumn(check.columnObj, gate, next)));
     this._status(message);
@@ -210,8 +217,9 @@ export const AppControllerPlacement = {
   moveGate(column, row, newColumn, newRow) {
     const circuit = this._currentCircuit;
     const n = circuit.numQubits;
-    for (const [c, r] of [[column, row], [newColumn, newRow]]) {
-      if (!Number.isInteger(c) || c < 0 || c >= circuit.columns.length || !Number.isInteger(r) || r < 0 || r >= n) {
+    // The source must exist; the destination may be an empty column past the end (the canvas shows spare columns).
+    for (const [c, r, isSource] of [[column, row, true], [newColumn, newRow, false]]) {
+      if (!Number.isInteger(c) || c < 0 || (isSource && c >= circuit.columns.length) || !Number.isInteger(r) || r < 0 || r >= n) {
         this._status(`Invalid move coordinates column=${c} row=${r}.`);
         return { conflict: true, reason: 'coordinate out of range' };
       }

@@ -104,7 +104,7 @@ test('debugger: getTimelineMax returns schedule length', () => {
   strictEqual(app.getTimelineMax(), 2);
 });
 
-test('debugger: breakpoints preserved/dropped across circuit edit', () => {
+test('debugger: breakpoints survive edits but not whole-document replacement', () => {
   const { app } = buildApp();
   app.placeGateAt(0, 0, 'H');
   app.addBreakpoint(0);
@@ -114,9 +114,7 @@ test('debugger: breakpoints preserved/dropped across circuit edit', () => {
   ok(app.hasBreakpoint(0));
   ok(app.hasBreakpoint(1));
   app.resetCircuit(2);
-  strictEqual(app.hasBreakpoint(0), true);
-  strictEqual(app.hasBreakpoint(1), false);
-  strictEqual(app.getBreakpoints().length, 1);
+  strictEqual(app.getBreakpoints().length, 0);
 });
 
 test('debugger: getBreakpointsWithStatus active flag', () => {
@@ -168,34 +166,6 @@ test('debugger: runToBreakpoint stops at the breakpoint and then passes it', () 
   strictEqual(app.getDebuggerStep(), 1);
   app.runToBreakpoint();
   strictEqual(app.getDebuggerStep(), app.getDebuggerTotal());
-});
-
-test('debugger: predicate breakpoint controls work through the controller', () => {
-  const { app } = buildApp();
-  app.placeGateAt(0, 0, 'H');
-  strictEqual(app.addPredicateBreakpoint('p1', () => false), true);
-  deepStrictEqual(app.getPredicateBreakpointIds(), ['p1']);
-  strictEqual(app.isPredicateBreakpointEnabled('p1'), true);
-  strictEqual(app.setPredicateBreakpointEnabled('p1', false), true);
-  strictEqual(app.isPredicateBreakpointEnabled('p1'), false);
-  strictEqual(app.togglePredicateBreakpoint('p1'), true);
-  app.clearPredicateBreakpoints();
-  deepStrictEqual(app.getPredicateBreakpointIds(), []);
-});
-
-test('debugger: predicate breakpoints and their enabled state survive a circuit edit; playback stops', () => {
-  const { app } = buildApp();
-  app.placeGateAt(0, 0, 'H');
-  app.addPredicateBreakpoint('keep', () => false);
-  app.addPredicateBreakpoint('off', () => false);
-  app.setPredicateBreakpointEnabled('off', false);
-  app.playPause();
-  ok(app._playInterval, 'playback started');
-  app.placeGateAt(1, 0, 'X');
-  strictEqual(app._playInterval, null, 'editing stops playback of the old circuit');
-  deepStrictEqual(app.getPredicateBreakpointIds().sort(), ['keep', 'off']);
-  strictEqual(app.isPredicateBreakpointEnabled('keep'), true);
-  strictEqual(app.isPredicateBreakpointEnabled('off'), false);
 });
 
 test('breakpoint columns follow editor columns, not step indices', () => {

@@ -98,7 +98,7 @@ test('renderShots draws one bar per basis state with integer counts and ket labe
     strictEqual(texts.filter((t) => t === '50').length, 2, 'two bars with actual count 50');
     strictEqual(texts.filter((t) => t === '0').length, 2, 'two bars with zero count 0');
     ok(texts.includes('Shot histogram (100 shots)'), 'truthful empirical label');
-    strictEqual(canvas.height, 220 * 2, 'canvas height scaled by device pixel ratio');
+    strictEqual(canvas.height, 190 * 2, 'canvas height scaled by device pixel ratio');
     const n = 4;
     const barW = Math.max(12, Math.floor((400 + 6) / n) - 6);
     const totalW = Math.max(400, n * (barW + 6) - 6);
@@ -124,7 +124,7 @@ test('renderShots uses default dpr of 1 when window.devicePixelRatio is absent',
     const view = initInspectorHistogramView(app, containerEl);
     view.renderShots();
     strictEqual(canvas.width, 400, 'bars exactly fill the 400px default width');
-    strictEqual(canvas.height, 220, 'canvas height is 220px');
+    strictEqual(canvas.height, 190, 'canvas height is 190px');
     strictEqual(rects.length, 2, 'every basis state rendered including zero-count');
     ok(texts.filter((t) => t === '0').length === 1, 'zero-count outcome rendered');
   } finally {

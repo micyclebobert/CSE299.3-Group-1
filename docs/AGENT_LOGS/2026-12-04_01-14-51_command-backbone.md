@@ -1,0 +1,5 @@
+Title: Phase 1 step 3 - command registry, keybinding dispatcher and command palette
+
+Summary:
+Added src/ui/commands/ (CommandRegistry, keybindings, CommandPalette, registerAppCommands, commandButtons) with mirrored tests in test/ui/commands/.
+Every toolbar and keyboard action is now a registered command (circuit, edit, view/zoom, panel and tab toggles, theme, debugger step/back/play, file/share, AI). One document keydown dispatcher replaces the handlers in placementView.js, BrowserUICanvas.js, browserApp.js (undo/redo, Escape) and BrowserUICircuitLibrary.js (Ctrl+S). placementView now returns moveCursor/deleteSelected/placeArmed/cancel; BrowserUICanvas additionally returns zoomIn/zoomOut/zoomReset/disarm. Toolbar buttons get tooltips with the shortcut from the registry and Simulate/Rewind/rows/cols/clear/undo/redo clicks route through commands. Palette opens with Ctrl+Shift+P and F1. New shortcuts: Ctrl+Enter simulate, F10 step, Shift+F10 step back, F8 play/pause. Palette styles added to shell.css using tokens only.

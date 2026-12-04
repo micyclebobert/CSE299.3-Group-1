@@ -46,10 +46,21 @@ export const AppControllerInspector = {
   // Per-row readouts ({p1, bloch, entropy}) after `step` steps (default: the current step); null when the
   // inspector leaf is absent, readouts are deferred (large circuits) or the step is not available.
   readoutsAt(step = this._stepTrace ? this._stepTrace.step : 0) {
-    if (!this._readouts || !this.heavyReadoutsEnabled()) return null;
-    return this._readouts.readoutsAt(step);
+    if (!this._inspector || !this._inspector.readouts || !this.heavyReadoutsEnabled()) return null;
+    return this._inspector.readouts.readoutsAt(step);
   },
   currentReadouts() { return this.readoutsAt(); },
+  // Basis state picked in the State panel: its 1-bits are marked on the canvas rows and a Details card shows it.
+  getHighlightBasis() {
+    const i = this._highlightBasis;
+    return Number.isInteger(i) && this._currentCircuit && i >= 0 && i < 2 ** this._currentCircuit.numQubits ? i : null;
+  },
+  setHighlightBasis(index) {
+    this._highlightBasis = Number.isInteger(index) ? index : null;
+    if (this.getHighlightBasis() !== null) { this._selectedColumn = null; this._selectedRow = null; this._multi = null; }
+    this.draw();
+    this._emitChange();
+  },
   draw() {
     if (!this._currentCircuit || !this._renderCbs.length) return;
     const gammas = this.purityGammas();
@@ -62,7 +73,9 @@ export const AppControllerInspector = {
       currentVirtualColumn: this.getCurrentVirtualColumn(),
       breakpoints: this.getBreakpointColumns(),
       hoverCell: this._hoverCell,
+      highlightBasis: this.getHighlightBasis(),
       ...this.selectionPayload(),
+      ...this.playheadPayload(),
       scale: this._viewScale,
       pointer: this._pointer ? { ...this._pointer } : { x: 0, y: 0 },
     };

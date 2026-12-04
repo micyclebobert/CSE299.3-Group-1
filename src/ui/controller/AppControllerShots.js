@@ -5,7 +5,10 @@
 // =============================================================================
 
 import { StateVector } from '../../core/StateVector.js';
-import { sampleHistogram } from '../../measurement/measurement.js';
+import { sampleHistogram, collapse } from '../../measurement/measurement.js';
+import { ketLabel } from '../details/ketLabel.js';
+
+const MEASURE_LOG_MAX = 10;
 
 export const AppControllerShots = {
   MAX_SHOTS: 100000,
@@ -21,11 +24,12 @@ export const AppControllerShots = {
     this.notify();
   },
   getSampleEpoch() { return this._sampleEpoch ?? 0; },
-  // Explicit Sample click: draw fresh samples even for an unchanged (circuit, step, shots).
+  // Explicit Sample click: draw fresh samples at the current debugger step, even for an unchanged
+  // (circuit, step, shots). The step is left where it is.
   resample() {
     this._sampleEpoch = (this._sampleEpoch ?? 0) + 1;
     this._shotCache = null;
-    this.simulate();
+    this.notify();
   },
   // Samples are cached per (trace, step, shots) so re-rendering a tab does not resample.
   sampleShots() {
@@ -37,7 +41,7 @@ export const AppControllerShots = {
     this._shotCache = { trace, step: trace.step, shots: this._shots, hist };
     return hist;
   },
-  _sampleShotsUncached(trace) {
+  _cloneCurrentState(trace) {
     const state = new StateVector(trace.numQubits);
     const size = trace.size;
     const re = state.getRawRe();
@@ -46,6 +50,23 @@ export const AppControllerShots = {
       re[i] = trace.currentState.getRe(i);
       im[i] = trace.currentState.getIm(i);
     }
-    return sampleHistogram(state, this._shots);
+    return state;
   },
+  _sampleShotsUncached(trace) {
+    return sampleHistogram(this._cloneCurrentState(trace), this._shots);
+  },
+  // One projective measurement at the current step. The collapse happens on a clone, so the trace
+  // state shown elsewhere is untouched. The last MEASURE_LOG_MAX outcomes are kept (newest first)
+  // for the current trace only.
+  measureOnce() {
+    const trace = this._stepTrace;
+    if (!trace) return null;
+    if (this._measureTrace !== trace) { this._measureTrace = trace; this._measureLog = []; }
+    const index = collapse(this._cloneCurrentState(trace));
+    const entry = { index, step: trace.step, label: ketLabel(index, trace.numQubits) };
+    this._measureLog = [entry, ...this._measureLog].slice(0, MEASURE_LOG_MAX);
+    this.notify();
+    return entry;
+  },
+  getMeasureLog() { return this._measureTrace && this._measureTrace === this._stepTrace ? this._measureLog : []; },
 };

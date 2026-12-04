@@ -1,104 +1,89 @@
 import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
-import { readFileSync } from 'node:fs';
-import { initInspectorStateView, entropyColor, fmt } from '../../../src/ui/panel/inspectorStateView.js';
+import { initInspectorStateView } from '../../../src/ui/panel/inspectorStateView.js';
+import { makeEl, fakeDoc, textOf, byClass } from '../../helpers/fakeDom.js';
 
-function source() {
-  return readFileSync(new URL('../../../src/ui/panel/inspectorStateView.js', import.meta.url), 'utf8');
+const doc = fakeDoc();
+const amp = (re, im) => ({ re, im, prob: re * re + im * im });
+
+function appWith(amps, extra = {}) {
+  const n = Math.log2(amps.length);
+  const calls = [];
+  const app = {
+    numQubits: n, amplitudes: () => amps, densityMatrix: () => ({ rho00: 0.5, rho11: 0.5, re01: 0.5, im01: 0 }),
+    setHighlightBasis: (i) => { calls.push(i); app._basis = i; }, getHighlightBasis: () => app._basis ?? null, _basis: null, ...extra,
+  };
+  return { app, calls };
 }
 
-test('inspector-state-view imports theme from ../style/theme.js', () => {
-  ok(/^import \{ getActiveTheme \} from '\.\.\/style\/theme\.js';$/m.test(source()), 'inspector-state-view.js must import theme from ../style/theme.js');
+const bell = [amp(Math.SQRT1_2, 0), amp(0, 0), amp(0, 0), amp(0, Math.SQRT1_2)];
+
+test('one table lists populated kets without a star prefix, with bars, discs and probability', () => {
+  const { app } = appWith(bell);
+  const root = makeEl('div');
+  initInspectorStateView(app, root, { doc }).renderState();
+  const rows = byClass(root, 'state-row').filter((r) => !r.className.includes('state-head'));
+  strictEqual(rows.length, 2, 'the two ~0 states are hidden by default');
+  const text = textOf(rows[0]);
+  ok(text.includes('|00⟩') && !text.includes('★'), 'big-endian ket, no star');
+  ok(text.includes('50.00%') && text.includes('1/√2'));
+  strictEqual(byClass(rows[1], 'phase-disc').length, 1);
+  ok(textOf(rows[1]).includes('π/2'), 'phase as a pi fraction');
+  ok(textOf(root).includes('q0 is the top row'), 'bit-order legend chip');
+  strictEqual(root.all('canvas').length, 0, 'no separate chart canvas');
+  strictEqual(byClass(root, 'state-table').length, 1);
 });
 
-test('inspector-state-view exports renderState, renderAmplitudes, renderProbabilities', () => {
-  const src = source();
-  ok(/^export function initInspectorStateView\(/m.test(source()), 'must export initInspectorStateView');
-  ok(/return \{ renderState, renderAmplitudes, renderProbabilities \};/.test(src), 'must return renderState, renderAmplitudes, renderProbabilities');
+test('clicking a row picks its basis state and clicking again clears it', () => {
+  const { app, calls } = appWith(bell);
+  const root = makeEl('div');
+  initInspectorStateView(app, root, { doc }).renderState();
+  const row = () => byClass(root, 'state-row').filter((r) => !r.className.includes('state-head'))[1];
+  row().handlers.click[0]();
+  strictEqual(calls[0], 3);
+  ok(row().className.includes('selected'));
+  row().handlers.click[0]();
+  strictEqual(calls[1], null);
 });
 
-test('entropyColor maps linear entropy to rgb', () => {
-  strictEqual(entropyColor(0), 'rgb(0,230,164)', 'pure state is green');
-  strictEqual(entropyColor(0.5), 'rgb(215,186,125)', 'maximally entangled is amber');
-  strictEqual(entropyColor(0.25), 'rgb(108,208,145)', 'mid entropy interpolates');
+test('hide-~0 off, search and sort controls rebuild the table', () => {
+  const { app } = appWith(bell);
+  const root = makeEl('div');
+  initInspectorStateView(app, root, { doc }).renderState();
+  const count = () => byClass(root, 'state-row').length - 1;
+  const bar = byClass(root, 'state-controls')[0];
+  const [hide] = bar.all('input');
+  hide.checked = false;
+  hide.handlers.change[0]();
+  strictEqual(count(), 4);
+  const search = byClass(root, 'state-search')[0];
+  search.value = '11';
+  search.handlers.input[0]();
+  strictEqual(count(), 1);
+  const toggle = bar.all('button')[0];
+  toggle.handlers.click[0]();
+  strictEqual(toggle.textContent, 'Decimals');
+  ok(textOf(root).includes('0.0000 + 0.7071i'));
 });
 
-test('fmt formats to three decimals', () => {
-  strictEqual(fmt(1.2346), '1.235');
-  strictEqual(fmt(0), '0.000');
-  strictEqual(fmt(2.5), '2.500');
+test('density matrices sit in a collapsible Advanced section; heavy readouts can be deferred', () => {
+  const { app } = appWith(bell);
+  const root = makeEl('div');
+  initInspectorStateView(app, root, { doc }).renderState();
+  const adv = byClass(root, 'state-advanced')[0];
+  strictEqual(adv.tagName, 'details');
+  ok(textOf(adv).includes('Advanced') && textOf(adv).includes('q1'));
+  let enabled = 0;
+  const { app: big } = appWith(bell, { heavyReadoutsEnabled: () => false, enableHeavyReadouts: () => { enabled += 1; } });
+  const r2 = makeEl('div');
+  initInspectorStateView(big, r2, { doc }).renderState();
+  r2.all('button').find((b) => b.textContent === 'Compute now').handlers.click[0]();
+  strictEqual(enabled, 1);
 });
 
-test('renderState composites amplitudes and probabilities tables', () => {
-  const app = {
-    amplitudes: () => [{ re: 1, im: 0, prob: 1 }],
-    ketLabels: () => ['|0>'],
-    probabilities: () => [1],
-  };
-  const inspectorEl = { innerHTML: '' };
-  const view = initInspectorStateView(app, inspectorEl);
-  view.renderState();
-  ok(inspectorEl.innerHTML.includes('<table'), 'renders tables into inspectorEl');
-  ok(inspectorEl.innerHTML.includes('★|0>'), 'includes formatted state label');
-  const amps = view.renderAmplitudes();
-  const probs = view.renderProbabilities();
-  ok(typeof amps === 'string' && amps.includes('<table'), 'renderAmplitudes returns table html');
-  ok(typeof probs === 'string' && probs.includes('<table'), 'renderProbabilities returns table html');
-});
-
-test('renderAmplitudes includes Phase column', () => {
-  const app = {
-    amplitudes: () => [{ re: 1, im: 0, prob: 1 }, { re: 0, im: 1, prob: 1 }],
-    ketLabels: () => ['|0>', '|1>'],
-  };
-  const container = { innerHTML: '' };
-  const view = initInspectorStateView(app, container);
-  const html = view.renderAmplitudes();
-  ok(html.includes('<th style="text-align:right;padding:2px;">Phase</th>'), 'Phase column header present');
-  ok(html.includes('rad'), 'phase values include rad unit');
-  ok(html.includes('0.000rad'), 'zero phase formatted');
-  ok(html.includes('1.571rad'), 'pi/2 phase formatted');
-});
-
-test('renderState creates chart canvas in container', () => {
-  const app = {
-    amplitudes: () => [{ re: 1, im: 0, prob: 1 }],
-    ketLabels: () => ['|0>'],
-    probabilities: () => [1],
-  };
-  const container = { innerHTML: '' };
-  const view = initInspectorStateView(app, container);
-  view.renderState();
-  ok(container.innerHTML.includes('<canvas'), 'chart canvas markup present in container');
-  ok(container.innerHTML.includes('id="simqc-state-vector-chart"'), 'chart canvas id present');
-});
-
-test('renderState renders amplitudes table, probabilities table and chart', () => {
-  const app = {
-    amplitudes: () => [{ re: 1, im: 0, prob: 1 }],
-    ketLabels: () => ['|0>'],
-    probabilities: () => [1],
-  };
-  const container = { innerHTML: '' };
-  const view = initInspectorStateView(app, container);
-  view.renderState();
-  ok(container.innerHTML.includes('<table'), 'renders tables');
-  ok(container.innerHTML.includes('Probability'), 'probability column present');
-  ok(container.innerHTML.includes('<canvas'), 'chart canvas present');
-  ok(container.innerHTML.includes('Phase'), 'phase column present');
-});
-
-test('state tables list at most 16 rows ranked by probability and note the remainder', () => {
-  const count = 40;
-  const amps = Array.from({ length: count }, (_, i) => ({ index: i, re: 0, im: 0, prob: (i + 1) / 820 }));
-  const app = {
-    amplitudes: () => amps,
-    ketLabels: () => amps.map((_, i) => `|${i}>`),
-  };
-  const view = initInspectorStateView(app, { innerHTML: '' });
-  const html = view.renderAmplitudes();
-  strictEqual((html.match(/★/g) || []).length, 16);
-  ok(html.indexOf('★|39>') < html.indexOf('★|38>'), 'highest probability first');
-  ok(html.includes('24 more'), 'remainder noted');
-  ok(!html.includes('</th></th>'), 'no stray closing tag');
+test('without an inspector source the table says readouts are unavailable', () => {
+  const root = makeEl('div');
+  initInspectorStateView({ numQubits: 2, densityMatrix: () => ({ rho00: 1, rho11: 0, re01: 0, im01: 0 }), setHighlightBasis() {}, getHighlightBasis: () => null }, root, { doc }).renderState();
+  ok(textOf(root).includes('State readouts unavailable (inspector module not loaded)'));
+  ok(!textOf(root).includes('No basis states match'));
 });

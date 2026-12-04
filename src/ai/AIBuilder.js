@@ -172,8 +172,13 @@ function buildBuildPrompt(prompt, numQubits) {
     'You are a quantum circuit author. Output ONLY canonical SimQC v1 JSON ' +
     '(no markdown fences, no prose) for the following request on ' +
     numQubits +
-    ' qubit rows (little-endian: row 0 is LSB). Use gate IDs: H, X, Y, Z, ' +
-    'CNOT, Rx, Ry, Rz. Angles use thetaRad in radians. Controls use ' +
+    ' qubit rows (little-endian: row 0 is LSB). Use only these gate IDs: ' +
+    'I, H, X, Y, Z, S, T (single-qubit, "target" only); ' +
+    'Rx, Ry, Rz (single-qubit rotation, need "thetaRad"); ' +
+    'CNOT (target + 1 control), CZ (target + 1 control), ' +
+    'Toffoli (target + 2 controls), SWAP (target and target2, no controls), ' +
+    'Cu1 (controlled phase: target + 1 control + "thetaRad"). ' +
+    'Angles use thetaRad in radians. Controls use ' +
     '{row, on}. Valid schema keys: gate, target, target2, thetaRad, controls. ' +
     `Request: "${prompt}".\n` +
     'Example output: {\n' +

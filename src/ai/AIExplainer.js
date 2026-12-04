@@ -13,22 +13,11 @@ const OLLAMA_CHAT_ENDPOINT = `${OLLAMA_BASE}/api/chat`;
 
 import { Cache } from './Cache.js';
 
-// Gate blurbs used by the deterministic fallback explanation.
-const GATE_DESCRIPTIONS = {
-  I: 'identity (no change)',
-  X: 'Pauli-X bit flip',
-  Y: 'Pauli-Y bit and phase flip',
-  Z: 'Pauli-Z phase flip',
+// Minimal standalone fallback; main.js injects the full descriptions map (options.gateDescriptions).
+const FALLBACK_DESCRIPTIONS = {
   H: 'Hadamard (creates superposition)',
-  S: 'phase gate (adds 90-degree phase)',
-  T: 'T gate (adds 45-degree phase)',
-  Rx: 'X-axis rotation',
-  Ry: 'Y-axis rotation',
-  Rz: 'Z-axis rotation',
+  X: 'Pauli-X bit flip',
   CNOT: 'controlled-NOT (entangles two qubits)',
-  CZ: 'controlled-Z (conditional phase flip)',
-  SWAP: 'swaps two qubit states',
-  Toffoli: 'controlled-controlled-NOT (Toffoli)',
 };
 
 /**
@@ -174,13 +163,14 @@ async function explainPrompt(prompt, options = {}) {
  * @param {Array} instructions
  * @returns {string}
  */
-function templateFallback(instructions) {
+function templateFallback(instructions, descriptions = FALLBACK_DESCRIPTIONS) {
   const lines = [];
   lines.push('Circuit explanation (template fallback; Ollama unavailable):');
   lines.push(`Total instructions: ${instructions.length}`);
   lines.push('');
   for (const instr of instructions) {
-    const desc = GATE_DESCRIPTIONS[instr.gateId] || `${instr.gateId} gate`;
+    const known = descriptions && Object.prototype.hasOwnProperty.call(descriptions, instr.gateId);
+    const desc = known ? descriptions[instr.gateId] : `${instr.gateId} gate`;
     const ctrl = (instr.controls || [])
       .filter((c) => c.on)
       .map((c) => `row ${c.row}`)
@@ -200,6 +190,11 @@ function templateFallback(instructions) {
  * Primary export matching the base filename (AIExplainer.js -> AIExplainer).
  */
 export class AIExplainer {
+  /** The prompt explain() sends (pure; lets callers show exactly what was asked). */
+  static buildPrompt(instructions, summaries, numQubits) {
+    return buildPrompt(instructions, summaries, numQubits);
+  }
+
   /**
    * Explain a flattened circuit using Ollama, with a deterministic template
    * fallback when Ollama is unreachable or errors. Optionally consults a
@@ -215,6 +210,8 @@ export class AIExplainer {
    * @param {string} [options.model]
    * @param {Cache} [options.cache]
    * @param {string} [options.canonicalJson]
+   * @param {boolean} [options.strict] - rethrow Ollama failures instead of returning the template
+   * @param {object} [options.gateDescriptions] - gate name -> blurb map injected via main.js
    * @returns {Promise<string>} explanation text
    */
   async explain(instructions, summaries, numQubits, options = {}) {
@@ -251,12 +248,14 @@ export class AIExplainer {
       }
       return result;
     } catch (err) {
+      // strict callers (the Insights panel) report the failure instead of showing a template.
+      if (options.strict === true) throw err;
       if (typeof console !== 'undefined') {
         console.error(
           `[AIExplainer] Ollama call failed, using template fallback: ${err.message}`
         );
       }
-      return templateFallback(instructions);
+      return templateFallback(instructions, options.gateDescriptions);
     }
   }
 

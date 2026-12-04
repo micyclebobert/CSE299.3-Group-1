@@ -26,7 +26,7 @@ try {
 
   const info = await cdp.evaluate(`(async () => {
     const resources = performance.getEntriesByType('resource').map((r) => ({ n: r.name, t: r.initiatorType, s: r.transferSize }));
-    const mres = await fetch('/src/ui/browserApp.js').then((r) => r.text()).then((t) => 'FETCH_OK:' + t.length).catch((e) => 'FETCH_ERR:' + String(e));
+    const mres = await fetch('/src/ui/shell/browserApp.js').then((r) => r.text()).then((t) => 'FETCH_OK:' + t.length).catch((e) => 'FETCH_ERR:' + String(e));
     const modScripts = [...document.querySelectorAll('script[type="module"]')].map((s) => ({ src: s.src, text: s.textContent.slice(0, 300) }));
     const pal = document.getElementById('gate-palette');
     const app = document.getElementById('app');

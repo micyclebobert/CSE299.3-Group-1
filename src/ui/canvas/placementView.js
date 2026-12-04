@@ -125,11 +125,14 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
   }
 
   function onRulerDown(world) {
-    // The ruler doubles as the breakpoint gutter: a click toggles that column's breakpoint.
+    // Thin top strip = breakpoint gutter (toggle); the column number seeks the debugger to "after that column".
     const rulerCell = cellAt(world);
-    if (rulerCell.column >= 0 && typeof app.toggleColumnBreakpoint === 'function') {
-      app.toggleColumnBreakpoint(rulerCell.column);
-      app.notify();
+    if (rulerCell.column < 0) return;
+    if (world.y < gridGeometry.rulerStrip) {
+      if (typeof app.toggleColumnBreakpoint === 'function') { app.toggleColumnBreakpoint(rulerCell.column); app.notify(); }
+    } else if (typeof app.seekAfterColumn === 'function') {
+      app.seekAfterColumn(rulerCell.column);
+      if (typeof app.selectColumn === 'function') app.selectColumn(rulerCell.column);
     }
   }
 
@@ -182,7 +185,16 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
   canvas.addEventListener('pointerleave', () => {
     if (hoverCard) hoverCard.hide();
     setHover(null);
+    setRulerHover(null);
   });
+
+  // The ghost breakpoint dot follows the pointer over the strip only.
+  function setRulerHover(column) {
+    const value = column !== null && column >= 0 ? column : null;
+    if (typeof app.setRulerHover !== 'function' || app.getRulerHover() === value) return;
+    app.setRulerHover(value);
+    app.draw();
+  }
 
   function setHover(cell) {
     const previous = typeof app.getHoverCell === 'function' ? app.getHoverCell() : null;
@@ -224,6 +236,7 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
   function updateHover(ev, world) {
     if (interaction.phase !== 'idle' || controlDrag || typeof app.setHoverCell !== 'function' || !app.currentCircuit) return;
     canvas.style.cursor = inRuler(world) ? 'pointer' : '';
+    setRulerHover(inRuler(world) && world.y < gridGeometry.rulerStrip ? cellAt(world).column : null);
     if (readoutHover(ev, world)) return;
     let hit = null;
     if (!inRuler(world)) {

@@ -108,3 +108,47 @@ test('shots: resample() bumps the sample epoch so cached histograms are discarde
   app.resample();
   strictEqual(app.getSampleEpoch(), before + 2);
 });
+
+test('shots: resample() keeps the debugger step instead of re-simulating', () => {
+  const { app } = buildApp();
+  app.placeGateAt(0, 0, 'H');
+  app.placeGateAt(1, 1, 'H');
+  app.seek(1);
+  const step = app.getCurrentStep();
+  strictEqual(step, 1);
+  app.resample();
+  strictEqual(app.getCurrentStep(), step);
+});
+
+test('shots: measureOnce samples a clone, keeps the trace state and the last 10 outcomes', () => {
+  const { app } = buildApp();
+  app.placeGateAt(0, 0, 'H');
+  app.simulate();
+  const before = Array.from({ length: 4 }, (_, i) => app._stepTrace.currentState.probability(i));
+  const step = app.getCurrentStep();
+  for (let i = 0; i < 12; i += 1) {
+    const entry = app.measureOnce();
+    ok(entry.index === 0 || entry.index === 1, 'H on row 0 gives |00> or |01>');
+    strictEqual(entry.step, step);
+  }
+  const log = app.getMeasureLog();
+  strictEqual(log.length, 10);
+  ok(/^\|[01]{2}⟩$/.test(log[0].label), 'big-endian label');
+  const after = Array.from({ length: 4 }, (_, i) => app._stepTrace.currentState.probability(i));
+  strictEqual(JSON.stringify(after), JSON.stringify(before), 'the displayed trace state is not collapsed');
+  strictEqual(app.getCurrentStep(), step);
+});
+
+test('shots: measureOnce without a trace is a no-op and the log resets with a new trace', () => {
+  const { app } = buildApp();
+  app._stepTrace = null;
+  strictEqual(app.measureOnce(), null);
+  strictEqual(app.getMeasureLog().length, 0);
+  app.placeGateAt(0, 0, 'H');
+  app.simulate();
+  app.measureOnce();
+  strictEqual(app.getMeasureLog().length, 1);
+  app.placeGateAt(1, 0, 'H');
+  app.simulate();
+  strictEqual(app.getMeasureLog().length, 0, 'a different trace starts with an empty log');
+});

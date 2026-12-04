@@ -60,6 +60,9 @@ function makeElement() {
       contains(c) {
         return classes.has(c);
       },
+      toggle(c, on) {
+        if (on === undefined ? !classes.has(c) : on) classes.add(c); else classes.delete(c);
+      },
     },
     getBoundingClientRect() {
       return { width: 680, height: 660 };
@@ -136,8 +139,8 @@ test('browser-app imports and wires DOM without throwing', async () => {
   const expected = [
     'circuit', 'gate-palette', 'inspector-content', 'code-view', 'status',
     'tab-strip',
-    'ai-output', 'ai-prompt', 'builder-output', 'io-input-row', 'io-output-row',
-    'io-output', 'shots-input', 'btn-simulate', 'btn-reset', 'btn-undo',
+    'insights-root',
+    'shots-input', 'btn-simulate', 'btn-reset', 'btn-undo',
     'btn-redo', 'btn-copy', 'btn-import', 'btn-export', 'btn-share',
   ];
   for (const id of expected) {

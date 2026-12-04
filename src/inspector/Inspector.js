@@ -1,6 +1,7 @@
 import { Purity } from './Purity.js';
 import { Bloch } from './Bloch.js';
 import { Histogram } from './Histogram.js';
+import { StepReadouts } from './StepReadouts.js';
 
 export class Inspector {
   constructor(stepTrace) {
@@ -8,6 +9,7 @@ export class Inspector {
     this.purity = new Purity(stepTrace);
     this.bloch = new Bloch(stepTrace);
     this.histogram = new Histogram(stepTrace);
+    this.readouts = new StepReadouts(stepTrace);
   }
   amplitudes() {
     const cs = this._stepTrace.currentState;

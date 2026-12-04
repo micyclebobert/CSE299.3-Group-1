@@ -29,7 +29,7 @@ try {
 
   const dyn = await cdp.evaluate(`(async () => {
     try {
-      const m = await import('/src/ui/browserApp.js');
+      const m = await import('/src/ui/shell/browserApp.js');
       const keys = Object.keys(m);
       let callErr = null;
       try { m.browserApp(); } catch (e) { callErr = String(e && e.stack || e); }

@@ -1,15 +1,25 @@
 import { columnX, rowY } from '../editor/Layout.js';
 import { gridGeometry } from '../editor/gridGeometry.js';
 import { hasSpecialSymbol } from './gateSymbols.js';
+import { gateFamilyColor } from './gateFamily.js';
+import { rulerItems, emptyHintItem } from './rulerItems.js';
+import { readoutItems } from './readoutItems.js';
+import { playheadItems } from './playheadItems.js';
+import { ribbonItems, ribbonHeight } from './ribbonItems.js';
+import { selectionItems, rubberBandItem, highlightItems } from './selectionItems.js';
+import { basisBitFlags } from './basisBitFlags.js';
 
 const DEFAULT_COL_WIDTH = gridGeometry.colWidth;
 const DEFAULT_COL_GAP = gridGeometry.colGap;
 const DEFAULT_ROW_HEIGHT = gridGeometry.rowHeight;
 const DEFAULT_ROW_GAP = gridGeometry.rowGap;
 const DEFAULT_LABEL_GUTTER = gridGeometry.labelGutter;
+// Distance from the grid edge to the right edge of the qN label; the |0> input label sits in between.
+const INPUT_LABEL_WIDTH = 30;
 const MAX_LINEAR_ENTROPY = 0.5;
 // Peak glow opacity: keeps gates and target glyphs readable on maximally entangled rows.
-const GLOW_MAX_ALPHA = 0.22;
+const GLOW_MAX_ALPHA = 0.05;
+const BASIS_ALPHA = 0.12;
 
 export function Renderer(circuit, theme, {
   colWidth,
@@ -17,13 +27,27 @@ export function Renderer(circuit, theme, {
   rowHeight,
   rowGap,
   labelGutter = DEFAULT_LABEL_GUTTER,
+  // Pixels reserved above row 0 for the column ruler (0 = none).
+  headerHeight = 0,
+  // Empty columns drawn past the circuit so a blank circuit still shows a grid.
+  minColumns = 0,
+  emptyHint = null,
   purity = null,
   entropy = null,
+  readouts = null, // {p1, bloch, entropy} per row; null draws none and reserves no gutter
+  readoutGutter = 0,
   currentVirtualColumn = -1,
   breakpoints = [],
+  playheadBoundary = null,
+  rulerHover = null,
+  ribbon = null, // {mode, cells}: state ribbon under the grid
+  highlightBasis = null, // basis-state index whose 1-bits mark their rows
   selectedCell = null,
   hoverCell = null,
   conflictCells = [],
+  selection = null,
+  highlights = null,
+  rubberBand = null,
   scale = 1,
   panX = 0,
   panY = 0,
@@ -39,15 +63,18 @@ export function Renderer(circuit, theme, {
   const ty = Number.isFinite(panY) ? panY : 0;
 
   const txfX = (x) => x * sx + tx;
-  const txfY = (y) => y * sx + ty;
+  const hh = headerHeight > 0 ? headerHeight : 0;
+  const txfY = (y) => (y + hh) * sx + ty;
   const txfW = (w) => w * sx;
   const txfH = (h) => h * sx;
 
   const rows = circuit.numQubits;
-  const columns = circuit.columns.length;
+  const columns = Math.max(circuit.columns.length, minColumns > 0 ? minColumns : 0);
   const totalHeight = rows * (rh + rg) - rg;
+  const ribbonH = ribbon ? ribbonHeight(ribbon.mode, rows, cw) : 0;
   const gridWidth = columns > 0 ? columns * (cw + cg) - cg : 0;
-  const totalWidth = lg + gridWidth;
+  const gutter = readouts && readoutGutter > 0 ? readoutGutter : 0;
+  const totalWidth = lg + gridWidth + gutter;
 
   const gates = [];
 
@@ -64,41 +91,40 @@ export function Renderer(circuit, theme, {
     }
   }
 
+  const basisBits = basisBitFlags(highlightBasis, rows);
   for (let q = 0; q < rows; q++) {
+    if (basisBits[q]) gates.push({ kind: 'rowGlow', x: txfX(lg), y: txfY(rowY(q, rh, rg)), w: txfW(gridWidth), h: txfH(rh), color: theme.accent, alpha: BASIS_ALPHA });
     gates.push({
       kind: 'label',
-      x: txfX(lg),
+      x: txfX(lg - INPUT_LABEL_WIDTH),
       y: txfY(rowY(q, rh, rg) + rh / 2),
       w: 0,
       h: 0,
       target: q,
       text: `q${q}`,
-      color: theme.foreground,
+      color: basisBits[q] ? theme.accent : theme.foreground,
+      basisBit: basisBits[q],
+    });
+    gates.push({
+      kind: 'inputLabel',
+      x: txfX(lg),
+      y: txfY(rowY(q, rh, rg) + rh / 2),
+      w: 0,
+      h: 0,
+      target: q,
+      text: '|0\u27e9',
+      color: theme.textMuted,
     });
   }
 
   for (let q = 0; q < rows - 1; q++) {
     const sepY = rowY(q, rh, rg) + rh;
-    gates.push({
-      kind: 'rowSeparator',
-      x1: txfX(lg),
-      y1: txfY(sepY),
-      x2: txfX(lg + gridWidth),
-      y2: txfY(sepY),
-      color: theme.rowSeparator,
-    });
+    gates.push({ kind: 'rowSeparator', x1: txfX(lg), y1: txfY(sepY), x2: txfX(lg + gridWidth), y2: txfY(sepY), color: theme.rowSeparator });
   }
 
   for (let c = 0; c < columns - 1; c++) {
     const sepX = lg + columnX(c, cw, cg) + cw;
-    gates.push({
-      kind: 'line',
-      x1: txfX(sepX),
-      y1: txfY(0),
-      x2: txfX(sepX),
-      y2: txfY(totalHeight),
-      color: theme.border,
-    });
+    gates.push({ kind: 'line', x1: txfX(sepX), y1: txfY(0), x2: txfX(sepX), y2: txfY(totalHeight), color: theme.border });
   }
 
   if (glowValues) {
@@ -119,7 +145,18 @@ export function Renderer(circuit, theme, {
     }
   }
 
-  for (let c = 0; c < columns; c++) {
+  // The qubit's row line runs behind everything drawn after it.
+  if (columns > 0) {
+    for (let q = 0; q < rows; q++) {
+      const lineY = txfY(rowY(q, rh, rg) + rh / 2);
+      gates.push({ kind: 'rowLine', row: q, x1: txfX(lg), y1: lineY, x2: txfX(lg + gridWidth), y2: lineY, color: theme.borderStrong });
+    }
+  }
+
+  gates.push(...highlightItems({ highlights, lg, cw, cg, rh, rg, hh, gridWidth, totalHeight, txfX, txfY, txfW, txfH, theme }));
+  gates.push(...selectionItems({ selection, lg, cw, cg, rh, rg, hh, gridWidth, totalHeight, txfX, txfY, txfW, txfH, theme }));
+
+  for (let c = 0; c < circuit.columns.length; c++) {
     const x = lg + columnX(c, cw, cg);
     const columnGates = circuit.columns[c].gates;
     for (let g = 0; g < columnGates.length; g++) {
@@ -134,12 +171,16 @@ export function Renderer(circuit, theme, {
       const hovered = hoverCol === c && hoverRow === gate.target;
       const conflict = conflictSet.has(`${c},${gate.target}`);
 
+      // Family colour outlines and tints the box; selection/hover/conflict states override the outline.
+      const family = gateFamilyColor(theme, gate.name);
       let fill = theme.gateFill;
-      let stroke = theme.gateStroke;
+      let stroke = family;
+      let tint = family;
       let lineWidth = 1.5;
       if (conflict) {
         fill = theme.danger;
         stroke = theme.danger;
+        tint = null;
         lineWidth = 2;
       } else if (selected) {
         fill = theme.gateFill;
@@ -152,7 +193,7 @@ export function Renderer(circuit, theme, {
       }
 
       const special = hasSpecialSymbol(gate.name);
-      const symbolColor = conflict ? theme.danger : selected ? theme.focus : hovered ? theme.accent : theme.foreground;
+      const symbolColor = conflict ? theme.danger : selected ? theme.focus : hovered ? theme.accent : special ? family : theme.foreground;
 
       if (!special) {
         gates.push({
@@ -166,6 +207,7 @@ export function Renderer(circuit, theme, {
           target2: gate.target2,
           controls: gate.controls,
           color: fill,
+          tint,
           stroke,
           cx: txfX(x + cw / 2),
           cy: txfY(cy),
@@ -268,33 +310,24 @@ export function Renderer(circuit, theme, {
     }
   }
 
-  // Markers are drawn last so gate boxes never cover them.
-  const bpSet = new Set(breakpoints);
-  for (let c = 0; c < columns; c++) {
-    if (bpSet.has(c)) {
-      const bx = lg + columnX(c, cw, cg) + cw / 2 - 5;
-      gates.push({
-        kind: 'breakpointMarker',
-        x: txfX(bx),
-        y: txfY(0),
-        w: txfW(10),
-        h: txfH(10),
-        color: theme.warning,
-      });
-    }
+  if (gutter > 0) gates.push(...readoutItems({ readouts, rows, x0: lg + gridWidth + 12, rh, rg, txfX, txfY, txfW, theme }));
+
+  if (ribbonH > 0) gates.push(...ribbonItems({ ...ribbon, rows, lg, cw, cg, top: totalHeight, txfX, txfY, txfW, theme }));
+  const geom = { columns, lg, cw, cg, hh, totalHeight, txfX, txfY, txfW, txfH, theme };
+  gates.push(...playheadItems({ boundary: playheadBoundary, ...geom }));
+
+  // Ruler and markers are drawn last so gate boxes never cover them.
+  gates.push(...rulerItems({
+    hoverColumn: rulerHover, columns, breakpoints, currentColumn: currentVirtualColumn, lg, cw, cg, hh, totalHeight, txfX, txfY, txfW, txfH, theme,
+  }));
+
+  const hasGates = circuit.columns.some((column) => column.gates.length > 0);
+  if (emptyHint && !hasGates && columns > 0) {
+    gates.push(emptyHintItem({ text: emptyHint, lg, gridWidth, totalHeight, txfX, txfY, theme }));
   }
 
-  if (Number.isInteger(currentVirtualColumn) && currentVirtualColumn >= 0 && currentVirtualColumn < columns) {
-    const mx = lg + columnX(currentVirtualColumn, cw, cg) + cw / 2;
-    gates.push({
-      kind: 'currentColumnMarker',
-      x1: txfX(mx),
-      y1: txfY(0),
-      x2: txfX(mx),
-      y2: txfY(totalHeight),
-      color: theme.focus,
-    });
-  }
+  const band = rubberBandItem({ rect: rubberBand, txfX, txfY, txfW, txfH, hh, theme });
+  if (band) gates.push(band);
 
   return {
     gates,
@@ -308,7 +341,8 @@ export function Renderer(circuit, theme, {
       rowGap: rg,
       labelGutter: lg,
       totalWidth: txfW(totalWidth),
-      totalHeight: txfH(totalHeight),
+      totalHeight: txfH(totalHeight + ribbonH + hh),
+      headerHeight: txfH(hh),
       scale: sx,
       panX: tx,
       panY: ty,
@@ -328,7 +362,8 @@ function emitSubcircuitBox(out, gate, k) {
   const selected = covers(k.selectedCol, k.selectedRow);
   const hovered = covers(k.hoverCol, k.hoverRow);
   const conflict = rows.some((r) => k.conflictSet.has(`${c},${r}`));
-  const stroke = conflict ? theme.danger : selected ? theme.focus : hovered ? theme.accent : theme.gateStroke;
+  const family = gateFamilyColor(theme, gate.subcircuit, true);
+  const stroke = conflict ? theme.danger : selected ? theme.focus : hovered ? theme.accent : family;
   out.push({
     kind: 'subcircuitBox',
     x: txfX(x),
@@ -342,6 +377,7 @@ function emitSubcircuitBox(out, gate, k) {
     cx: txfX(x + cw / 2),
     cy: txfY(top + height / 2),
     color: conflict ? theme.danger : hovered ? theme.controlHover : theme.gateFill,
+    tint: conflict ? null : family,
     stroke,
     lineWidth: conflict || selected || hovered ? 2.5 : 1.5,
     selected,

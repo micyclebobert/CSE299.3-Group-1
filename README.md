@@ -29,14 +29,15 @@ Built from first principles in JavaScript. No quantum hardware. No Qiskit, Cirq 
 8. [Gate library](#-gate-library)
 9. [Algorithms](#-algorithms)
 10. [Getting started](#-getting-started)
-11. [Repository structure](#-repository-structure)
-12. [Validation and testing](#-validation-and-testing)
-13. [Roadmap](#-roadmap)
-14. [Scope and limitations](#-scope-and-limitations)
-15. [Related work](#-related-work)
-16. [Team](#-team)
-17. [References](#-references)
-18. [License](#-license)
+11. [The browser UI](#️-the-browser-ui)
+12. [Repository structure](#-repository-structure)
+13. [Validation and testing](#-validation-and-testing)
+14. [Roadmap](#-roadmap)
+15. [Scope and limitations](#-scope-and-limitations)
+16. [Related work](#-related-work)
+17. [Team](#-team)
+18. [References](#-references)
+19. [License](#-license)
 
 ---
 
@@ -370,6 +371,34 @@ npm test test/cross-validation/
 The venv location and Python executable are resolved by `test/cross-validation/python_env.js`
 with this priority: explicit argument > `SIMQC_VENV` / `SIMQC_PYTHON` environment
 variables > defaults (`.simqc-venv`, `python3`).
+
+---
+
+## 🖥️ The browser UI
+
+The UI is a dockable, VS Code-style workspace in dark or light theme (toggle in the toolbar). Every action is a registered command, so the same features are reachable from buttons, keys, context menus and the command palette.
+
+**Layout**
+
+- **Activity bar and side bar (left):** *Gates* (palette, drag or click to place), *Library* (saved subcircuits), *Run & Debug* (breakpoint list) and, when example circuits are present, *Examples*.
+- **Editor (centre):** document tabs (a circuit, a subcircuit opened from its parent with a breadcrumb back, and the **Welcome** tab with New circuit, Open example, Recent circuits, Walkthroughs and Keyboard shortcuts). The canvas draws qubit rows top to bottom and columns left to right, with a ruler on top (click to seek, dot strip for breakpoints), a playhead at the debugger step and a floating debug bar.
+- **Details (right):** a card for what is selected: a gate (description, matrix, angle and control editors, replace), a column (state before and after), a row (Bloch sphere, P(0)/P(1), purity, linear entropy), a basis state (amplitude, phase, probability) or, with nothing selected, a circuit summary.
+- **Bottom panel:** *State*, *Bloch Spheres*, *Shots*, *Output*, *Code* (canonical JSON, share URL, export) and *Insights*.
+- **Status bar:** qubits, columns, step, zoom, theme and AI availability.
+
+**Commands and keys.** `Ctrl+Shift+P` (or `F1`) opens the command palette; `?` (outside text fields) or *Help: Keyboard Shortcuts* opens a sheet generated from the live command registry, so it never drifts from the real bindings. Common keys: `Ctrl+Enter` simulate, `Ctrl+Z` / `Ctrl+Shift+Z` undo and redo, `Ctrl+C/X/V` clipboard, `Ctrl+G` group into a subcircuit, `F5`, `F8` and `F10` for the debugger, arrow keys to move the canvas cursor.
+
+**Readouts.** At the end of each row: P(1) bar, a Bloch disc and an entanglement badge that grows with linear entropy. The ribbon, the playhead and the readouts follow the debugger step. Selecting rows, columns or cells scopes the analyses.
+
+**Analyses (Insights tab).** *Explain* (plain-language description of a scope, built from the circuit and state, no model needed), *Influence*, *Find step* (first step where a structured condition holds), *Verify* (does the circuit do what you claim, checked on the actual state) and *Generate* (candidate circuits that satisfy a condition, verified before they are shown).
+
+**Examples.** Bell, GHZ, phase kickback, teleportation, superdense coding, Deutsch-Jozsa (constant and balanced), Bernstein-Vazirani, Grover (2 and 3 qubits) and the QFT, each with a short note on what to look for. Each opens in a new tab. The catalog is built from the `algorithms/` builders and injected by `main.js`.
+
+**Walkthroughs.** Four guided lessons (Superposition, Entanglement, Interference, Phase kickback), listed on the Welcome tab and under *Help: Start Walkthrough...* in the palette. A small card points at the part of the UI to use, checks your circuit and the resulting state after every change, advances itself when the goal is met, and has Back, Next and Skip. Progress is saved in `localStorage`.
+
+**Glossary.** Terms such as phase, amplitude, probability, purity, linear entropy, Bloch vector and bit order are underlined with dots in the Details cards and the state table; hover or focus them for a plain-language definition.
+
+**AI is optional.** The *Explain with AI*, *Builder* and *I/O Analyzer* features use a local Ollama model when one is reachable and are shown as unavailable otherwise. Deleting `src/ai/` removes them without affecting anything else; the deterministic analyses above need no model.
 
 ---
 

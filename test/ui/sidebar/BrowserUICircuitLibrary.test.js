@@ -85,6 +85,16 @@ test('save prompts for a name, stores the circuit, and publishes a palette entry
   strictEqual(el('doc-name').textContent, '— My Bell');
 });
 
+test('saving notifies onRelabel so the document tab can pick up the new name', async () => {
+  const app = fakeApp(bell());
+  let calls = 0;
+  const lib = BrowserUICircuitLibrary(app, { onRelabel: () => { calls += 1; } });
+  const before = calls;
+  env.prompts.push('Relabeled');
+  await lib.save();
+  ok(calls > before);
+});
+
 test('New Circuit on unsaved work saves when the user picks save', async () => {
   const app = fakeApp(bell());
   const lib = BrowserUICircuitLibrary(app);
@@ -208,4 +218,71 @@ test('undoing back past the opened document detaches it from its library name', 
   app.reach = false;
   lib.updateLabel();
   strictEqual(el('doc-name').textContent.startsWith('— Untitled'), true);
+});
+
+const exampleOf = () => ({ id: 'bell', title: 'Bell pair', circuit: bell() });
+
+test('New Circuit takes a qubit count and reports a replace', async () => {
+  const opened = [];
+  const app = fakeApp(new Circuit({ numQubits: 2, columns: [] }));
+  const lib = BrowserUICircuitLibrary(app, { onOpened: (k, p) => opened.push([k, p]) });
+  await lib.newCircuit(5);
+  strictEqual(app.circuit.numQubits, 5);
+  deepStrictEqual(opened, [['replace', null]]);
+});
+
+test('an example opens untouched (clean, titled), asks before replacing unsaved work', async () => {
+  const opened = [];
+  const app = fakeApp(new Circuit({ numQubits: 1, columns: [] }));
+  const lib = BrowserUICircuitLibrary(app, { onOpened: (k) => opened.push(k) });
+  strictEqual(await lib.openExample(exampleOf()), true);
+  ok(!lib.isDirty());
+  strictEqual(el('doc-name').textContent, '— Bell pair');
+  deepStrictEqual(lib.documentInfo(), { name: 'Bell pair', dirty: false });
+  app.circuit = new Circuit({ numQubits: 2, columns: [] });
+  app.circuit = bell(3);
+  ok(lib.isDirty());
+  env.confirms.push(true);
+  env.prompts.push(null); // user cancels the save prompt
+  strictEqual(await lib.openExample(exampleOf()), false);
+  strictEqual(app.circuit.numQubits, 3, 'unsaved work is kept');
+  deepStrictEqual(opened, ['replace']);
+});
+
+test('subcircuit edit reports its parent and restore puts the parent back', async () => {
+  const opened = [];
+  const app = fakeApp(bell());
+  const lib = BrowserUICircuitLibrary(app, { onOpened: (k, p) => opened.push([k, p]) });
+  env.prompts.push('Pair');
+  await lib.save();
+  app.circuit = bell(3);
+  env.confirms.push(false); // discard the parent edits when opening Pair
+  await lib.open('Pair');
+  strictEqual(opened.length, 1);
+  strictEqual(opened[0][0], 'child');
+  strictEqual(opened[0][1].name, 'Pair');
+  const parent = { name: null, json: Serializer.toJson(bell(3)) };
+  strictEqual(lib.restore(parent), true);
+  strictEqual(app.circuit.numQubits, 3);
+  deepStrictEqual(lib.documentInfo().name, 'Untitled');
+  deepStrictEqual(lib.listItems(), ['Pair']);
+  env.confirms.push(false); // discard the restored parent edits
+  await lib.open('Pair', { child: false });
+  strictEqual(opened.at(-1)[0], 'replace');
+});
+
+test('restoring a parent after a child edit keeps its name and is not dirty', () => {
+  const stale = bell();
+  const box = new Gate({ subcircuit: 'S', target: 0, rowSpan: 2 });
+  const parentCircuit = new Circuit({ numQubits: 2, columns: [new GateColumn({ gates: [box] })], subcircuits: { S: stale } });
+  const fresh = new Circuit({ numQubits: 2, columns: [new GateColumn({ gates: [new Gate({ name: 'X', target: 0 })] })] });
+  env.storage.set('simqc-subcircuits-v1', JSON.stringify([
+    { name: 'S', circuit: Serializer.toJson(fresh) },
+    { name: 'P', circuit: Serializer.toJson(parentCircuit) },
+  ]));
+  const app = fakeApp(fresh);
+  const lib = BrowserUICircuitLibrary(app);
+  strictEqual(lib.restore({ name: 'P', json: Serializer.toJson(parentCircuit) }), true);
+  strictEqual(lib.documentInfo().name, 'P');
+  strictEqual(lib.documentInfo().dirty, false);
 });

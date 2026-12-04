@@ -74,6 +74,17 @@ export class StepTrace {
   }
 
   /**
+   * Number of snapshots computed so far (0 outside Dense Mode). Grows as the trace is visited.
+   * @returns {number}
+   */
+  get filledSnapshots() {
+    if (!this.hasSnapshots()) return 0;
+    let count = 0;
+    for (const snap of this.#snapshots) if (snap) count += 1;
+    return count;
+  }
+
+  /**
    * Get a snapshot at a specific step (Dense Mode only).
    * Returns a copy of the snapshot data to avoid exposing internal buffers.
    * @param {number} step - Virtual column step

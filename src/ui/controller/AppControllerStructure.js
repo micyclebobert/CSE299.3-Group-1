@@ -37,11 +37,10 @@ export const AppControllerStructure = {
       throw new TypeError('AppController expects a Circuit instance');
     }
     const previousBreakpoints = this.getBreakpoints();
-    const manager = this._debugger && typeof this._debugger.getBreakpointManager === 'function' ? this._debugger.getBreakpointManager() : null;
-    const previousPredicates = manager && typeof manager.exportPredicateBreakpoints === 'function' ? manager.exportPredicateBreakpoints() : [];
     // A running playback belongs to the old circuit.
     if (this._playInterval) { clearInterval(this._playInterval); this._playInterval = null; }
     this._currentCircuit = circuit;
+    this._pauseInfo = null;
     this._heavyReadouts = false;
     const instructions = flattenCircuit(circuit);
     const schedule = scheduleColumns(instructions);
@@ -52,16 +51,14 @@ export const AppControllerStructure = {
     if (this._Inspector) {
       this._inspector = new this._Inspector(this._stepTrace);
     }
-    this._readouts = this._StepReadouts ? new this._StepReadouts(this._stepTrace) : null;
     if (this._Debugger) {
       this._debugger = new this._Debugger(this._stepTrace);
       this._debuggerUI = new this._DebuggerUI(this._debugger);
       this._debuggerUI.onStepChange(() => this.notify());
-      previousBreakpoints.forEach((col) => this.addBreakpoint(col));
-      for (const p of previousPredicates) {
-        this._debugger.addPredicateBreakpoint(p.id, p.predicate);
-        if (!p.enabled) this._debugger.setPredicateBreakpointEnabled(p.id, false);
-      }
+      this._lastHit = null;
+      if (typeof this._debugger.onBreakpointHit === 'function') this._debugger.onBreakpointHit((hit, step) => { this._lastHit = { hit, step }; });
+      this._carryBreakpoints(previousBreakpoints);
+      this._restoreConditionalBreakpoints();
     }
     this._syncAuxQubitCounts(circuit);
     // Large circuits are not simulated automatically: say so after every edit.
@@ -70,7 +67,7 @@ export const AppControllerStructure = {
       if (adv) this._status(adv);
     }
     this._validateSelection();
-    if (record) this._history.push(circuit);
+    if (record && !this._gesture) this._history.push(circuit);
     this.refreshDebuggerTimeline();
   },
 

@@ -11,38 +11,45 @@ test('inspector-tabs-view exports initInspectorTabsView', () => {
   ok(/^export function initInspectorTabsView\(/m.test(source()), 'must export initInspectorTabsView');
 });
 
-test('accepts renderHistogram and draws it under the State tab', () => {
-  const src = source();
-  ok(/renderHistogram/.test(src), 'must accept and wire renderHistogram callback');
+test('state tab renders only the state; the shots tab renders the histogram at the current step', () => {
   let stateCalls = 0;
   let blochCalls = 0;
   let histogramCalls = 0;
-  const app = { currentCircuit: {}, onInspector() {}, draw() {} };
+  const boundaries = [];
+  const app = { currentCircuit: {}, onInspector() {}, draw() {}, getCurrentStep: () => 3 };
   const tabStripEl = { addEventListener() {}, querySelectorAll() { return []; } };
   const inspectorContentEl = { textContent: '' };
   const view = initInspectorTabsView(app, tabStripEl, inspectorContentEl, {
     renderState() { stateCalls += 1; },
     renderBloch() { blochCalls += 1; },
     renderHistogram() { histogramCalls += 1; },
+    setBoundary(b) { boundaries.push(b); },
   });
   view.renderInspector();
   strictEqual(stateCalls, 1, 'state tab renders state');
-  strictEqual(histogramCalls, 1, 'state tab renders histogram');
+  strictEqual(histogramCalls, 0, 'state tab no longer renders the histogram');
   strictEqual(blochCalls, 0, 'state tab does not render bloch');
+  view.setActiveTab('shots');
+  view.renderInspector();
+  strictEqual(histogramCalls, 1, 'shots tab renders the histogram');
+  strictEqual(boundaries[0].step, 3, 'at the current debugger step');
+  strictEqual(stateCalls, 1);
 });
 
 test('non-state tabs render Bloch, not histogram', () => {
   let histogramCalls = 0;
+  let blochCalls = 0;
   const app = { currentCircuit: {}, onInspector() {}, draw() {} };
   const tabStripEl = { addEventListener() {}, querySelectorAll() { return []; } };
   const inspectorContentEl = { textContent: '' };
   const view = initInspectorTabsView(app, tabStripEl, inspectorContentEl, {
-    renderState() {}, renderBloch() {}, renderHistogram() { histogramCalls += 1; },
+    renderState() {}, renderBloch() { blochCalls += 1; }, renderHistogram() { histogramCalls += 1; },
   });
   view.setActiveTab('bloch');
   view.renderInspector();
   strictEqual(view.getActiveTab(), 'bloch');
-  strictEqual(histogramCalls, 0, 'histogram not rendered under non-state tab');
+  strictEqual(blochCalls, 1);
+  strictEqual(histogramCalls, 0, 'histogram not rendered under non-shots tab');
 });
 
 test('default active tab is state', () => {

@@ -124,7 +124,7 @@ export const AppControllerGates = {
     const nextColumn = this._rebuildColumn(check.columnObj, gate, nextGate);
     const nextCircuit = this._withColumnReplaced(column, nextColumn);
     this._setCircuit(nextCircuit);
-    this._status(`Set ${gate.name} θ=${angle.toFixed(4)}rad at column=${column} row=${row}.`);
+    if (!this._gesture) this._status(`Set ${gate.name} θ=${angle.toFixed(4)}rad at column=${column} row=${row}.`);
     return { conflict: false };
   },
 

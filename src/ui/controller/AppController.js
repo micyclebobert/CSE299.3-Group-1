@@ -5,20 +5,25 @@ import { AppControllerPlacement } from './AppControllerPlacement.js';
 import { AppControllerGates } from './AppControllerGates.js';
 import { AppControllerStructure } from './AppControllerStructure.js';
 import { AppControllerDebugger } from './AppControllerDebugger.js';
+import { AppControllerBreakpoints } from './AppControllerBreakpoints.js';
+import { AppControllerTransport } from './AppControllerTransport.js';
+import { AppControllerRibbon } from './AppControllerRibbon.js';
 import { AppControllerInspector } from './AppControllerInspector.js';
 import { AppControllerShots } from './AppControllerShots.js';
 import { AppControllerTrace } from './AppControllerTrace.js';
+import { AppControllerDetails } from './AppControllerDetails.js';
 import { AppControllerSelection } from './AppControllerSelection.js';
 import { decoratePaletteButton } from '../sidebar/paletteButton.js';
 export class AppController {
   // Properties prefixed with `_` are private and must not be accessed directly
   // from browser views or tests. Use the public getters below instead.
   constructor({
-    history, interaction, catalog, theme, Inspector, StepReadouts,
+    history, interaction, catalog, theme, Inspector,
     Debugger, DebuggerUI,
     AIBuilderUI, IOAnalyzerUI,
-    canvasEl, paletteEl, inspectorEl, codeEl, statusEl, cache,
+    canvasEl, paletteEl, inspectorEl, codeEl, statusEl, cache, gateInfo,
   }) {
+    this._gateInfo = gateInfo || null;
     this._history = history;
     this._interaction = interaction;
     this._catalog = catalog;
@@ -26,8 +31,6 @@ export class AppController {
     this._collapsedCategories = new Set();
     this._theme = theme;
     this._Inspector = Inspector;
-    this._StepReadouts = StepReadouts || null;
-    this._readouts = null;
     this._Debugger = Debugger || null;
     this._DebuggerUI = DebuggerUI || null;
     this._AIBuilderUI = AIBuilderUI || null;
@@ -67,6 +70,14 @@ export class AppController {
   }
   // Each hook accepts any number of listeners; registering one never replaces another.
   onRender(cb) { this._renderCbs.push(cb); }
+  // Injected gate metadata table (name -> info) from main.js; null when not injected.
+  get gateInfo() { return this._gateInfo; }
+  get gateDescriptions() {
+    if (!this._gateInfo) return undefined;
+    const out = {};
+    for (const [name, info] of Object.entries(this._gateInfo)) out[name] = info.summary;
+    return out;
+  }
   onInspector(cb) { this._inspectorCbs.push(cb); }
   onCode(cb) { this._codeCbs.push(cb); }
   // Any number of listeners for selection/circuit changes (Gate Properties, undo buttons).
@@ -100,6 +111,7 @@ export class AppController {
       hoverCell: this._hoverCell,
       conflictCells: this._conflictCells ?? [],
       ...this.selectionPayload(),
+      ...this.playheadPayload(),
       scale: this._viewScale,
       pointer: this._pointer ? { ...this._pointer } : { x: 0, y: 0 },
     };
@@ -161,7 +173,18 @@ export class AppController {
   }
   // Bumped whenever a whole circuit replaces the document (import, new, AI apply).
   get documentEpoch() { return this._documentEpoch ?? 0; }
-  _bumpDocumentEpoch() { this._documentEpoch = this.documentEpoch + 1; }
+  _bumpDocumentEpoch() {
+    this._documentEpoch = this.documentEpoch + 1;
+    this._resetDocumentState();
+  }
+  // A new document starts without the previous one's breakpoints, selection or highlighted basis state.
+  _resetDocumentState() {
+    this.clearAllBreakpoints();
+    this._selectedColumn = null; this._selectedRow = null; this._multi = null; this._anchor = null;
+    this._highlightBasis = null;
+    this._pauseInfo = null;
+    this.notify();
+  }
   historyReaches(circuit) { return this._history.reaches(circuit); }
   // Makes the current circuit the undo baseline (used after the startup restore).
   resetHistory() { this._history.clear(); this._history.push(this._currentCircuit); }
@@ -308,4 +331,4 @@ export class AppController {
   onStatus(cb) { (this._statusCbs ??= []).push(cb); }
   setStatus(msg) { this._status(msg); }
 }
-Object.assign(AppController.prototype, AppControllerPlacement, AppControllerGates, AppControllerStructure, AppControllerDebugger, AppControllerInspector, AppControllerShots, AppControllerSelection, AppControllerTrace);
+Object.assign(AppController.prototype, AppControllerPlacement, AppControllerGates, AppControllerStructure, AppControllerDebugger, AppControllerBreakpoints, AppControllerTransport, AppControllerInspector, AppControllerShots, AppControllerSelection, AppControllerTrace, AppControllerRibbon, AppControllerDetails);

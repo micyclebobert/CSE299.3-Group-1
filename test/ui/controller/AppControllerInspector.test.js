@@ -183,16 +183,17 @@ test('inspector: per-qubit readouts are on demand above 14 qubits', () => {
   strictEqual(app.heavyReadoutsEnabled(), true, 'small circuits always compute readouts');
 });
 
-import { StepReadouts } from '../../../src/inspector/StepReadouts.js';
-
-test('readouts: null without the provider, per-step values with it', () => {
-  const { app: bare } = buildApp();
+test('readouts: null without the inspector leaf, per-step values with it', () => {
+  const bare = new AppController({
+    history: new History(), interaction: new Interaction(), catalog: gateCatalog(), theme: null,
+    canvasEl: makeElement(), paletteEl: makeElement(), inspectorEl: makeElement(), codeEl: makeElement(), statusEl: makeElement(),
+  });
   strictEqual(bare.currentReadouts(), null);
 
   const canvasEl = makeElement();
   const app = new AppController({
     history: new History(), interaction: new Interaction(), catalog: gateCatalog(), theme: null,
-    Inspector, StepReadouts,
+    Inspector,
     canvasEl, paletteEl: makeElement(), inspectorEl: makeElement(), codeEl: makeElement(), statusEl: makeElement(),
   });
   app.placeGateAt(0, 0, 'H');
@@ -201,4 +202,19 @@ test('readouts: null without the provider, per-step values with it', () => {
   ok(Math.abs(end.p1[0] - 0.5) < 1e-12);
   ok(Math.abs(app.readoutsAt(0).p1[0]) < 1e-12);
   strictEqual(app.readoutsAt(99), null);
+});
+
+test('highlight basis: set, validate against the row count, clear selection, emit change', () => {
+  const { app } = buildApp();
+  let changes = 0;
+  app.onChange(() => { changes += 1; });
+  strictEqual(app.getHighlightBasis(), null);
+  app.setHighlightBasis(3);
+  strictEqual(app.getHighlightBasis(), 3);
+  ok(changes > 0, 'change emitted');
+  app.setHighlightBasis(2 ** app.numQubits);
+  strictEqual(app.getHighlightBasis(), null, 'out-of-range index is ignored');
+  app.setHighlightBasis(1);
+  app.setHighlightBasis(null);
+  strictEqual(app.getHighlightBasis(), null);
 });

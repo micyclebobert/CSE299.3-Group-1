@@ -22,17 +22,19 @@ import {
 } from './circuit/GateRegistry.js';
 
 import { URLCodec } from './circuit/URLCodec.js';
+import { analytic } from './sim/analytic.js';
 
 import { I, X, Y, Z, H, S, T } from './gates/basis.js';
 import { Cu1, Rx, Ry, Rz } from './gates/param.js';
+import { gateInfo, getGateInfo, gateDescriptions } from './gates/gateInfo.js';
 
 // ---------------------------------------------------------------------------
 // UI shell imports (one line per folder; deleting a UI folder requires
 // removing only that folder's import line(s) here).
 // ---------------------------------------------------------------------------
 
-import { PanelModel, PanelRegion, PANEL_LEFT, PANEL_MAIN, PANEL_RIGHT, PANEL_BOTTOM } from './ui/panels.js';
-import { theme, themeCssVariables } from './ui/theme.js';
+import { PanelModel, PanelRegion, PANEL_LEFT, PANEL_MAIN, PANEL_RIGHT, PANEL_BOTTOM } from './ui/shell/panels.js';
+import { theme, themeCssVariables } from './ui/style/theme.js';
 import { Interaction, PHASE_IDLE, PHASE_PICKED, PHASE_DRAGGING, snapCell } from './editor/Interaction.js';
 import {
   gateCatalog,
@@ -80,9 +82,9 @@ seal();
 export function createShell() {
   const panelModel = new PanelModel({ viewport: { x: 0, y: 0, w: 1200, h: 800 } });
   panelModel.addRegion(new PanelRegion({ id: PANEL_LEFT, rect: { x: 0, y: 0, w: 260, h: 800 }, zIndex: 0 }));
-  panelModel.addRegion(new PanelRegion({ id: PANEL_MAIN, rect: { x: 260, y: 0, w: 680, h: 660 }, zIndex: 0 }));
+  panelModel.addRegion(new PanelRegion({ id: PANEL_MAIN, rect: { x: 260, y: 0, w: 680, h: 540 }, zIndex: 0 }));
   panelModel.addRegion(new PanelRegion({ id: PANEL_RIGHT, rect: { x: 940, y: 0, w: 260, h: 800 }, zIndex: 0 }));
-  panelModel.addRegion(new PanelRegion({ id: PANEL_BOTTOM, rect: { x: 0, y: 660, w: 1200, h: 140 }, zIndex: 0 }));
+  panelModel.addRegion(new PanelRegion({ id: PANEL_BOTTOM, rect: { x: 0, y: 540, w: 1200, h: 260 }, zIndex: 0 }));
   return {
     panelModel,
     history: new History(),
@@ -136,6 +138,11 @@ const SparseSummary = registry ? await registry.get('SparseSummary') : undefined
 const AIBuilderUI = registry ? await registry.get('AIBuilderUI') : undefined;
 const IOAnalyzerUI = registry ? await registry.get('IOAnalyzerUI') : undefined;
 const Cache = registry ? await registry.get('Cache') : undefined;
+const OllamaStatus = registry ? await registry.get('OllamaStatus') : undefined;
+
+// Example circuits (algorithm builders live behind this catalog); empty when examples/ is deleted.
+const exampleMod = await loadLeaf('./examples/exampleCatalog.js');
+const examples = exampleMod.exampleCatalog ? exampleMod.exampleCatalog() : [];
 
 // ---------------------------------------------------------------------------
 // Application entry point (browser / CLI wiring would go here).
@@ -148,6 +155,7 @@ export { registerFixedGate, registerParameterizedGate, seal, listGates, getGate,
 // ---------------------------------------------------------------------------
 
 export { URLCodec };
+export { gateInfo, getGateInfo, gateDescriptions, analytic, examples };
 export { theme, themeCssVariables, CATEGORY_CORE, CATEGORY_EXTENSIONS, CATEGORY_SUBCIRCUITS };
 export { gateArity, gateControlCount, gateNeedsTarget2 };
 export { PHASE_IDLE, PHASE_PICKED, PHASE_DRAGGING, snapCell } from './editor/Interaction.js';
@@ -157,4 +165,4 @@ export { PHASE_IDLE, PHASE_PICKED, PHASE_DRAGGING, snapCell } from './editor/Int
 // ---------------------------------------------------------------------------
 
 export { DebuggerUI, Debugger, InspectorUI, Inspector };
-export { AIExplainer, IOAnalyzer, AIBuilder, AIBuilderUI, IOAnalyzerUI, Cache, SparseSummary };
+export { AIExplainer, IOAnalyzer, AIBuilder, AIBuilderUI, IOAnalyzerUI, Cache, SparseSummary, OllamaStatus };

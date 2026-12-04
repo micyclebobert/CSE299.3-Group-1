@@ -83,3 +83,15 @@ test('placeGateFromCell appends at column === length', () => {
   strictEqual(app.currentCircuit.columns.length, 2);
   strictEqual(app.currentCircuit.columns[1].gates[0].target, 0);
 });
+
+test('moveGate accepts an empty destination column past the end of the circuit', () => {
+  const { app } = buildApp();
+  app.resetCircuit(2);
+  app.placeGateAt(0, 0, 'H');
+  const result = app.moveGate(0, 0, 5, 1);
+  strictEqual(result.conflict, false);
+  const gates = app.currentCircuit.columns.flatMap((c) => c.gates);
+  strictEqual(gates.length, 1);
+  strictEqual(gates[0].target, 1);
+  strictEqual(app.moveGate(0, 0, -1, 1).conflict, true);
+});

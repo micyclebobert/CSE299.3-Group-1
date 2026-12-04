@@ -26,3 +26,13 @@ test('isEditableTarget: buttons only count when includeButtons is set', () => {
   strictEqual(isEditableTarget({ target: el('BUTTON') }), false);
   strictEqual(isEditableTarget({ target: el('BUTTON') }, { includeButtons: true }), true);
 });
+
+test('isEditableTarget: strict mode also yields to focusable containers and role=button, not the canvas', () => {
+  const attrs = (map) => ({ getAttribute: (n) => (n in map ? map[n] : null) });
+  const strict = { includeButtons: true };
+  strictEqual(isEditableTarget({ target: el('DIV', attrs({ tabindex: '0' })) }, strict), true);
+  strictEqual(isEditableTarget({ target: el('DIV', attrs({ tabindex: '-1' })) }, strict), true);
+  strictEqual(isEditableTarget({ target: el('SPAN', attrs({ role: 'button' })) }, strict), true);
+  strictEqual(isEditableTarget({ target: el('CANVAS', attrs({ tabindex: '0' })) }, strict), false);
+  strictEqual(isEditableTarget({ target: el('DIV', attrs({ tabindex: '0' })) }), false, 'default scope unchanged');
+});

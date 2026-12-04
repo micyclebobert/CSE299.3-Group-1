@@ -4,258 +4,34 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SimQC — Quantum Circuit Simulator</title>
-  <style>
-    :root { color-scheme: dark; }
-    * { box-sizing: border-box; margin: 0; padding: 0; scrollbar-color: var(--simqc-border-strong) var(--simqc-panel); }
-    html, body { height: 100%; overflow: hidden; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: var(--simqc-background); color: var(--simqc-foreground); }
-    #app { display: grid; grid-template-areas: "left main right" "bottom bottom bottom"; grid-template-rows: 1fr 150px; grid-template-columns: 260px 1fr 260px; height: 100vh; height: 100dvh; gap: 0; }
-    .panel { background: var(--simqc-panel); border: 1px solid var(--simqc-border); display: flex; flex-direction: column; overflow: hidden; padding: 8px; gap: 8px; }
-    .panel.left { grid-area: left; }
-    .panel.main { grid-area: main; position: relative; background: var(--simqc-background); overflow: auto; }
-    .panel.right { grid-area: right; }
-    .panel.bottom { grid-area: bottom; overflow-y: auto; }
-    .panel-title { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--simqc-text-muted); border-bottom: 1px solid var(--simqc-border); padding-bottom: 4px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
-    .panel-head { display: flex; align-items: center; gap: 10px; }
-    .panel-head .panel-title { border-bottom: none; padding-bottom: 0; margin-bottom: 0; justify-content: flex-start; gap: 6px; flex: 0 0 auto; }
-    .panel-head .tab-strip { border-bottom: none; padding-bottom: 0; margin-bottom: 0; flex: 1 1 auto; min-width: 0; }
-    .panel-head .tab { border-radius: 3px; }
-    .panel-head .tab.active { margin-bottom: 0; }
-    #panel-main .panel-title { position: sticky; top: 0; z-index: 20; background: var(--simqc-background); }
-    #panel-main .toolbar { position: sticky; top: 28px; z-index: 19; background: var(--simqc-background); }
-    canvas#circuit { display: block; width: 100%; height: 100%; touch-action: none;background: var(--simqc-background); }
-    .muted { color: var(--simqc-text-muted); font-size: 13px; line-height: 1.4; }
-    h1 { font-size: 18px; margin-bottom: 8px; color: var(--simqc-accent); }
-    button { background: var(--simqc-control); border: 1px solid var(--simqc-border-strong); color: var(--simqc-foreground); padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; border-radius: 3px; }
-    button:hover { background: var(--simqc-control-hover); border-color: var(--simqc-accent-hover); }
-    button:active { background: var(--simqc-accent); border-color: var(--simqc-accent); color: var(--simqc-accent-contrast); }
-    button:focus-visible { outline: 2px solid var(--simqc-focus); outline-offset: 2px; }
-    button:disabled { color: var(--simqc-text-muted); border-color: var(--simqc-border); cursor: not-allowed; opacity: 0.65; }
-    button.selected { background: var(--simqc-accent); border-color: var(--simqc-accent); color: var(--simqc-accent-contrast); }
-    button.selected:hover { background: var(--simqc-accent-hover); }
-    a { color: var(--simqc-accent); }
-    ::selection { background: var(--simqc-selection); color: var(--simqc-foreground); }
-    #gate-palette { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
-    .palette-group { display: flex; flex-direction: column; gap: 6px; }
-    .palette-group-header { cursor: pointer; user-select: none; }
-    .palette-group-header:hover { color: var(--simqc-foreground); }
-    .palette-chevron { font-size: 10px; line-height: 1; }
-    #code-view, #inspector { background: var(--simqc-panel-raised); border: 1px solid var(--simqc-border); border-radius: 3px; padding: 8px; overflow: auto; }
-    #code-view { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
-    .note { font-size: 12px; color: var(--simqc-text-muted); margin-top: 8px; }
-    .toolbar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
-    .toolbar-label { font-size: 11px; color: var(--simqc-text-muted); margin-right: 6px; align-self: center; }
-    .tab-strip { display: flex; gap: 2px; margin-bottom: 6px; border-bottom: 1px solid var(--simqc-border); padding-bottom: 4px; }
-    .tab { background: var(--simqc-control); border: 1px solid var(--simqc-border-strong); color: var(--simqc-text-muted); padding: 4px 8px; font-size: 12px; cursor: pointer; border-radius: 3px 3px 0 0; border-bottom: none; }
-    .tab.active { background: var(--simqc-panel-raised); color: var(--simqc-foreground); border-bottom: 2px solid var(--simqc-accent); margin-bottom: -1px; }
-    .tab:hover:not(.active) { background: var(--simqc-control-hover); }
-    .field { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-bottom: 6px; }
-    .field input { background: var(--simqc-control); border: 1px solid var(--simqc-border-strong); color: var(--simqc-foreground); padding: 2px 6px; font: inherit; font-size: 12px; border-radius: 3px; width: 60px; }
-    /* Outside the collapsible panels so messages stay visible whatever is collapsed. */
-    .status { position: fixed; left: 8px; bottom: 8px; max-width: min(70vw, 720px); z-index: 40; font-size: 11px; color: var(--simqc-foreground); background: var(--simqc-panel); padding: 4px 8px; border: 1px solid var(--simqc-border); border-radius: 4px; pointer-events: none; }
-    .status:empty { display: none; }
-    textarea { width: 100%; height: 140px; background: var(--simqc-panel-raised); border: 1px solid var(--simqc-border); border-radius: 3px; color: var(--simqc-foreground); font: inherit; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; padding: 6px; resize: vertical; }
-    .row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
-    .small { font-size: 11px; color: var(--simqc-text-muted); }
-    .panel-toggles { display: inline-flex; gap: 2px; margin-right: 8px; }
-    .panel-toggle { font-size: 13px; line-height: 1; padding: 4px 7px; }
-    .ai-section { margin-top: 8px; border: 1px solid var(--simqc-border); border-radius: 3px; padding: 6px; background: var(--simqc-panel-raised); }
-    .ai-section .panel-title { font-size: 11px; border-bottom: none; padding-bottom: 0; margin-bottom: 4px; }
-    .ai-output { margin-top: 4px; font-size: 11px; font-family: ui-monospace, monospace; word-break: break-all; max-height: 120px; overflow-y: auto; }
-    .ai-preview { margin-top: 4px; font-size: 12px; line-height: 1.5; max-height: 300px; overflow-y: auto; }
-    .ai-preview p { margin: 6px 0; }
-    .ai-preview h1 { font-size: 15px; margin: 8px 0 4px; color: var(--simqc-accent); }
-    .ai-preview h2 { font-size: 14px; margin: 8px 0 4px; color: var(--simqc-accent); }
-    .ai-preview h3 { font-size: 13px; margin: 6px 0 4px; color: var(--simqc-accent); }
-    .ai-preview h4, .ai-preview h5, .ai-preview h6 { font-size: 12px; margin: 6px 0 2px; color: var(--simqc-accent); }
-    .ai-preview strong { color: var(--simqc-foreground); }
-    .ai-preview em { color: var(--simqc-text-muted); font-style: italic; }
-    .ai-preview code { background: var(--simqc-control); padding: 1px 4px; border-radius: 3px; font-family: ui-monospace, monospace; font-size: 11px; }
-    .ai-preview pre { background: var(--simqc-panel-raised); border: 1px solid var(--simqc-border); border-radius: 3px; padding: 8px; margin: 6px 0; overflow-x: auto; font-family: ui-monospace, monospace; font-size: 11px; line-height: 1.4; }
-    .ai-preview pre code { background: none; padding: 0; font-size: inherit; }
-    .ai-preview ul, .ai-preview ol { margin: 6px 0; padding-left: 20px; }
-    .ai-preview li { margin: 3px 0; }
-    .ai-preview blockquote { border-left: 3px solid var(--simqc-border); margin: 6px 0; padding-left: 10px; color: var(--simqc-text-muted); }
-    .ai-preview hr { border: none; border-top: 1px solid var(--simqc-border); margin: 8px 0; }
-    .ai-preview a { color: var(--simqc-accent); text-decoration: none; }
-    .ai-preview a:hover { text-decoration: underline; }
-    .io-row { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; flex-wrap: wrap; }
-    .io-output { margin-top: 4px; font-size: 11px; font-family: ui-monospace, monospace; overflow-wrap: anywhere; word-break: break-all; max-height: 100px; overflow-y: auto; }
-    .breakpoint-list { margin-top: 6px; border-top: 1px solid var(--simqc-border); padding-top: 6px; font-size: 12px; }
-    .breakpoint-row { padding: 2px 6px; color: var(--simqc-text-muted); border-bottom: 1px solid var(--simqc-border); }
-    .breakpoint-row:last-child { border-bottom: none; }
-    .breakpoint-row.breakpoint-active { color: var(--simqc-accent); font-weight: 600; background: var(--simqc-panel-raised); }
-    .copy-feedback { font-size: 11px; color: var(--simqc-accent); min-height: 14px; margin-top: 4px; }
-    .share-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
-    .share-row input[type="text"] { flex: 1; background: var(--simqc-control); border: 1px solid var(--simqc-border-strong); color: var(--simqc-foreground); padding: 4px 6px; font: inherit; font-family: ui-monospace, monospace; font-size: 11px; border-radius: 3px; }
-    .import-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
-    .import-row input[type="file"] { font-size: 11px; }
-    .tab-content { display: none; overflow: auto; }
-    .tab-content.active { display: block; }
-    .tab-dropdown-item:hover { background: var(--simqc-selection); }
-    .localstorage-section { margin-top: 8px; border: 1px solid var(--simqc-border); border-radius: 3px; padding: 6px; background: var(--simqc-panel-raised); font-size: 11px; }
-    .localstorage-section .panel-title { font-size: 11px; border-bottom: none; padding-bottom: 0; margin-bottom: 4px; }
-    .doc-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; }
-    .doc-name { text-transform: none; letter-spacing: 0; color: var(--simqc-foreground); }
-    .save-dialog { margin: auto; min-width: 340px; max-width: 460px; background: var(--simqc-panel); color: var(--simqc-foreground); border: 1px solid var(--simqc-border-strong); border-radius: 4px; padding: 12px; }
-    .save-dialog::backdrop { background: var(--simqc-background); opacity: 0.6; }
-    .save-dialog p { margin-bottom: 10px; }
-    .save-dialog .field input { width: 100%; }
-    .dialog-actions { justify-content: flex-end; margin: 8px 0 0; }
-    .panel.collapsed > * { display: none; }
-    .panel.collapsed { padding: 0; gap: 0; min-height: 0; overflow: hidden; }
-    .resize-handle { position: absolute; z-index: 50; background: var(--simqc-border); }
-    .resize-handle:hover { background: var(--simqc-accent); }
-    .resize-handle.ew { cursor: ew-resize; width: 4px; top: 0; bottom: 0; }
-    .resize-handle.ns { cursor: ns-resize; height: 4px; }
-
-    @media (max-width: 900px) {
-      .resize-handle { display: none !important; }
-      #app { grid-template-areas: "main" "left" "right" "bottom"; grid-template-rows: 1fr 200px 200px 150px; grid-template-columns: 1fr; }
-      .panel.left, .panel.right, .panel.bottom, .panel.main { grid-area: auto; }
-    }
-    @media (max-width: 600px) {
-      #app { grid-template-rows: 1fr 160px 160px 120px; }
-      .panel { padding: 6px; gap: 6px; }
-      .panel-title { font-size: 11px; margin-bottom: 4px; }
-      button { padding: 4px 8px; font-size: 12px; }
-    }
-    @media (max-width: 360px) {
-      #app { grid-template-rows: 1fr 140px 140px 100px; }
-    }
-    @media (max-width: 320px) {
-      #app { grid-template-rows: 1fr 120px 120px 90px; }
-    }
-    @media (min-width: 1025px) and (max-width: 1280px) {
-      #app { grid-template-columns: 220px 1fr 220px; }
-    }
-  </style>
+  <link rel="stylesheet" href="src/ui/style/tokens.css">
+  <link rel="stylesheet" href="src/ui/style/shell.css">
+  <link rel="stylesheet" href="src/ui/style/controls.css">
+  <link rel="stylesheet" href="src/ui/style/insights.css">
+  <link rel="stylesheet" href="src/ui/style/learn.css">
+  <script>
+    try { document.documentElement.dataset.theme = localStorage.getItem('simqc.theme') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }
+  </script>
 </head>
 <body>
+  <div id="shell">
+  <header id="titlebar" class="titlebar">
+    <span class="titlebar-brand">&#9670; SimQC</span>
+    <span id="doc-name" class="doc-name titlebar-doc"></span>
+    <button type="button" id="titlebar-search" class="titlebar-search" data-command="palette.open" aria-label="Search commands">Search commands&hellip; <kbd>Ctrl+Shift+P</kbd></button>
+  </header>
+  <div id="workbench">
+  <nav id="activity-bar" class="activity-bar" aria-label="Side bar views"></nav>
   <div id="app">
-    <aside class="panel left" id="panel-left" aria-label="Gate Palette panel">
-      <div class="panel-title">Gate Palette</div>
+    <aside class="panel left" id="panel-left" aria-label="Side bar panel">
+      <button type="button" class="panel-toggle panel-expand" data-toggle="left" title="Expand side bar" aria-label="Expand side bar">&#9656;</button>
+      <div class="panel-title" id="sidebar-title">Gates</div>
+      <div id="sidebar-view-gates" class="sidebar-view">
       <div id="gate-palette" class="muted" role="region" aria-label="Gate Palette">Loading gates…</div>
-      <div id="gate-properties" class="gate-props" style="margin-top:8px;border:1px solid var(--simqc-border);border-radius:3px;padding:6px;background:var(--simqc-panel-raised);display:none;">
-        <div class="panel-title">Gate Properties</div>
-        <div id="gate-props-target" class="small" style="margin-bottom:6px;"></div>
-        <div class="field"><label class="toolbar-label" for="prop-control-count">Controls:</label><input id="prop-control-count" type="number" value="0" min="0" style="width:50px"><button id="prop-set-controls">Set</button></div>
-        <div id="prop-subcircuit" class="field" style="display:none;"><span id="prop-subcircuit-info" class="small"></span><button id="prop-edit-subcircuit">Edit subcircuit</button></div>
-        <div id="prop-control-rows" class="small" style="margin-bottom:6px;"></div>
-        <div id="prop-anti-control-rows" class="small" style="margin-bottom:6px;"></div>
-        <div id="prop-target2" class="field" style="display:none;"><label class="toolbar-label" for="prop-target2-row">Target 2 row:</label><select id="prop-target2-row"></select></div>
-        <div id="prop-parameter" class="field" style="display:none;">
-          <label class="toolbar-label" for="prop-theta">θ:</label>
-          <input id="prop-theta" type="number" step="0.01" style="width:80px">
-          <button type="button" id="prop-unit-label" class="toolbar-label" title="Switch between radians and degrees" aria-label="Angle unit (click to switch)">rad</button>
-          <button id="prop-apply">Apply</button>
-          <button id="prop-cancel">Cancel</button>
-        </div>
       </div>
-    </aside>
-    <div class="resize-handle ew" id="resize-left-main"></div>
-    <div class="resize-handle ew" id="resize-main-right"></div>
-    <section class="panel main" id="panel-main" aria-label="Circuit Editor panel">
-      <div class="panel-title" style="display:flex;justify-content:space-between;align-items:center;">
-        <span class="doc-title">Circuit Editor <span id="doc-name" class="doc-name"></span></span>
-      </div>
-    <div class="toolbar" id="main-toolbar">
-      <span class="panel-toggles" role="group" aria-label="Toggle panels">
-        <button class="panel-toggle selected" data-toggle="left" title="Toggle Gate Palette" aria-label="Toggle Gate Palette panel">◧</button>
-        <button class="panel-toggle selected" data-toggle="bottom" title="Toggle Inspector" aria-label="Toggle Inspector panel">⬓</button>
-        <button class="panel-toggle selected" data-toggle="right" title="Toggle Code &amp; AI" aria-label="Toggle Code &amp; AI panel">◨</button>
-      </span>
-      <button id="btn-simulate">Simulate</button>
-      <button id="btn-reset" title="Rewind the debugger to step 0">Rewind</button>
-      <button id="btn-add-row">+ Row</button>
-      <button id="btn-remove-row">− Row</button>
-      <button id="btn-add-col">+ Col</button>
-      <button id="btn-remove-col">− Col</button>
-      <button id="btn-clear">Clear Circuit</button>
-      <button id="btn-new-circuit" title="Start a new circuit (prompts to save the current one)">New Circuit</button>
-      <button id="btn-save-circuit" title="Save as a subcircuit (Ctrl+S)">Save</button>
-      <button id="btn-undo" title="Undo" aria-label="Undo">↶</button>
-      <button id="btn-redo" title="Redo" aria-label="Redo">↷</button>
-    </div>
-      <canvas id="circuit" role="application" aria-label="Quantum circuit editor canvas" tabindex="0" title="Quantum circuit grid: drag gates from the palette onto qubit rows. Use keyboard to navigate cells.">Your browser does not support the HTML canvas element, which is required for the circuit editor.</canvas>
-    </section>
-    <aside class="panel right" id="panel-right" aria-label="Code & AI panel">
-      <div class="panel-title" style="display:flex;justify-content:space-between;align-items:center;">
-        Code & AI
-      </div>
-      <div class="tab-strip" id="code-ai-tab-strip" role="tablist" aria-label="Code and AI tabs">
-        <button class="tab active" data-tab="canonical" id="tabbtn-canonical" role="tab" aria-selected="true" aria-controls="tab-canonical" tabindex="0">Canonical JSON</button>
-        <button class="tab" data-tab="share-url" id="tabbtn-share-url" role="tab" aria-selected="false" aria-controls="tab-share-url" tabindex="-1">Compressed URL</button>
-        <button class="tab" data-tab="exported-code" id="tabbtn-exported-code" role="tab" aria-selected="false" aria-controls="tab-exported-code" tabindex="-1">Exported Code</button>
-        <button class="tab" data-tab="ai-explainer" id="tabbtn-ai-explainer" role="tab" aria-selected="false" aria-controls="tab-ai-explainer" tabindex="-1">AI Explainer</button>
-        <button class="tab" data-tab="ai-builder" id="tabbtn-ai-builder" role="tab" aria-selected="false" aria-controls="tab-ai-builder" tabindex="-1">AI Builder</button>
-        <button class="tab" data-tab="io-analyzer" id="tabbtn-io-analyzer" role="tab" aria-selected="false" aria-controls="tab-io-analyzer" tabindex="-1">I/O Analyzer</button>
-        <button class="tab" data-tab="local-storage" id="tabbtn-local-storage" role="tab" aria-selected="false" aria-controls="tab-local-storage" tabindex="-1">Local Storage</button>
-      </div>
-
-      <div class="tab-content active" id="tab-canonical" role="tabpanel" aria-labelledby="tabbtn-canonical" tabindex="0">
-        <div class="toolbar">
-          <button id="btn-copy">Copy JSON</button>
-          <button id="btn-import">Import JSON</button>
-          <button id="btn-export">Download JSON</button>
-          <button id="btn-share">Share URL</button>
-        </div>
-        <textarea id="code-view" spellcheck="false" aria-label="Canonical circuit JSON editor">{}</textarea>
-        <div class="note">Canonical SimQC v1 JSON. Edit and press Enter to apply.</div>
-        <div id="copy-feedback" class="copy-feedback"></div>
-      </div>
-
-      <div class="tab-content" id="tab-share-url" role="tabpanel" aria-labelledby="tabbtn-share-url" tabindex="0">
-        <div class="share-row">
-          <label for="share-url">Shareable URL:</label>
-          <input id="share-url" type="text" readonly placeholder="Shareable URL appears here" aria-label="Shareable URL">
-          <button id="btn-copy-share-url">Copy</button>
-        </div>
-        <div class="import-row">
-          <label for="file-picker">Import from file:</label>
-          <input id="file-picker" type="file" accept=".json" aria-label="Import circuit JSON file">
-          <button id="btn-import-file">Import File</button>
-        </div>
-        <div id="import-feedback" class="copy-feedback"></div>
-      </div>
-
-      <div class="tab-content" id="tab-exported-code" role="tabpanel" aria-labelledby="tabbtn-exported-code" tabindex="0">
-        <textarea id="exported-code-view" spellcheck="false" aria-label="Exported circuit code">{}</textarea>
-        <div class="note">Exported code view of the current circuit.</div>
-      </div>
-
-      <div class="tab-content" id="tab-ai-explainer" role="tabpanel" aria-labelledby="tabbtn-ai-explainer" tabindex="0">
-        <div class="ai-section">
-          <div class="panel-title">AI Explainer</div>
-          <button id="btn-explain">Explain circuit</button>
-          <div id="ai-output" class="muted" aria-live="polite"></div>
-        </div>
-      </div>
-
-      <div class="tab-content" id="tab-ai-builder" role="tabpanel" aria-labelledby="tabbtn-ai-builder" tabindex="0">
-        <div class="ai-section">
-          <div class="panel-title">AI Builder</div>
-          <div class="field"><label for="ai-prompt" class="toolbar-label">Prompt:</label><input id="ai-prompt" type="text" placeholder="e.g. Bell state on 2 qubits" aria-label="AI circuit build prompt"></div>
-          <div class="field"><label for="builder-qubits" class="toolbar-label">Qubits:</label><input id="builder-qubits" type="number" value="2" min="1" aria-label="Number of qubits for AI-built circuit"></div>
-          <div class="field"><label for="builder-model" class="toolbar-label">Model:</label><input id="builder-model" type="text" value="qwen2.5:3b" aria-label="AI model name"></div>
-          <button id="btn-build">Build circuit</button>
-          <button id="btn-builder-retry" style="display:none">Retry</button>
-          <div id="builder-output" class="ai-output" aria-live="polite"></div>
-          <div id="builder-confirm" class="copy-feedback"></div>
-        </div>
-      </div>
-
-      <div class="tab-content" id="tab-io-analyzer" role="tabpanel" aria-labelledby="tabbtn-io-analyzer" tabindex="0">
-        <div class="ai-section">
-          <div class="panel-title">I/O Analyzer</div>
-          <div class="io-row"><label for="io-input-row" class="toolbar-label">Input rows:</label><input id="io-input-row" type="text" value="0" placeholder="e.g. 0,1" aria-label="Input row indices"><label for="io-output-row" class="toolbar-label">Output rows:</label><input id="io-output-row" type="text" value="1" placeholder="e.g. 1" aria-label="Output row indices"><button id="btn-analyze">Analyze</button></div>
-          <div id="io-output" class="io-output" aria-live="polite"></div>
-        </div>
-      </div>
-
-      <div class="tab-content" id="tab-local-storage" role="tabpanel" aria-labelledby="tabbtn-local-storage" tabindex="0">
+      <div id="sidebar-view-library" class="sidebar-view" hidden>
         <div class="localstorage-section">
-          <div class="panel-title">Local Storage</div>
+          <div class="panel-title">Library</div>
           <button id="btn-localstorage-save">Save Circuit</button>
           <button id="btn-localstorage-load">Load Circuit</button>
           <button id="btn-layout-save">Save Layout</button>
@@ -267,28 +43,133 @@
           <div class="small">Persisted data (circuit, layout and saved subcircuits) remains in browser localStorage only and is not sent to any server.</div>
         </div>
       </div>
+      <div id="sidebar-view-debug" class="sidebar-view" hidden>
+      </div>
+      <div id="sidebar-view-examples" class="sidebar-view" hidden></div>
+    </aside>
+    <div class="resize-handle ew" id="resize-left-main"></div>
+    <div class="resize-handle ew" id="resize-main-right"></div>
+    <section class="panel main" id="panel-main" aria-label="Circuit Editor panel">
+      <div class="doc-tabs-bar">
+        <div class="tab-strip doc-tabs" id="doc-tabs" role="tablist" aria-label="Editor documents"></div>
+        <button type="button" id="doc-back" class="doc-back" data-command="doc.back" title="Back to the parent circuit" hidden>&#8249; Back</button>
+        <span id="doc-breadcrumb" class="doc-breadcrumb" aria-live="polite"></span>
+      </div>
+    <div class="toolbar" id="main-toolbar">
+      <span class="panel-toggles" role="group" aria-label="Toggle panels">
+        <button class="panel-toggle selected" data-toggle="left" title="Toggle Gate Palette" aria-label="Toggle Gate Palette panel">◧</button>
+        <button class="panel-toggle selected" data-toggle="bottom" title="Toggle Inspector" aria-label="Toggle Inspector panel">⬓</button>
+        <button class="panel-toggle selected" data-toggle="right" title="Toggle Details" aria-label="Toggle Details panel">◨</button>
+      </span>
+      <button id="btn-simulate" class="primary" title="Simulate">Simulate</button>
+      <button id="btn-reset" class="icon-btn" title="Rewind the debugger to step 0" aria-label="Rewind debugger">&#9198;</button>
+      <span class="toolbar-sep" aria-hidden="true"></span>
+      <span class="toolbar-group" role="group" aria-label="Rows and columns">
+        <button id="btn-add-row" title="Add a row" aria-label="Add row">+R</button>
+        <button id="btn-remove-row" title="Remove the last row" aria-label="Remove row">&minus;R</button>
+        <button id="btn-add-col" title="Add a column" aria-label="Add column">+C</button>
+        <button id="btn-remove-col" title="Remove the last column" aria-label="Remove column">&minus;C</button>
+      </span>
+      <span class="toolbar-sep" aria-hidden="true"></span>
+      <button id="btn-new-circuit" title="Start a new circuit (prompts to save the current one)">New</button>
+      <button id="btn-save-circuit" title="Save as a subcircuit (Ctrl+S)">Save</button>
+      <button id="btn-undo" class="icon-btn" title="Undo" aria-label="Undo">↶</button>
+      <button id="btn-redo" class="icon-btn" title="Redo" aria-label="Redo">↷</button>
+      <span class="toolbar-sep" aria-hidden="true"></span>
+      <button id="btn-clear" class="danger" title="Clear Circuit" aria-label="Clear circuit">Clear</button>
+      <button id="btn-theme" class="theme-toggle icon-btn" title="Toggle light/dark theme" aria-label="Toggle light/dark theme">◐</button>
+      <span class="zoom-controls" role="group" aria-label="Zoom">
+        <button type="button" id="btn-zoom-out" class="icon-btn" aria-label="Zoom out">&minus;</button>
+        <span id="zoom-readout" class="zoom-readout" aria-live="polite">100%</span>
+        <button type="button" id="btn-zoom-in" class="icon-btn" aria-label="Zoom in">+</button>
+        <button type="button" id="btn-zoom-reset" class="icon-btn" aria-label="Reset zoom">1:1</button>
+      </span>
+    </div>
+      <div id="tab-welcome" class="tab-content welcome" role="tabpanel" aria-label="Welcome" tabindex="0"></div>
+      <div class="debug-bar-dock" id="debug-bar" hidden></div>
+      <canvas id="circuit" role="application" aria-label="Quantum circuit editor canvas" tabindex="0" title="Quantum circuit grid: select a gate in the palette, then click a cell to place it. Drag a placed gate to move it; arrow keys move the cursor.">Your browser does not support the HTML canvas element, which is required for the circuit editor.</canvas>
+    </section>
+    <aside class="panel right" id="panel-right" aria-label="Details panel">
+      <button type="button" class="panel-toggle panel-expand" data-toggle="right" title="Expand Details panel" aria-label="Expand Details panel">&#9666;</button>
+      <div class="panel-title">Details</div>
+      <div id="details-content" class="details" tabindex="-1" aria-live="polite"></div>
     </aside>
     <div class="resize-handle ns" id="resize-main-bottom"></div>
-    <aside class="panel bottom" id="panel-bottom" aria-label="Inspector panel">
+    <aside class="panel bottom" id="panel-bottom" aria-label="Bottom panel">
+      <button type="button" class="panel-toggle panel-expand" data-toggle="bottom" title="Expand bottom panel" aria-label="Expand bottom panel">&#9652;</button>
       <div class="panel-head">
-        <div class="panel-title">
-          Inspector
-        </div>
-        <div class="tab-strip" id="tab-strip" role="tablist" aria-label="Inspector tabs">
+        <div class="tab-strip" id="tab-strip" role="tablist" aria-label="Bottom panel tabs">
           <button class="tab active" data-tab="state" id="tabbtn-state" role="tab" aria-selected="true" aria-controls="tab-state" tabindex="0">State</button>
           <button class="tab" data-tab="bloch" id="tabbtn-bloch" role="tab" aria-selected="false" aria-controls="tab-bloch" tabindex="-1">Bloch Spheres</button>
-          <button class="tab" data-tab="debugger" id="tabbtn-debugger" role="tab" aria-selected="false" aria-controls="tab-debugger" tabindex="-1">Debugger</button>
+          <button class="tab" data-tab="shots" id="tabbtn-shots" role="tab" aria-selected="false" aria-controls="tab-shots" tabindex="-1">Shots</button>
+          <button class="tab" data-tab="output" id="tabbtn-output" role="tab" aria-selected="false" aria-controls="tab-output" tabindex="-1">Output</button>
+          <button class="tab" data-tab="code" id="tabbtn-code" role="tab" aria-selected="false" aria-controls="tab-code" tabindex="-1">Code</button>
+          <button class="tab" data-tab="insights" id="tabbtn-insights" role="tab" aria-selected="false" aria-controls="tab-insights" tabindex="-1">Insights</button>
         </div>
       </div>
       <div id="tab-state" class="tab-content active" role="tabpanel" aria-labelledby="tabbtn-state" tabindex="0">
         <div id="inspector-content" class="muted" aria-live="polite">No state yet.</div>
-        <div class="field"><label for="shots-input" class="toolbar-label">Shots:</label><input id="shots-input" type="number" value="1024" min="1" aria-label="Number of shots for sampling"><button id="btn-sample">Sample</button></div>
       </div>
       <div id="tab-bloch" class="tab-content" role="tabpanel" aria-labelledby="tabbtn-bloch" tabindex="0"></div>
-      <div id="tab-debugger" class="tab-content" role="tabpanel" aria-labelledby="tabbtn-debugger" tabindex="0"></div>
+      <div id="tab-shots" class="tab-content" role="tabpanel" aria-labelledby="tabbtn-shots" tabindex="0">
+        <div class="toolbar">
+          <label for="shots-input" class="toolbar-label">Shots:</label>
+          <input id="shots-input" type="number" value="1024" min="1" aria-label="Number of shots for sampling">
+          <button id="btn-sample" title="Draw fresh samples at the current step">Sample</button>
+          <button id="btn-measure-once" title="Collapse a copy of the state once and log the outcome">Measure once</button>
+        </div>
+        <div id="measure-log" class="measure-log" aria-live="polite"></div>
+        <div id="shots-histogram"></div>
+      </div>
+      <div id="tab-output" class="tab-content" role="tabpanel" aria-labelledby="tabbtn-output" tabindex="0">
+        <div class="toolbar"><button id="btn-output-clear" title="Clear the output log">Clear</button></div>
+        <div id="output-log" class="output-log" role="log" aria-live="polite"></div>
+      </div>
+
+      <div id="tab-code" class="tab-content" role="tabpanel" aria-labelledby="tabbtn-code" tabindex="0">
+        <details class="section" open>
+          <summary>Circuit JSON</summary>
+          <div class="toolbar">
+            <button id="btn-copy">Copy JSON</button>
+            <button id="btn-import">Import JSON</button>
+            <button id="btn-export">Download JSON</button>
+            <button id="btn-share">Share URL</button>
+          </div>
+          <textarea id="code-view" spellcheck="false" aria-label="Canonical circuit JSON editor">{}</textarea>
+          <div id="code-error" class="code-error" role="alert" hidden></div>
+          <div class="note">Canonical SimQC v1 JSON. Edit and press Enter to apply. Errors appear here and in the Output tab.</div>
+          <div id="copy-feedback" class="copy-feedback"></div>
+        </details>
+        <details class="section" open>
+          <summary>Share and import</summary>
+          <div class="share-row">
+            <label for="share-url">Shareable URL:</label>
+            <input id="share-url" type="text" readonly placeholder="Shareable URL appears here" aria-label="Shareable URL">
+            <button id="btn-copy-share-url">Copy</button>
+          </div>
+          <div class="import-row">
+            <label for="file-picker">Import from file:</label>
+            <input id="file-picker" type="file" accept=".json" aria-label="Import circuit JSON file">
+            <button id="btn-import-file">Import File</button>
+          </div>
+          <div id="import-feedback" class="copy-feedback"></div>
+        </details>
+        <details class="section">
+          <summary>Exported code</summary>
+          <textarea id="exported-code-view" spellcheck="false" aria-label="Exported circuit code">{}</textarea>
+          <div class="note">Exported code view of the current circuit.</div>
+        </details>
+      </div>
+
+      <div id="tab-insights" class="tab-content" role="tabpanel" aria-labelledby="tabbtn-insights" tabindex="0">
+        <div id="insights-root" class="insights"></div>
+      </div>
     </aside>
   </div>
-  <div id="status" class="status" role="status" aria-live="polite"></div>
+  </div>
+  <footer id="statusbar" class="statusbar" aria-label="Status bar"></footer>
+  </div>
+  <div id="status" class="status" role="alert" aria-live="assertive"></div>
 
   <dialog id="save-dialog" class="save-dialog" aria-labelledby="save-dialog-title">
     <form method="dialog">
@@ -305,7 +186,7 @@
   </dialog>
 
   <script type="module">
-    import { browserApp } from './src/ui/browserApp.js';
+    import { browserApp } from './src/ui/shell/browserApp.js';
     browserApp();
   </script>
 </body>

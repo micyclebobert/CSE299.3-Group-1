@@ -247,13 +247,17 @@ test('dragging an existing gate moves it even with no palette selection', () => 
 });
 
 function hoverApp(gateAt) {
-  const calls = { toggled: [], hover: [], notified: 0 };
+  const calls = { toggled: [], seeked: [], rulerHover: [], hover: [], notified: 0 };
   let hoverCell = null;
+  let rulerHover = null;
   const app = {
     ...buildApp(),
     currentCircuit: {},
     setPointer() {},
     toggleColumnBreakpoint(c) { calls.toggled.push(c); },
+    seekAfterColumn(c) { calls.seeked.push(c); },
+    setRulerHover(c) { rulerHover = c; calls.rulerHover.push(c); },
+    getRulerHover() { return rulerHover; },
     notify() { calls.notified += 1; },
     getHoverCell() { return hoverCell; },
     setHoverCell(cell) { hoverCell = cell; calls.hover.push(cell); },
@@ -263,16 +267,40 @@ function hoverApp(gateAt) {
   return { app, calls, interaction };
 }
 
-test('clicking the ruler toggles that column breakpoint and does not pick or place', () => {
+test('clicking the ruler breakpoint strip toggles that column breakpoint and does not pick or place', () => {
   const { app, calls, interaction } = hoverApp(() => false);
   const canvas = makeElement();
   initPlacementView(app, canvas, interaction);
-  const rulerY = gridGeometry.rulerHeight / 2;
-  canvas.listeners.get('pointerdown')[0]({ offsetX: gridGeometry.cellCenter(2, 0).x, offsetY: rulerY });
-  canvas.listeners.get('pointerup')[0]({ offsetX: gridGeometry.cellCenter(2, 0).x, offsetY: rulerY });
+  const stripY = gridGeometry.rulerStrip / 2;
+  canvas.listeners.get('pointerdown')[0]({ offsetX: gridGeometry.cellCenter(2, 0).x, offsetY: stripY });
+  canvas.listeners.get('pointerup')[0]({ offsetX: gridGeometry.cellCenter(2, 0).x, offsetY: stripY });
   deepStrictEqual(calls.toggled, [2]);
+  deepStrictEqual(calls.seeked, []);
   strictEqual(calls.notified, 1);
   strictEqual(app.lastPlace(), null);
+});
+
+test('clicking a ruler number seeks the debugger to after that column and does not toggle', () => {
+  const { app, calls, interaction } = hoverApp(() => false);
+  const canvas = makeElement();
+  initPlacementView(app, canvas, interaction);
+  const numberY = gridGeometry.rulerStrip + 4;
+  canvas.listeners.get('pointerdown')[0]({ offsetX: gridGeometry.cellCenter(3, 0).x, offsetY: numberY });
+  canvas.listeners.get('pointerup')[0]({ offsetX: gridGeometry.cellCenter(3, 0).x, offsetY: numberY });
+  deepStrictEqual(calls.seeked, [3]);
+  deepStrictEqual(calls.toggled, []);
+  strictEqual(app.lastPlace(), null);
+});
+
+test('hovering the breakpoint strip sets the ruler hover column, leaving clears it', () => {
+  const { app, calls, interaction } = hoverApp(() => false);
+  const canvas = makeElement();
+  initPlacementView(app, canvas, interaction);
+  const x = gridGeometry.cellCenter(1, 0).x;
+  canvas.listeners.get('pointermove')[0]({ offsetX: x, offsetY: 2 });
+  deepStrictEqual(calls.rulerHover, [1]);
+  canvas.listeners.get('pointermove')[0]({ offsetX: x, offsetY: gridGeometry.rulerStrip + 4 });
+  deepStrictEqual(calls.rulerHover, [1, null]);
 });
 
 test('pointer hover highlights the gate under it, clears off gates, and drives the hover card', () => {

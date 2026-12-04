@@ -28,7 +28,7 @@ try {
 
   const dyn = await cdp.evaluate(`(async () => {
     const out = {};
-    try { const m = await import('/src/ui/browserApp.js'); out.importerOk = true; out.keys = Object.keys(m).join(','); } catch (e) { out.importerErr = String(e && e.message || e); }
+    try { const m = await import('/src/ui/shell/browserApp.js'); out.importerOk = true; out.keys = Object.keys(m).join(','); } catch (e) { out.importerErr = String(e && e.message || e); }
     try { const m2 = await import('/src/main.js'); out.mainOk = true; out.mainKeys = Object.keys(m2).join(','); } catch (e) { out.mainErr = String(e && e.message || e); }
     return out;
   })()`);

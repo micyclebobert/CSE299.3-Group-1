@@ -1,4 +1,4 @@
-export function initInspectorTabsView(app, tabStripEl, inspectorContentEl, { renderState, renderBloch, renderHistogram, renderDebugger, setBoundary }) {
+export function initInspectorTabsView(app, tabStripEl, inspectorContentEl, { renderState, renderBloch, renderHistogram, setBoundary }) {
   let activeTab = 'state';
   function activeContentEl() {
     if (activeTab === 'state') return inspectorContentEl;
@@ -13,13 +13,12 @@ export function initInspectorTabsView(app, tabStripEl, inspectorContentEl, { ren
       return;
     }
     if (activeTab === 'state') {
-      if (setBoundary) { setBoundary({ step: app.getCurrentStep() }); }
       renderState();
+    } else if (activeTab === 'shots') {
+      if (setBoundary) { setBoundary({ step: app.getCurrentStep() }); }
       if (renderHistogram) { renderHistogram(); }
     } else if (activeTab === 'bloch') {
       renderBloch(activeContentEl());
-    } else if (activeTab === 'debugger') {
-      renderDebugger(activeContentEl());
     }
     app.draw();
   }

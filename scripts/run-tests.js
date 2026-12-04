@@ -24,21 +24,26 @@ function escapeRegExp(s) {
   return s.replace(/[.+^${}()|[\]\\]/g, '\\$&');
 }
 
+function segmentRegExp(seg) {
+  return new RegExp('^' + escapeRegExp(seg).replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]') + '$');
+}
+
+// Expands * and ? in any path segment (no ** support).
 function glob(pattern) {
   if (!/[*?[]/.test(pattern)) return [pattern];
-  const slash = pattern.lastIndexOf('/');
-  const dir = slash === -1 ? '.' : pattern.slice(0, slash);
-  const base = pattern.slice(slash + 1);
-  const re = new RegExp(
-    '^' + escapeRegExp(base).replace(/\*/g, '.*').replace(/\?/g, '[^/]') + '$'
-  );
-  let entries;
-  try {
-    entries = fs.readdirSync(dir);
-  } catch {
-    return [];
+  let bases = [pattern.startsWith('/') ? '/' : ''];
+  for (const seg of pattern.split('/').filter((s) => s !== '')) {
+    const next = [];
+    for (const base of bases) {
+      if (!/[*?]/.test(seg)) { next.push(path.join(base, seg)); continue; }
+      const re = segmentRegExp(seg);
+      let entries = [];
+      try { entries = fs.readdirSync(base || '.'); } catch { entries = []; }
+      for (const e of entries) if (re.test(e)) next.push(path.join(base, e));
+    }
+    bases = next;
   }
-  return entries.filter((e) => re.test(e)).map((e) => path.join(dir, e));
+  return bases.filter((f) => fs.existsSync(f));
 }
 
 const rawArgs = process.argv.slice(2).filter((a) => a !== 'shortout');

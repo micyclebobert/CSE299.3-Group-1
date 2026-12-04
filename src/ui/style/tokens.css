@@ -1,0 +1,84 @@
+/* Design tokens. Colour values must agree with src/ui/style/theme.js (see test/ui/style/tokens.test.js). */
+:root,
+[data-theme="dark"] {
+  --simqc-background: #181818;
+  --simqc-panel: #252526;
+  --simqc-panel-raised: #2d2d2d;
+  --simqc-foreground: #d4d4d4;
+  --simqc-text-muted: #a6a6a6;
+  --simqc-border: #3c3c3c;
+  --simqc-border-strong: #555555;
+  --simqc-accent: #4daafc;
+  --simqc-accent-hover: #75beff;
+  --simqc-accent-contrast: #101010;
+  --simqc-focus: #75beff;
+  --simqc-selection: #264f78;
+  --simqc-control: #3a3d41;
+  --simqc-control-hover: #45494e;
+  --simqc-gate-fill: #3a3d41;
+  --simqc-gate-stroke: #555555;
+  --simqc-row-separator: #2d2d2d;
+  --simqc-entanglement-glow: #00e6a4;
+  --simqc-phase-accent: #c586c0;
+  --simqc-entropy-accent: #d7ba7d;
+  --simqc-success: #89d185;
+  --simqc-warning: #cca700;
+  --simqc-danger: #f48771;
+  --simqc-gate-single: #569cd6;
+  --simqc-gate-phase: #c586c0;
+  --simqc-gate-rotation: #d7ba7d;
+  --simqc-gate-multi: #4ec9b0;
+  --simqc-gate-subcircuit: #ce9178;
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --simqc-background: #ffffff;
+  --simqc-panel: #f3f3f3;
+  --simqc-panel-raised: #ececec;
+  --simqc-foreground: #333333;
+  --simqc-text-muted: #616161;
+  --simqc-border: #d4d4d4;
+  --simqc-border-strong: #b0b0b0;
+  --simqc-accent: #0066b8;
+  --simqc-accent-hover: #005a9e;
+  --simqc-accent-contrast: #ffffff;
+  --simqc-focus: #0090f1;
+  --simqc-selection: #add6ff;
+  --simqc-control: #e4e6e8;
+  --simqc-control-hover: #d6d8db;
+  --simqc-gate-fill: #e8eaed;
+  --simqc-gate-stroke: #9a9a9a;
+  --simqc-row-separator: #e5e5e5;
+  --simqc-entanglement-glow: #007a5a;
+  --simqc-phase-accent: #a63fa0;
+  --simqc-entropy-accent: #7a5f10;
+  --simqc-success: #2e7d32;
+  --simqc-warning: #7a6200;
+  --simqc-danger: #c62828;
+  --simqc-gate-single: #0b5cad;
+  --simqc-gate-phase: #a63fa0;
+  --simqc-gate-rotation: #7a5f10;
+  --simqc-gate-multi: #12705a;
+  --simqc-gate-subcircuit: #a1472b;
+  color-scheme: light;
+}
+
+:root {
+  --simqc-font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --simqc-font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --simqc-font-size-xs: 11px;
+  --simqc-font-size-sm: 12px;
+  --simqc-font-size-md: 13px;
+  --simqc-font-size-lg: 15px;
+  --simqc-font-size-xl: 18px;
+  --simqc-space-1: 4px;
+  --simqc-space-2: 8px;
+  --simqc-space-3: 12px;
+  --simqc-space-4: 16px;
+  --simqc-space-5: 20px;
+  --simqc-space-6: 24px;
+  --simqc-radius-sm: 2px;
+  --simqc-radius-md: 4px;
+  --simqc-radius-lg: 6px;
+}

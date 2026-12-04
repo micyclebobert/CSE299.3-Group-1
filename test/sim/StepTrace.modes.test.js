@@ -181,3 +181,12 @@ test('getSnapshot returns defensive copies per step; out-of-range and ephemeral 
   strictEqual(ephemeral.getSnapshot(0), null);
   for (const s of dense.getChangedSteps()) ok(s >= 1 && s <= length);
 });
+
+test('filledSnapshots grows as the dense trace is visited and is 0 when ephemeral', () => {
+  const { dense, ephemeral } = pair(11);
+  const before = dense.filledSnapshots;
+  dense.seek(dense.scheduleLength);
+  ok(dense.filledSnapshots >= before);
+  strictEqual(dense.filledSnapshots, dense.scheduleLength + 1);
+  strictEqual(ephemeral.filledSnapshots, 0);
+});

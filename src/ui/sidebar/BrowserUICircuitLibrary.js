@@ -18,8 +18,11 @@ import { findGate } from '../../editor/gatePalette.js';
 
 const LS_KEY = 'simqc-subcircuits-v1';
 
-export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelection = () => {} } = {}) {
-  const state = { items: readItems(), name: null, saved: null, epoch: 0 };
+// onOpened(kind, parent) fires after the open document changes: kind 'child' for a subcircuit edit
+// (parent = { name, json } of the document left behind) or 'replace' for any other whole-document swap.
+// onRelabel() fires whenever the document name or dirty marker may have changed (e.g. after Save).
+export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelection = () => {}, onOpened = () => {}, onRelabel = () => {} } = {}) {
+  const state = { items: readItems(), name: null, label: null, saved: null, epoch: 0 };
   const dialog = document.getElementById('save-dialog');
 
   function readItems() {
@@ -54,6 +57,7 @@ export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelectio
   // holds it: no whole-circuit replacement (import, hash, AI apply) and not undone past it.
   function attach(name, saved) {
     state.name = name;
+    state.label = null;
     state.saved = saved;
     state.epoch = app.documentEpoch ?? 0;
   }
@@ -75,7 +79,8 @@ export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelectio
   function updateLabel() {
     detachIfStale();
     const el = document.getElementById('doc-name');
-    if (el) el.textContent = `— ${state.name ?? 'Untitled'}${isDirty() ? ' •' : ''}`;
+    if (el) el.textContent = `— ${state.name ?? state.label ?? 'Untitled'}${isDirty() ? ' •' : ''}`;
+    onRelabel();
   }
 
   function nameTaken(name) {
@@ -157,14 +162,15 @@ export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelectio
     return saveAs(res.name);
   }
 
-  async function newCircuit() {
+  async function newCircuit(qubits = app.numQubits || 2) {
     if (!(await guardUnsaved('Starting a new circuit.'))) return;
-    const r = app.newCircuit(app.numQubits || 2);
+    const r = app.newCircuit(qubits);
     if (r && r.conflict) return;
     attach(null, null);
     publish();
     refresh();
     updateLabel();
+    onOpened('replace', null);
     app.setStatus('New circuit. Saved circuits are in the Subcircuits palette (double-click to edit).');
   }
 
@@ -175,7 +181,7 @@ export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelectio
     if (res.action === 'save') saveAs(res.name);
   }
 
-  async function open(name) {
+  async function open(name, { child = true } = {}) {
     const item = state.items.find((it) => it.name === name);
     const embedded = app.currentCircuit && app.currentCircuit.subcircuits[name];
     if (!item && !embedded) return;
@@ -183,6 +189,7 @@ export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelectio
     // Capture before the unsaved-work guard, which may replace the circuit.
     const source = item ? Serializer.fromJson(item.circuit) : embedded;
     if (!(await guardUnsaved(`Opening "${name}".`))) return;
+    const parent = { name: state.name, json: app.serialize() };
     const result = app.deserialize(Serializer.toJson(refreshFromLibrary(source, state.items)));
     if (!result.ok) return;
     attach(name, app.currentCircuit);
@@ -190,6 +197,7 @@ export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelectio
     publish();
     refresh();
     updateLabel();
+    onOpened(child ? 'child' : 'replace', child ? parent : null);
     app.setStatus(item
       ? `Editing subcircuit "${name}". Save (Ctrl+S) to update it.`
       : `Editing the embedded copy of "${name}". Save (Ctrl+S) to add it to the library.`);
@@ -205,7 +213,44 @@ export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelectio
     publish();
     refresh();
     updateLabel();
+    onOpened('replace', null);
     app.setStatus(`Editing a copy of built-in "${entry.label}". Save (Ctrl+S) under a new name to keep it.`);
+  }
+
+  // An example opens as an unsaved, named-by-title document; untouched, it is not "dirty".
+  async function openExample(example) {
+    if (!(await guardUnsaved(`Opening the "${example.title}" example.`))) return false;
+    const result = app.deserialize(Serializer.toJson(example.circuit));
+    if (!result.ok) return false;
+    attach(null, app.currentCircuit);
+    state.label = example.title;
+    clearSelection();
+    publish();
+    refresh();
+    updateLabel();
+    onOpened('replace', null);
+    app.setStatus(`Opened example "${example.title}". Edits stay unsaved until you save (Ctrl+S).`);
+    return true;
+  }
+
+  // Puts a parent document (captured when a subcircuit edit began) back in the editor.
+  function restore(parent) {
+    const circuit = refreshFromLibrary(Serializer.fromJson(parent.json), state.items);
+    const result = app.deserialize(Serializer.toJson(circuit));
+    if (!result.ok) return false;
+    const item = parent.name === null ? null : state.items.find((it) => it.name === parent.name);
+    // The baseline is the stored item with the same library refresh applied, so a child edit alone is not "dirty".
+    attach(item ? parent.name : null, item ? refreshFromLibrary(Serializer.fromJson(item.circuit), state.items) : null);
+    clearSelection();
+    publish();
+    refresh();
+    updateLabel();
+    return true;
+  }
+
+  function documentInfo() {
+    detachIfStale();
+    return { name: state.name ?? state.label ?? 'Untitled', dirty: isDirty() };
   }
 
   function remove(name) {
@@ -289,5 +334,8 @@ export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelectio
   if (typeof app.onEditSubcircuit === 'function') app.onEditSubcircuit((name) => { open(name); });
   publish();
   updateLabel();
-  return { updateLabel, isDirty, newCircuit, save, open, openBuiltin, remove };
+  return {
+    updateLabel, isDirty, newCircuit, save, open, openBuiltin, openExample, restore, documentInfo, guardUnsaved, remove,
+    listItems: () => state.items.map((it) => it.name),
+  };
 }

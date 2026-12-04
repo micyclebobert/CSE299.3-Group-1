@@ -1,0 +1,35 @@
+// =============================================================================
+// src/ui/shell/layoutStore.js
+// -----------------------------------------------------------------------------
+// Auto-persistence of panel geometry through PanelModel.saveLayout/loadLayout.
+// Storage is injected (localStorage-shaped); every failure degrades to a no-op.
+// =============================================================================
+
+export const AUTO_LAYOUT_KEY = 'simqc.layout.auto.v2';
+
+export function restoreLayout(storage, panelModel, key = AUTO_LAYOUT_KEY) {
+  try {
+    const raw = storage.getItem(key);
+    if (!raw) return false;
+    panelModel.loadLayout(JSON.parse(raw));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Returns save(): writes only when the serialized layout changed since the last write.
+export function createLayoutAutosave(storage, panelModel, key = AUTO_LAYOUT_KEY) {
+  let last = null;
+  return function save() {
+    try {
+      const json = JSON.stringify(panelModel.saveLayout());
+      if (json === last) return false;
+      storage.setItem(key, json);
+      last = json;
+      return true;
+    } catch {
+      return false;
+    }
+  };
+}

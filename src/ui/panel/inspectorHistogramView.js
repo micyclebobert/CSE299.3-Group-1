@@ -6,7 +6,8 @@ const MAX_BARS = 256;
 const DENSE_LIMIT = 4096;
 const MIN_BAR_W = 12;
 const BAR_GAP = 6;
-const CSS_H = 220;
+const CSS_H = 190;
+const MAX_BAR_W = 48;
 
 export function initInspectorHistogramView(app, containerEl) {
   const histEl = document.createElement('div');
@@ -98,7 +99,7 @@ export function initInspectorHistogramView(app, containerEl) {
     }
 
     const n = Math.max(shown.length, 1);
-    const barW = Math.max(MIN_BAR_W, Math.floor((cssW + BAR_GAP) / n) - BAR_GAP);
+    const barW = Math.min(MAX_BAR_W, Math.max(MIN_BAR_W, Math.floor((cssW + BAR_GAP) / n) - BAR_GAP));
     const totalW = n * (barW + BAR_GAP) - BAR_GAP;
     const drawW = Math.max(cssW, totalW);
 
@@ -106,15 +107,15 @@ export function initInspectorHistogramView(app, containerEl) {
     canvas.width = drawW * dpr;
     canvas.height = CSS_H * dpr;
     canvas.style.display = 'block';
-    canvas.style.margin = '6px auto';
+    canvas.style.margin = '2px auto';
     canvas.style.width = drawW + 'px';
     canvas.style.height = CSS_H + 'px';
     histEl.appendChild(canvas);
     const ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const ch = CSS_H - 60;
-    const cy0 = CSS_H - 40;
-    let x = 0;
+    const ch = CSS_H - 64;
+    const cy0 = CSS_H - 26;
+    let x = Math.max(0, Math.floor((drawW - totalW) / 2));
     const drawBar = (count, label) => {
       const h = maxCount > 0 ? (count / maxCount) * ch : 0;
       ctx.fillStyle = getActiveTheme().accent;

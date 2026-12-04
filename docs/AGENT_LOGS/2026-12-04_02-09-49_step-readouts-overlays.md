@@ -1,0 +1,4 @@
+Title: Per-step readouts and row-end canvas overlays
+
+Summary:
+Amended SOURCE_OF_TRUTH (section 2.2 divergence row, 3.2 canvas bullet, 7.1) to allow readouts as canvas overlays fed by an injected provider. Added src/inspector/StepReadouts.js (P(1), Bloch vector, linear entropy per qubit per step; Dense snapshots for any step, Ephemeral current step only; memoised) exposed as Inspector.readouts. Controller gains readoutsAt(step)/currentReadouts() (null without inspector or when heavy readouts are deferred) and passes readouts in the draw payload. Renderer reserves a right gutter (gridGeometry.readoutGutter) and emits P(1) bar, mini Bloch disc and entanglement badge items (src/canvas/readoutItems.js), painted by src/ui/canvas/readoutPainter.js; the row glow is now much fainter. Hovering the gutter shows a legend card (readoutLegend.js) via GateHoverCard. Tests added for each new module.

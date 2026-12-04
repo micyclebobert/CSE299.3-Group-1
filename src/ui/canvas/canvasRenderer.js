@@ -3,6 +3,7 @@ import { getActiveTheme } from '../style/theme.js';
 import { gridGeometry } from '../../editor/gridGeometry.js';
 import { gateSymbol } from '../../canvas/gateSymbols.js';
 import { paintReadout } from './readoutPainter.js';
+import { paintPlayhead } from './playheadPainter.js';
 
 const MIN_COLUMNS = gridGeometry.minColumns;
 const TINT_ALPHA = 0.28;
@@ -17,15 +18,20 @@ export function canvasRenderer(app, canvas, ctx) {
     hoverCell,
     conflictCells,
     selection,
+    highlights,
     rubberBand,
     currentVirtualColumn,
     breakpoints,
+    playheadBoundary,
+    rulerHover,
+    ribbon,
+    highlightBasis,
     scale = 1,
   } = {}) => {
     if (!circuit) return;
     const theme = getActiveTheme();
     const dpr = window.devicePixelRatio || 1;
-    const options = { labelGutter: gridGeometry.labelGutter, headerHeight: gridGeometry.rulerHeight, minColumns: MIN_COLUMNS, emptyHint: EMPTY_HINT, purity, readouts, readoutGutter: gridGeometry.readoutGutter, selectedCell, hoverCell, conflictCells, selection, rubberBand, currentVirtualColumn, breakpoints, scale };
+    const options = { labelGutter: gridGeometry.labelGutter, headerHeight: gridGeometry.rulerHeight, minColumns: MIN_COLUMNS, emptyHint: EMPTY_HINT, purity, readouts, readoutGutter: gridGeometry.readoutGutter, selectedCell, hoverCell, conflictCells, selection, highlights, rubberBand, currentVirtualColumn, breakpoints, playheadBoundary, rulerHover, ribbon, highlightBasis, scale };
     // Lay the circuit out first: when it outgrows the panel the canvas grows (min size) and the
     // panel scrolls, instead of clipping columns/rows that could then never be reached.
     const drawing = Renderer(circuit, theme, options);
@@ -112,12 +118,10 @@ export function canvasRenderer(app, canvas, ctx) {
       } else if (g.kind === 'selectionCell' || g.kind === 'selectionBand' || g.kind === 'rubberBand') {
         ctx.save(); ctx.globalAlpha = g.alpha; ctx.fillStyle = g.color; ctx.fillRect(g.x, g.y, g.w, g.h);
         ctx.globalAlpha = 1; ctx.strokeStyle = g.color; ctx.lineWidth = 1; if (g.kind !== 'selectionBand') ctx.strokeRect(g.x, g.y, g.w, g.h); ctx.restore();
-      } else if (g.kind === 'breakpointMarker') {
-        ctx.fillStyle = g.color; ctx.fillRect(g.x, g.y, g.w, g.h);
+      } else if (g.kind === 'breakpointMarker' || g.kind.startsWith('playhead') || g.kind.startsWith('ribbon')) {
+        paintPlayhead(ctx, g);
       } else if (g.kind === 'readoutBar' || g.kind === 'readoutBloch' || g.kind === 'readoutBadge') {
         paintReadout(ctx, g);
-      } else if (g.kind === 'currentColumnMarker') {
-        ctx.strokeStyle = g.color; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(g.x1, g.y1); ctx.lineTo(g.x2, g.y2); ctx.stroke();
       }
     }
   });

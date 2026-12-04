@@ -47,6 +47,15 @@ describe('AIBuilder', () => {
   afterEach(() => {
     globalThis.fetch = realFetch;
   });
+  it('prompt lists the full gate set', async () => {
+    const f = mockFetch(okResponse(JSON.stringify(bellJson)));
+    await AIBuilder.build('bell', 2);
+    const content = JSON.parse(f.callArgs().init.body).messages[0].content;
+    for (const gate of ['S', 'T', 'CZ', 'SWAP', 'Toffoli', 'Cu1', 'CNOT', 'Rx']) {
+      assert.ok(content.includes(gate), `prompt mentions ${gate}`);
+    }
+  });
+
 
   it('builds a Circuit from valid model JSON', async () => {
     mockFetch(okResponse(JSON.stringify(bellJson)));

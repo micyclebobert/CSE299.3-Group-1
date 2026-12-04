@@ -1,10 +1,10 @@
 import { test } from 'node:test';
-import { strictEqual, ok } from 'node:assert';
+import { strictEqual, ok, deepStrictEqual } from 'node:assert';
 import { Circuit } from '../../src/circuit/Circuit.js';
 import { GateColumn, Gate } from '../../src/circuit/GateColumn.js';
 import { Renderer } from '../../src/canvas/Renderer.js';
 import { columnX, rowY } from '../../src/editor/Layout.js';
-import { theme } from '../../src/ui/theme.js';
+import { theme } from '../../src/ui/style/theme.js';
 
 test('renderCircuit returns rows, columns, and gate descriptor array', () => {
   const colWidth = 64;
@@ -72,10 +72,10 @@ test('renderCircuit returns rows, columns, and gate descriptor array', () => {
   strictEqual(labels.length, 2);
   // Labels are offset into the label gutter (right-aligned), not at x=0 off-canvas.
   strictEqual(labels[0].text, 'q0');
-  strictEqual(labels[0].x, labelGutter);
+  ok(labels[0].x < labelGutter && labels[0].x > 0);
   strictEqual(labels[0].y, rowY(0, rowHeight, rowGap) + rowHeight / 2);
   strictEqual(labels[1].text, 'q1');
-  strictEqual(labels[1].x, labelGutter);
+  strictEqual(labels[1].x, labels[0].x);
   strictEqual(labels[1].y, rowY(1, rowHeight, rowGap) + rowHeight / 2);
 
   const separators = result.gates.filter((d) => d.kind === 'line' && d.x1 === d.x2 && d.y1 === 0 && d.y2 === result.rects.totalHeight);
@@ -183,12 +183,12 @@ test('a control line to a boxed gate stops at the box edge, not the label centre
   strictEqual(above.gates.find((d) => d.kind === 'controlLine').y2, rowY(0, GRID.rowHeight, GRID.rowGap) + GRID.rowHeight);
 });
 
-test('breakpoint and current-column markers are emitted after gates and centred on the column', () => {
+test('breakpoint dots and the playhead are emitted after gates; the dot is centred on the column', () => {
   const circuit = oneColumn(2, new Gate({ name: 'H', target: 0 }));
-  const result = Renderer(circuit, theme, { ...GRID, breakpoints: [0], currentVirtualColumn: 0 });
+  const result = Renderer(circuit, theme, { ...GRID, headerHeight: 36, breakpoints: [0], currentVirtualColumn: 0, playheadBoundary: 1 });
   const lastGate = result.gates.map((d) => d.kind).lastIndexOf('gate');
   const bpIndex = result.gates.findIndex((d) => d.kind === 'breakpointMarker');
-  const curIndex = result.gates.findIndex((d) => d.kind === 'currentColumnMarker');
+  const curIndex = result.gates.findIndex((d) => d.kind === 'playheadLine');
   ok(bpIndex > lastGate && curIndex > lastGate, 'markers must not be covered by gate boxes');
   const bp = result.gates[bpIndex];
   strictEqual(bp.x + bp.w / 2, GRID.labelGutter + columnX(0, GRID.colWidth, GRID.colGap) + GRID.colWidth / 2);
@@ -200,4 +200,83 @@ test('renderCircuit caps row glow opacity so gate glyphs stay readable', () => {
   const result = Renderer(circuit, theme, { purity });
   const glow = result.gates.find((d) => d.kind === 'rowGlow' && d.alpha > 0);
   ok(glow.alpha <= 0.3, `glow alpha ${glow.alpha} must stay translucent`);
+});
+
+const HEADER = 24;
+
+test('every row gets a row line across the whole grid and a |0> input label beside its qN label', () => {
+  const circuit = oneColumn(3, new Gate({ name: 'H', target: 1 }));
+  const result = Renderer(circuit, theme, { ...GRID, minColumns: 4 });
+  const lines = result.gates.filter((d) => d.kind === 'rowLine');
+  strictEqual(lines.length, 3);
+  const gridWidth = 4 * (GRID.colWidth + GRID.colGap) - GRID.colGap;
+  lines.forEach((line, q) => {
+    strictEqual(line.x1, GRID.labelGutter);
+    strictEqual(line.x2, GRID.labelGutter + gridWidth);
+    strictEqual(line.y1, rowY(q, GRID.rowHeight, GRID.rowGap) + GRID.rowHeight / 2);
+    strictEqual(line.y1, line.y2);
+  });
+  const firstGate = result.gates.findIndex((d) => d.kind === 'gate');
+  ok(result.gates.findIndex((d) => d.kind === 'rowLine') < firstGate, 'row lines are drawn behind gates');
+  const inputs = result.gates.filter((d) => d.kind === 'inputLabel');
+  strictEqual(inputs.length, 3);
+  strictEqual(inputs[0].text, '|0\u27e9');
+  const labels = result.gates.filter((d) => d.kind === 'label');
+  ok(labels[0].x < inputs[0].x);
+});
+
+test('the ruler shows 1-based column numbers, shifts the grid down and counts toward the height', () => {
+  const circuit = oneColumn(2, new Gate({ name: 'H', target: 0 }));
+  const flat = Renderer(circuit, theme, { ...GRID, minColumns: 3 });
+  const result = Renderer(circuit, theme, { ...GRID, minColumns: 3, headerHeight: HEADER });
+  const numbers = result.gates.filter((d) => d.kind === 'rulerLabel');
+  deepStrictEqual(numbers.map((d) => d.text), ['1', '2', '3']);
+  ok(numbers.every((d) => d.y < HEADER));
+  strictEqual(result.columns, 3);
+  strictEqual(result.rects.totalHeight, flat.rects.totalHeight + HEADER);
+  const hFlat = flat.gates.find((d) => d.kind === 'gate');
+  const hShift = result.gates.find((d) => d.kind === 'gate');
+  strictEqual(hShift.y, hFlat.y + HEADER);
+  strictEqual(flat.gates.filter((d) => d.kind === 'rulerLabel').length, 0);
+});
+
+test('the breakpoint marker is drawn in the ruler under its column number', () => {
+  const circuit = oneColumn(2, new Gate({ name: 'H', target: 0 }));
+  const result = Renderer(circuit, theme, { ...GRID, headerHeight: HEADER, breakpoints: [0] });
+  const marker = result.gates.find((d) => d.kind === 'breakpointMarker');
+  ok(marker.y >= 0 && marker.y + marker.h <= HEADER);
+  const label = result.gates.find((d) => d.kind === 'rulerLabel');
+  strictEqual(marker.x + marker.w / 2, label.x);
+  ok(result.gates.indexOf(marker) < result.gates.indexOf(label));
+});
+
+test('an empty circuit shows the hint, a circuit with gates does not', () => {
+  const empty = Renderer(new Circuit({ numQubits: 2, columns: [] }), theme, { ...GRID, minColumns: 8, emptyHint: 'hint' });
+  strictEqual(empty.columns, 8);
+  strictEqual(empty.gates.filter((d) => d.kind === 'emptyHint').length, 1);
+  const filled = Renderer(oneColumn(2, new Gate({ name: 'H', target: 0 })), theme, { ...GRID, minColumns: 8, emptyHint: 'hint' });
+  strictEqual(filled.gates.filter((d) => d.kind === 'emptyHint').length, 0);
+});
+
+test('gate boxes are outlined and tinted by family, subcircuit boxes use the subcircuit colour', () => {
+  const colourOf = (name, extra = {}) => Renderer(oneColumn(2, new Gate({ name, target: 0, ...extra })), theme, GRID).gates.find((d) => d.kind === 'gate');
+  strictEqual(colourOf('H').tint, theme.gateSingle);
+  strictEqual(colourOf('S').stroke, theme.gatePhase);
+  strictEqual(colourOf('Rx', { thetaRad: 1 }).tint, theme.gateRotation);
+  const sub = Renderer(boxCircuit(), theme, GRID);
+  strictEqual(sub.gates.find((d) => d.kind === 'subcircuitBox').tint, theme.gateSubcircuit);
+  const selected = Renderer(oneColumn(2, new Gate({ name: 'H', target: 0 })), theme, { ...GRID, selectedCell: { column: 0, row: 0 } });
+  strictEqual(selected.gates.find((d) => d.kind === 'gate').stroke, theme.focus);
+});
+
+test('highlightBasis marks the rows whose bit is 1 with an accent label and band', () => {
+  const circuit = new Circuit({ numQubits: 3, columns: [] });
+  const plain = Renderer(circuit, theme, {});
+  const marked = Renderer(circuit, theme, { highlightBasis: 5 });
+  const labels = marked.gates.filter((g) => g.kind === 'label');
+  deepStrictEqual(labels.map((g) => g.basisBit), [true, false, true]);
+  strictEqual(labels[0].color, theme.accent);
+  strictEqual(labels[1].color, theme.foreground);
+  strictEqual(marked.gates.filter((g) => g.kind === 'rowGlow' && g.color === theme.accent).length, 2);
+  strictEqual(plain.gates.filter((g) => g.kind === 'rowGlow').length, 0);
 });

@@ -269,7 +269,7 @@ test('drop places Toffoli with two controls allocated from free rows', () => {
   const gate = result.circuit.columns[0].gates[0];
   strictEqual(gate.name, 'Toffoli');
   strictEqual(gate.target, 2);
-  deepStrictEqual(gate.controls, [{ row: 0, on: true }, { row: 1, on: true }]);
+  deepStrictEqual(gate.controls, [{ row: 1, on: true }, { row: 0, on: true }]); // nearest the target first
 });
 
 test('drop places SWAP with target2 allocated from a free row', () => {
