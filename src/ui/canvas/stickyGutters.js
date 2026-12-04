@@ -37,3 +37,11 @@ export function shiftItem(item, dx) {
 
 export const isLabelItem = (g) => g.kind === 'label' || g.kind === 'inputLabel';
 export const isReadoutItem = (g) => typeof g.kind === 'string' && g.kind.startsWith('readout');
+
+export const stickyGutters = Object.freeze({
+  viewportOf,
+  stickyOffsets,
+  shiftItem,
+  isLabelItem,
+  isReadoutItem,
+});

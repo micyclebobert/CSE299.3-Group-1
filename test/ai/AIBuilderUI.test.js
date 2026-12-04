@@ -257,4 +257,28 @@ describe('AIBuilderUI', () => {
     assert.equal(ui.cacheKey, null);
     assert.equal(ui.cacheHit, null);
   });
+
+  it('ignores an in-flight build that was superseded by setPrompt', async () => {
+    let release;
+    const gate = new Promise((r) => { release = r; });
+    globalThis.fetch = async (input) => {
+      if (typeof input === 'string' && input.includes('/api/tags')) {
+        return new Response(JSON.stringify({ models: [{ name: 'qwen2.5:3b' }] }), { status: 200 });
+      }
+      await gate;
+      return okResponse(JSON.stringify(bellJson));
+    };
+    const cache = new Cache();
+    let oks = 0;
+    const ui = new AIBuilderUI({ numQubits: 2, cache, onBuildOk: () => { oks += 1; } });
+    ui.setPrompt('old');
+    const p = ui.build();
+    ui.setPrompt('new');
+    release();
+    await p;
+    assert.equal(ui.status, 'idle');
+    assert.equal(ui.circuit, null);
+    assert.equal(ui.generatedJson, null);
+    assert.equal(oks, 0);
+  });
 });

@@ -22,3 +22,7 @@ export function renderBasisCard(root, model, { doc, onClear }) {
   add(root, amp);
   add(root, button(doc, 'Clear highlight', onClear, { title: 'Stop highlighting this basis state' }));
 }
+
+export const basisCardView = Object.freeze({
+  renderBasisCard,
+});

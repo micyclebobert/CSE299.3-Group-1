@@ -34,3 +34,13 @@ export function parseAngle(text, unit) {
   const value = Number.parseFloat(text);
   return Number.isFinite(value) ? fromDisplay(value, unit) : null;
 }
+
+export const angleControl = Object.freeze({
+  TWO_PI,
+  thetaPresets,
+  toDisplay,
+  fromDisplay,
+  clampTheta,
+  formatAngle,
+  parseAngle,
+});

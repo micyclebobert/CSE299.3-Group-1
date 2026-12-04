@@ -71,3 +71,13 @@ export function removeColumnAt(circuit, c) {
   }
   return circuit.withColumns(circuit.columns.filter((_, i) => i !== c));
 }
+
+export const circuitEdits = Object.freeze({
+  mapGateRows,
+  shiftGate,
+  rowIsFree,
+  insertRowAt,
+  removeRowAt,
+  insertColumnAt,
+  removeColumnAt,
+});

@@ -1,5 +1,9 @@
 import { test } from 'node:test';
 import { strictEqual, ok, throws } from 'assert';
+import { mkdtempSync, writeFileSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { pathToFileURL } from 'url';
 import * as main from '../src/main.js';
 
 const CORE_EXPORTS = [
@@ -61,5 +65,54 @@ test('createShell builds independent shell state on every call', () => {
     strictEqual(a.cache, null, 'cache is null without the ai leaf');
   } else {
     ok(a.cache && a.cache !== b.cache, 'cache is independent per shell');
+  }
+});
+
+async function loadQuietly(path) {
+  const warnings = [];
+  const orig = console.warn;
+  console.warn = (...args) => warnings.push(args.join(' '));
+  try {
+    const result = await main.loadLeaf(path);
+    return { result, warnings };
+  } finally {
+    console.warn = orig;
+  }
+}
+
+test('loadLeaf: missing leaf is silent and returns {}', async () => {
+  const { result, warnings } = await loadQuietly('./__no_such_leaf__/Nothing.js');
+  strictEqual(Object.keys(result).length, 0);
+  strictEqual(warnings.length, 0);
+});
+
+test('loadLeaf: existing leaf loads; broken leaves warn and return {}', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'simqc-leaf-'));
+  try {
+    const good = join(dir, 'good.mjs');
+    const throwing = join(dir, 'throwing.mjs');
+    const nested = join(dir, 'nested.mjs');
+    const absent = join(dir, 'absent.mjs');
+    writeFileSync(good, 'export const v = 1;\n');
+    writeFileSync(throwing, 'null.x;\nexport const v = 1;\n');
+    writeFileSync(nested, `import ${JSON.stringify('./does_not_exist.mjs')};\nexport const v = 1;\n`);
+
+    const ok1 = await loadQuietly(pathToFileURL(good).href);
+    strictEqual(ok1.result.v, 1);
+    strictEqual(ok1.warnings.length, 0);
+
+    const t = await loadQuietly(pathToFileURL(throwing).href);
+    strictEqual(Object.keys(t.result).length, 0);
+    strictEqual(t.warnings.length, 1, 'TypeError during evaluation is warned');
+
+    const n = await loadQuietly(pathToFileURL(nested).href);
+    strictEqual(Object.keys(n.result).length, 0);
+    strictEqual(n.warnings.length, 1, 'nested missing import is warned');
+
+    const a = await loadQuietly(pathToFileURL(absent).href);
+    strictEqual(Object.keys(a.result).length, 0);
+    strictEqual(a.warnings.length, 0, 'missing leaf file itself is silent');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

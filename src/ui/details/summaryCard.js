@@ -42,3 +42,9 @@ export function summaryCardModel({ circuit, step, total, stepLabel = null, state
     outcomes: topOutcomes(state),
   };
 }
+
+export const summaryCard = Object.freeze({
+  gateCounts,
+  topOutcomes,
+  summaryCardModel,
+});

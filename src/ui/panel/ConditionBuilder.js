@@ -21,7 +21,7 @@ const KIND_LABELS = {
 export function parseConditionFields(fields, numQubits) {
   const n = Math.max(1, numQubits);
   if (fields.kind === 'step') {
-    const step = Number(fields.value);
+    const step = String(fields.value).trim() === '' ? NaN : Number(fields.value);
     return Number.isInteger(step) && step >= 0 ? { condition: Condition.step(step) } : { error: 'Step must be a whole number, 0 or more.' };
   }
   const value = Number(fields.value);

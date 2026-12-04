@@ -56,3 +56,10 @@ export function columnCardModel({ column, columnObj, before, after, gateInfo, ra
   }));
   return { title: `Column ${column + 1}`, range, gates, hasState, changes, unchanged: hasState && changes.length === 0 };
 }
+
+export const columnCard = Object.freeze({
+  percent,
+  probabilityDelta,
+  stateDiff,
+  columnCardModel,
+});

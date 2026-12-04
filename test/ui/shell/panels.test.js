@@ -163,3 +163,33 @@ test('getLayoutRects handles missing regions gracefully', () => {
   strictEqual(rects.bottom, null);
   deepStrictEqual(rects.main, { x: 3, y: 4, w: 100, h: 200 });
 });
+
+function layoutModel() {
+  const m = new PanelModel({ viewport: { x: 0, y: 0, w: 1000, h: 700 } });
+  m.addRegion(new PanelRegion({ id: PANEL_LEFT, rect: { x: 0, y: 0, w: 250, h: 700 } }));
+  m.addRegion(new PanelRegion({ id: PANEL_BOTTOM, rect: { x: 0, y: 600, w: 1000, h: 100 } }));
+  return m;
+}
+
+test('loadLayout ignores non-numeric rects and clamps oversized sizes', () => {
+  const m = layoutModel();
+  const before = JSON.stringify(m.saveLayout());
+  m.loadLayout({ regions: [
+    { id: PANEL_LEFT, rect: { x: 0, y: 0, w: '300', h: 700 } },
+    { id: PANEL_BOTTOM, rect: { x: 0, y: 0, w: NaN, h: 100 } },
+  ] });
+  strictEqual(JSON.stringify(m.saveLayout()), before);
+  m.loadLayout({ regions: [
+    { id: PANEL_LEFT, rect: { x: 0, y: 0, w: 9000, h: 700 } },
+    { id: PANEL_BOTTOM, rect: { x: 0, y: 0, w: 1000, h: 9000 } },
+  ] });
+  ok(m.getRegion(PANEL_LEFT).rect.w <= 500 && m.getRegion(PANEL_LEFT).rect.w >= 120);
+  ok(m.getRegion(PANEL_BOTTOM).rect.h <= 520 && m.getRegion(PANEL_BOTTOM).rect.h >= 80);
+});
+
+test('loadLayout with a null entry leaves the model untouched and returns false', () => {
+  const m = layoutModel();
+  const before = JSON.stringify(m.saveLayout());
+  strictEqual(m.loadLayout({ regions: [{ id: PANEL_LEFT, rect: { x: 0, y: 0, w: 130, h: 700 } }, null] }), false);
+  strictEqual(JSON.stringify(m.saveLayout()), before);
+});

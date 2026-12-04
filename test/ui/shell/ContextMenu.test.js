@@ -104,3 +104,14 @@ test('an all-disabled menu has no selection and survives key presses', () => {
   menu.close();
   menu.close();
 });
+
+test('an all-disabled menu focuses its root so Escape closes it', () => {
+  const { menu, doc, prev } = setup();
+  menu.open([{ command: 'b' }], 0, 0);
+  const root = doc.body.children[0];
+  strictEqual(root.attrs.tabindex, '-1');
+  strictEqual(root.focused, true);
+  root.handlers.keydown(key('Escape'));
+  strictEqual(menu.isOpen, false);
+  strictEqual(prev.focused, true);
+});

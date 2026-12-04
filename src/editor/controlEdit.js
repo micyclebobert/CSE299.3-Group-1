@@ -30,3 +30,10 @@ export function cycleControlList(controls, row) {
 export function moveControlList(controls, fromRow, toRow) {
   return controls.map((c) => (c.row === fromRow ? { row: toRow, on: c.on } : c));
 }
+
+export const controlEdit = Object.freeze({
+  columnUsedRows,
+  controlOwnerAt,
+  cycleControlList,
+  moveControlList,
+});

@@ -353,3 +353,13 @@ test('promptName resolves the typed name or null, for Group into Subcircuit', as
   env.prompts.push(null);
   strictEqual(await lib.promptName('Group', 'Name', 'Group'), null);
 });
+
+test('corrupted stored subcircuits are dropped when the library is read', () => {
+  env.storage.set('simqc.subcircuits.v1', JSON.stringify([
+    { name: 'bad', circuit: 'not json' },
+    { name: 'good', circuit: Serializer.toJson(bell()) },
+  ]));
+  const app = fakeApp(bell());
+  BrowserUICircuitLibrary(app);
+  deepStrictEqual(app.entries.map((e) => e.subcircuitName), ['good']);
+});

@@ -131,3 +131,12 @@ test('CLI runs a circuit containing a subcircuit box (Bell on rows 1-2)', async 
   ok(Math.abs(parsed.probabilities[0] - 0.5) < 1e-12);
   ok(Math.abs(parsed.probabilities[6] - 0.5) < 1e-12);
 });
+
+test('CLI streamed output is valid JSON with the exact JSON.stringify layout', async () => {
+  const result = await runCli(circuitJson(3));
+  strictEqual(result.code, 0);
+  const parsed = JSON.parse(result.stdout);
+  strictEqual(result.stdout, JSON.stringify(parsed, null, 2) + '\n');
+  strictEqual(parsed.probabilities.length, 8);
+  strictEqual(parsed.amplitudes.length, 8);
+});

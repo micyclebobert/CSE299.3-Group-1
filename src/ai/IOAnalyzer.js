@@ -51,7 +51,7 @@ function groupByColumn(instructions) {
  * @returns {string}
  */
 function gateDescriptor(instr) {
-  let s = instr.gateId;
+  const s = instr.gateId;
   const parts = [];
   if (Number.isInteger(instr.target)) parts.push(`row ${instr.target}`);
   if (Number.isInteger(instr.target2)) parts.push(`target2 row ${instr.target2}`);

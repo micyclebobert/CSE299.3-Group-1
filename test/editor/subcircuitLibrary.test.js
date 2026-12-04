@@ -7,7 +7,7 @@ import { CATEGORY_SUBCIRCUITS } from '../../src/editor/gatePalette.js';
 import {
   hasGates, libraryEntry, isUserEntryName, userEntryLabel,
   referencesTo, rowCountChange, removeReferences, dependencyClosure, blockedWhileEditing, refreshFromLibrary,
-  normalizeName, withItem, withoutItem, parseLibrary, serializeLibrary, subcircuitLibrary, USER_ENTRY_PREFIX,
+  isValidItem, filterValidItems, mergeImported, normalizeName, withItem, withoutItem, parseLibrary, serializeLibrary, subcircuitLibrary, USER_ENTRY_PREFIX,
 } from '../../src/editor/subcircuitLibrary.js';
 
 function sample() {
@@ -74,10 +74,10 @@ test('parseLibrary accepts arrays, exported objects, and empty input', () => {
 });
 
 test('serializeLibrary round-trips through parseLibrary', () => {
-  const items = [{ name: 'A', circuit: '{"numQubits":2}' }];
+  const items = [{ name: 'A', circuit: toJson(new Circuit({ numQubits: 2, columns: [] })) }];
   const text = serializeLibrary(items);
   strictEqual(JSON.parse(text).format, 'simqc-subcircuit-library');
-  deepStrictEqual(parseLibrary(text), items);
+  deepStrictEqual(parseLibrary(text).map((it) => [it.name, JSON.parse(it.circuit)]), items.map((it) => [it.name, JSON.parse(it.circuit)]));
 });
 
 test('subcircuitLibrary exposes the helpers', () => {
@@ -157,4 +157,28 @@ test('refreshFromLibrary updates embedded definitions that kept their row count'
   strictEqual(refreshFromLibrary(demo, items), demo);
   const resized = withItem(items, 'Oracle', toJson(new Circuit({ numQubits: 4, columns: [col(new Gate({ name: 'X', target: 0 }))] })));
   strictEqual(refreshFromLibrary(demo, resized), demo, 'row count mismatch keeps the embedded copy');
+});
+
+const goodJson = () => toJson(new Circuit({ numQubits: 1, columns: [] }));
+
+test('filterValidItems and isValidItem drop unparseable circuits', () => {
+  const items = [{ name: 'g', circuit: goodJson() }, { name: 'b1', circuit: 'not json' }, { name: 'b2', circuit: '{"foo":1}' }];
+  strictEqual(isValidItem(items[0]), true);
+  strictEqual(isValidItem(items[1]), false);
+  deepStrictEqual(filterValidItems(items).map((it) => it.name), ['g']);
+});
+
+test('mergeImported counts results and never replaces with an invalid item', () => {
+  const existing = [{ name: 'a', circuit: goodJson() }];
+  const r = mergeImported(existing, [{ name: 'a', circuit: 'nope' }, { name: 'z', circuit: goodJson() }, { name: 'a2', circuit: goodJson() }, { name: 'a', circuit: goodJson() }]);
+  strictEqual(r.imported, 3);
+  strictEqual(r.skipped, 1);
+  strictEqual(r.replaced, 1);
+  deepStrictEqual(r.items.map((it) => it.name), ['a', 'a2', 'z']);
+  strictEqual(r.items.find((it) => it.name === 'a').circuit, goodJson());
+});
+
+test('serializeLibrary skips items whose circuit cannot be parsed', () => {
+  const text = serializeLibrary([{ name: 'bad', circuit: 'not json' }, { name: 'ok', circuit: goodJson() }]);
+  deepStrictEqual(JSON.parse(text).items.map((it) => it.name), ['ok']);
 });

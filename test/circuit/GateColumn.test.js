@@ -276,3 +276,12 @@ test('Gate rejects non-finite thetaRad with a finite-number message', () => {
     strictEqual(error instanceof TypeError && /finite number/.test(error.message), true);
   }
 });
+
+test('Gate control objects are frozen', () => {
+  const g = new Gate({ name: 'X', target: 0, controls: [{ row: 1, on: true }] });
+  strictEqual(Object.isFrozen(g.controls[0]), true);
+  let threw = false;
+  try { g.controls[0].row = 0; } catch { threw = true; }
+  strictEqual(threw, true);
+  strictEqual(g.controls[0].row, 1);
+});

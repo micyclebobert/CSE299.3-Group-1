@@ -30,3 +30,8 @@ export function pickSubcircuitFile(onFile, doc = document) {
   }
   el.click();
 }
+
+export const subcircuitFiles = Object.freeze({
+  downloadSubcircuits,
+  pickSubcircuitFile,
+});

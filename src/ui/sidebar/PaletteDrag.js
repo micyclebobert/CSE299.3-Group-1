@@ -19,6 +19,7 @@ export function PaletteDrag(paletteEl, app, placement, { doc = document, onArm =
   };
 
   paletteEl.addEventListener('pointerdown', (ev) => {
+    swallowClick = false;
     if (ev.button !== undefined && ev.button !== 0) return;
     const btn = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('button[data-name]') : null;
     const entry = btn ? app.findEntry(btn.dataset.name) : null;

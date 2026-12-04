@@ -42,7 +42,22 @@ export function countLines(content) {
   return content.endsWith('\n') ? n - 1 : n;
 }
 
-// Blank out comments (and optionally string contents) while keeping newlines,
+const REGEX_PREV = '(,=:;!&|?{}[+-*%<>~^';
+const REGEX_WORDS = ['return', 'typeof', 'case', 'do', 'else', 'in', 'of', 'new', 'delete', 'void', 'throw', 'yield', 'await'];
+
+// Does a '/' following the code emitted so far start a regex literal (rather than divide)?
+function startsRegex(out) {
+  let j = out.length - 1;
+  while (j >= 0 && /\s/.test(out[j])) j -= 1;
+  if (j < 0) return true;
+  // `i++ / 2` and `i-- / 2` divide: a doubled + or - ends an operand.
+  if ((out[j] === '+' || out[j] === '-') && out[j - 1] === out[j]) return false;
+  if (REGEX_PREV.includes(out[j])) return true;
+  const m = /[\w$]+$/.exec(out.slice(Math.max(0, j - 12), j + 1));
+  return m !== null && REGEX_WORDS.includes(m[0]);
+}
+
+// Blank out comments (and optionally string/regex contents) while keeping newlines,
 // so regex checks neither match prose nor shift line numbers.
 export function stripCode(src, keepStrings) {
   let out = '';
@@ -59,6 +74,23 @@ export function stripCode(src, keepStrings) {
         i += 1;
       }
       i += 2;
+    } else if (c === '/' && startsRegex(out)) {
+      out += c;
+      i += 1;
+      let inClass = false;
+      while (i < src.length && src[i] !== '\n' && (inClass || src[i] !== '/')) {
+        if (src[i] === '\\') {
+          if (keepStrings) out += src[i];
+          i += 1;
+        } else if (src[i] === '[') inClass = true;
+        else if (src[i] === ']') inClass = false;
+        if (keepStrings && i < src.length && src[i] !== '\n') out += src[i];
+        i += 1;
+      }
+      if (src[i] === '/') {
+        out += '/';
+        i += 1;
+      }
     } else if (c === '"' || c === "'" || c === '`') {
       out += c;
       i += 1;
@@ -117,7 +149,7 @@ export function lintFile(rel, content) {
 
   for (let i = 0; i < code.length; i += 1) {
     if (/(?:^|[^\w$])var\s+[\w$]/.test(code[i])) add('no-var', i + 1, '`var` is forbidden; use `const` or `let`');
-    if (/^let\s/.test(code[i]) && !isTestFile(rel)) {
+    if (/^(?:export\s+)?let\s/.test(code[i]) && !isTestFile(rel)) {
       add('no-module-let', i + 1, 'Module-level mutable state forbidden (`let` at top level); use `const`');
     }
   }

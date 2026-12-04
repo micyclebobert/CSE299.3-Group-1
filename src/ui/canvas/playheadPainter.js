@@ -22,3 +22,7 @@ export function paintPlayhead(ctx, g) {
     ctx.strokeStyle = g.color; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(g.cx, g.cy); ctx.lineTo(g.tipX, g.tipY); ctx.stroke();
   }
 }
+
+export const playheadPainter = Object.freeze({
+  paintPlayhead,
+});

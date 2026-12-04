@@ -50,3 +50,11 @@ export function createBreakpointStore(storage) {
     },
   };
 }
+
+export const breakpointStore = Object.freeze({
+  BREAKPOINT_PREFIX,
+  BREAKPOINT_INDEX,
+  MAX_CIRCUITS,
+  circuitKey,
+  createBreakpointStore,
+});

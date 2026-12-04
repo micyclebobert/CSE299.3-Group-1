@@ -35,25 +35,45 @@ function readStdin() {
   });
 }
 
-/** Build the CLI output document from a simulated StateVector. */
-function renderOutput(state) {
+/** Write a string to a stream, awaiting 'drain' when the buffer is full. */
+function writeChunk(stream, text) {
+  if (stream.write(text)) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const onDrain = () => { stream.off('error', onError); resolve(); };
+    const onError = (err) => { stream.off('drain', onDrain); reject(err); };
+    stream.once('drain', onDrain);
+    stream.once('error', onError);
+  });
+}
+
+const CHUNK_BYTES = 1 << 20;
+
+/**
+ * Stream the output document to `out` as JSON byte-identical to
+ * JSON.stringify({ qubits, probabilities, amplitudes }, null, 2) + '\n',
+ * without building the whole document (n = 24 would exceed the string limit).
+ */
+async function writeOutput(state, out) {
   const size = state.size();
-  // Output envelope policy (B-07): a full 2^n amplitude/probability dump at
-  // n = 24 is ~16M entries (multi-gigabyte JSON). The CLI is fail-closed:
-  // if serialization would exceed a practical envelope, the error goes to
-  // stderr and stdout stays empty. Callers needing large state vectors should
-  // use the SparseSummary or inspect individual amplitudes instead.
-  const probabilities = new Array(size);
-  const amplitudes = new Array(size);
-  for (let i = 0; i < size; i++) {
-    probabilities[i] = state.probability(i);
-    amplitudes[i] = { re: state.getRe(i), im: state.getIm(i) };
-  }
-  return {
-    qubits: state.numQubits(),
-    probabilities,
-    amplitudes,
+  let buf = `{\n  "qubits": ${JSON.stringify(state.numQubits())},\n  "probabilities": [\n`;
+  const flush = async (force) => {
+    if (force || buf.length >= CHUNK_BYTES) {
+      const text = buf;
+      buf = '';
+      await writeChunk(out, text);
+    }
   };
+  for (let i = 0; i < size; i++) {
+    buf += `    ${JSON.stringify(state.probability(i))}${i < size - 1 ? ',' : ''}\n`;
+    await flush(false);
+  }
+  buf += '  ],\n  "amplitudes": [\n';
+  for (let i = 0; i < size; i++) {
+    buf += `    {\n      "re": ${JSON.stringify(state.getRe(i))},\n      "im": ${JSON.stringify(state.getIm(i))}\n    }${i < size - 1 ? ',' : ''}\n`;
+    await flush(false);
+  }
+  buf += '  ]\n}\n';
+  await flush(true);
 }
 
 async function main() {
@@ -85,8 +105,15 @@ async function main() {
     return;
   }
 
-  const output = renderOutput(state);
-  process.stdout.write(JSON.stringify(output, null, 2) + '\n');
+  try {
+    await writeOutput(state, process.stdout);
+  } catch (err) {
+    process.stderr.write(`cli: failed to write output: ${err.stack || err.message}\n`);
+    process.exit(1);
+  }
 }
 
-main();
+main().catch((err) => {
+  process.stderr.write(`cli: ${err && (err.stack || err.message)}\n`);
+  process.exit(1);
+});

@@ -39,3 +39,9 @@ export function bindCommandAttributes(registry, doc, getContext = () => ({})) {
   }
   return bound;
 }
+
+export const commandButtons = Object.freeze({
+  commandButtonTitle,
+  bindCommandButtons,
+  bindCommandAttributes,
+});

@@ -40,10 +40,10 @@ export function learnSetup(app, { commands, library, examples = [], doc = docume
 
   const welcome = els.welcome ? WelcomeView(els.welcome, {
     doc, examples, store, walkthroughs, openWalkthrough, openExample,
-    recent: () => library.listItems(),
+    recent: () => library.listCircuits().map((c) => c.name).reverse(),
     shortcuts: () => shortcutGroups(commands),
     newCircuit: (n) => library.newCircuit(n),
-    openRecent: (name) => library.open(name, { child: false }),
+    openRecent: (name) => library.openCircuit(name),
   }) : { render() {} };
 
   const examplesView = els.examples && examples.length > 0 ? ExamplesView(els.examples, examples, { doc, onOpen: openExample }) : null;
@@ -54,7 +54,14 @@ export function learnSetup(app, { commands, library, examples = [], doc = docume
   // A circuit change made from elsewhere (Code tab, undo) while Welcome is showing brings the document forward.
   let seenEpoch = app.documentEpoch;
   app.onChange(() => {
-    if (app.documentEpoch !== seenEpoch) { seenEpoch = app.documentEpoch; if (docTabs.active === 'welcome') docTabs.showDocument(); }
+    if (app.documentEpoch !== seenEpoch) {
+      seenEpoch = app.documentEpoch;
+      if (docTabs.active === 'welcome') docTabs.showDocument();
+      // The library adjusts the parent stack itself (open, child edit, back) within the same tick;
+      // a whole-document replacement that left the stack untouched (import, share link, code apply) drops it.
+      const depth = docTabs.depth;
+      if (depth > 0) queueMicrotask(() => { if (docTabs.depth === depth) docTabs.documentOpened('replace', null); });
+    }
     docTabs.render();
   });
 

@@ -275,4 +275,16 @@ describe('IOAnalyzerUI', () => {
     const ui = new IOAnalyzerUI();
     assert.throws(() => ui.analyze('not an array', {}), TypeError);
   });
+
+  it('analyze without state then with state does not serve cached null sparse', () => {
+    const amps = new Map([[0, [1, 0]]]);
+    const state = makeState(amps, 2);
+    const ui = new IOAnalyzerUI({ numQubits: 2, cache: new Cache() });
+    const stepTrace = makeStepTrace([1, 2]);
+    ui.analyze(bellInstructions, stepTrace);
+    assert.equal(ui.sparse, null);
+    ui.analyze(bellInstructions, stepTrace, { state });
+    assert.ok(ui.sparse);
+    assert.equal(ui.cacheHit, false);
+  });
 });

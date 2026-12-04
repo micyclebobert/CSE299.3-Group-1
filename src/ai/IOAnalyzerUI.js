@@ -253,7 +253,8 @@ export class IOAnalyzerUI {
 
     if (useCache && this.#cache.has(this.#cacheKey)) {
       const cached = this.#cache.get(this.#cacheKey);
-      if (cached.stateIdentity !== stateIdentity || cached.stateBoundary !== boundary) {
+      if (cached.stateIdentity !== stateIdentity || cached.stateBoundary !== boundary
+          || (options.state && cached.sparse === null)) {
         // State boundary mismatch: recompute rather than serving stale analysis.
       } else {
         this.#applyCached(cached);

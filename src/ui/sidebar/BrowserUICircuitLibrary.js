@@ -10,7 +10,7 @@
 
 import { Serializer } from '../../circuit/Serializer.js';
 import {
-  libraryEntry, parseLibrary, serializeLibrary, withItem, withoutItem,
+  libraryEntry, parseLibrary, serializeLibrary, filterValidItems, mergeImported, withItem, withoutItem,
   hasGates, normalizeName, isUserEntryName, userEntryLabel, USER_ENTRY_PREFIX,
   rowCountChange, referencesTo, removeReferences, blockedWhileEditing, refreshFromLibrary,
 } from '../../editor/subcircuitLibrary.js';
@@ -37,7 +37,7 @@ export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelectio
   const notifyLibrary = () => { for (const cb of listeners) cb(); };
 
   function readItems() {
-    try { return parseLibrary(localStorage.getItem(LS_KEY)); } catch { return []; }
+    try { return filterValidItems(parseLibrary(localStorage.getItem(LS_KEY))); } catch { return []; }
   }
 
   function persist() {
@@ -328,11 +328,13 @@ export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelectio
   async function importLibrary(file) {
     try {
       const incoming = parseLibrary(await file.text());
-      for (const it of incoming) state.items = withItem(state.items, it.name, it.circuit);
+      const merged = mergeImported(state.items, incoming);
+      state.items = merged.items;
       persist();
       publish();
       updateLabel();
-      app.setStatus(`Imported ${incoming.length} subcircuit(s).`);
+      const extra = (merged.skipped ? `, skipped ${merged.skipped} invalid` : '') + (merged.replaced ? `, replaced ${merged.replaced} existing` : '');
+      app.setStatus(`Imported ${merged.imported} subcircuit(s)${extra}.`);
     } catch (err) {
       app.setStatus('Subcircuit import failed: ' + err.message);
     }

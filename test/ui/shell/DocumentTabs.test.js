@@ -103,3 +103,23 @@ test('arrow keys do not activate a parent tab', () => {
   s.strip.handlers.keydown[0]({ key: 'ArrowRight', preventDefault() { prevented = true; }, stopImmediatePropagation() { stopped = true; } });
   strictEqual(prevented && stopped && parent.focused, true);
 });
+
+test('Home and End do not activate a parent tab', () => {
+  for (const [k, which] of [['Home', 0], ['End', 1]]) {
+    const s = setup();
+    const parent = { dataset: { tab: 'parent-0' }, classList: { contains: () => false }, focus() { this.focused = true; } };
+    const current = { dataset: { tab: 'doc' }, classList: { contains: () => true }, focus() { this.focused = true; } };
+    const list = which === 0 ? [parent, current] : [current, parent];
+    s.strip.querySelectorAll = () => list;
+    let prevented = false;
+    let stopped = false;
+    s.strip.handlers.keydown[0]({ key: k, preventDefault() { prevented = true; }, stopImmediatePropagation() { stopped = true; } });
+    strictEqual(prevented && stopped && parent.focused, true);
+  }
+});
+
+test('Home with no tabs does nothing', () => {
+  const s = setup();
+  s.strip.querySelectorAll = () => [];
+  s.strip.handlers.keydown[0]({ key: 'Home', preventDefault() { throw new Error('x'); }, stopImmediatePropagation() {} });
+});

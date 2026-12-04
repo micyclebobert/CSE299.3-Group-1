@@ -97,25 +97,39 @@ export function createShell() {
 // ---------------------------------------------------------------------------
 // Discardable feature leaves are loaded dynamically with try/catch so a
 // deleted leaf folder degrades to undefined names instead of a link-time
-// crash. Deleting any leaf folder requires at most a 2-line diff in this
-// file. The playback and breakpoint modules self-register onto
-// Debugger.prototype via Object.assign, so they load alongside Debugger.
+// crash. Deleting any leaf folder requires no edit to this file. The
+// playback and breakpoint modules self-register onto Debugger.prototype via
+// Object.assign, so they load alongside Debugger.
 // ---------------------------------------------------------------------------
 
-async function loadLeaf(path) {
+// Browsers report a failed module fetch as a code-less TypeError whose text is engine-specific.
+const FETCH_FAILURE = /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i;
+
+function isMissingLeaf(path, err) {
+  if (!err) return false;
+  if (err.code === 'ERR_MODULE_NOT_FOUND') {
+    // Only the leaf's own file counts; a nested import failing inside it is a real error.
+    const own = path.startsWith('file:') ? decodeURIComponent(new URL(path).pathname) : path.replace(/^\.\//, '');
+    const target = /Cannot find module '([^']+)'/.exec(String(err.message));
+    return target !== null && target[1].endsWith(own);
+  }
+  return err instanceof TypeError && !err.code && FETCH_FAILURE.test(String(err.message));
+}
+
+export async function loadLeaf(path) {
   try {
     return await import(path);
   } catch (err) {
-    // A missing leaf is expected; anything else (e.g. a SyntaxError) deserves a warning.
-    const missing = err && (err.code === 'ERR_MODULE_NOT_FOUND' || (err instanceof TypeError && !err.code));
-    if (!missing) console.warn(`${path} failed to load: ${err && err.message}`);
+    // A missing leaf is expected; every other load error is logged as a warning.
+    if (!isMissingLeaf(path, err)) console.warn(`${path} failed to load: ${err && err.message}`);
     return {};
   }
 }
 
 // Persistent cache storage adapter for Node.js (browsers stay in-memory only).
-// Loaded via loadLeaf so deleting ai/ only requires a ~2-line diff in this file.
-const aiCacheStorage = (async () => {
+// FileSystemStorage is synchronous, as Cache expects. Because leaves load via
+// loadLeaf, deleting ai/ (or any leaf folder) needs no edit in this file.
+const aiCacheStorage = await (async () => {
   if (typeof process === 'undefined' || !process.versions?.node) return null;
   try {
     const fs = await import('node:fs');

@@ -17,3 +17,14 @@ test('moveGate fallback keeps anti-control flags when controls must be re-alloca
   strictEqual(g.target, 1);
   deepStrictEqual(g.controls.map((k) => k.on), [false]);
 });
+
+test('moveGate returns a conflict for invalid destinations instead of dropping or throwing', () => {
+  const i = new Interaction();
+  const c = new Circuit({ numQubits: 3, columns: [new GateColumn({ gates: [new Gate({ name: 'H', target: 0 })] })] });
+  for (const [nc, nr] of [[0, -1], [0, 1.5], [0, 5], [-1, 1], [0.5, 1], [NaN, 1]]) {
+    const r = i.moveGate(c, 0, 0, nc, nr);
+    strictEqual(r.conflict, true);
+    strictEqual(r.circuit, null);
+  }
+  strictEqual(i.moveGate(c, 0, 0, 4, 1).conflict, false);
+});

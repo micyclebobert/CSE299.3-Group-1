@@ -3,7 +3,7 @@ import { ok, strictEqual, deepStrictEqual } from 'assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { lintTree, countLines, findImportSpecifiers, stripCode } from '../../scripts/lint.js';
+import { lintTree, lintFile, countLines, findImportSpecifiers, stripCode } from '../../scripts/lint.js';
 
 const REAL_ROOT = process.cwd();
 const Q = "'";
@@ -140,4 +140,44 @@ test('ui layers may not import main.js, algorithms/ or examples/', () => {
 test('examples/ may only be imported by main.js (and itself)', () => {
   const e = { 'src/examples/e.js': 'export const e = 1;\n' };
   deepStrictEqual(rulesFor({ ...e, 'src/sim/s.js': "import { e } from '../examples/e.js';\nexport const s = e;\n" }).includes('ui-layering'), true);
+});
+
+const rulesOf = (rel, src) => lintFile(rel, src).map((e) => e.rule);
+const VAR = 'va' + 'r';
+
+test('stripCode: a quote inside a regex does not open a string', () => {
+  const src = "const re = /['\"]/;\n" + VAR + ' hidden = 1;\n';
+  ok(rulesOf('src/core/z.js', src).includes('no-var'));
+  ok(stripCode(src, false).includes(VAR + ' hidden'));
+});
+
+test('stripCode: regex with // and /* sequences is not a comment', () => {
+  const src = 'const a = /https?:\\/\\/x|\\/\\*/g;\nconst b = /[/]\\/\\//;\n' + VAR + ' hidden = 1;\n';
+  const out = stripCode(src, false);
+  strictEqual(out.split('\n').length, src.split('\n').length);
+  ok(out.includes(VAR + ' hidden'));
+  ok(stripCode(src, true).includes('https?'));
+  ok(!out.includes('https?'));
+});
+
+test('stripCode: division stays code', () => {
+  const src = 'const a = b / c; const d = x[i] / 2; const e = (f) / 2; const g = h / 2 / 3;\n' + VAR + ' v = 1; // /q\n';
+  ok(rulesOf('src/core/z.js', src).includes('no-var'));
+  ok(stripCode(src, false).includes('b / c'));
+  ok(stripCode(src, false).includes('(f) / 2'));
+  const postfix = 'const r = i++ / 2; const s = j-- / 3; ' + VAR + ' w = "x";\n';
+  ok(stripCode(postfix, false).includes('i++ / 2; const s = j-- / 3; ' + VAR + ' w'));
+  ok(rulesOf('src/core/z.js', postfix).includes('no-var'));
+});
+
+test('stripCode: regex after keyword and template strings', () => {
+  const src = 'function f(s) { return /"/.test(s); }\n' + VAR + ' v = `a/${1}/b`;\n';
+  ok(rulesOf('src/core/z.js', src).includes('no-var'));
+  ok(!stripCode('const t = `x ' + VAR + ' y`;\n', false).includes(VAR));
+});
+
+test('no-module-let flags export let', () => {
+  ok(rulesOf('src/core/z.js', 'export let x = 0;\n').includes('no-module-let'));
+  ok(rulesOf('src/core/z.js', 'let x = 0;\n').includes('no-module-let'));
+  ok(!rulesOf('src/core/z.js', 'export const x = 0;\n').includes('no-module-let'));
 });

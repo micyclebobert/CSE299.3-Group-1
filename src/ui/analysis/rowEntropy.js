@@ -29,3 +29,8 @@ export function rowReduced(re, im, numQubits, row) {
 export function rowLinearEntropy(re, im, numQubits, row) {
   return rowReduced(re, im, numQubits, row).sl;
 }
+
+export const rowEntropy = Object.freeze({
+  rowReduced,
+  rowLinearEntropy,
+});

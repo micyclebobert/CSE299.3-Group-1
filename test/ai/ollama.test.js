@@ -142,4 +142,13 @@ describe('callOllami', () => {
     mockFetch(new Response('not json', { status: 200 }));
     await assert.rejects(callOllami('x'), /malformed response/);
   });
+  it('throws on streamed error lines', async () => {
+    const ndjson = (t) => new Response(t, { status: 200 });
+    mockFetch(ndjson('{"message":{"content":"par"}}\n{"error":"crashed"}\n'));
+    await assert.rejects(callOllami('x', { stream: true }), /stream error: crashed/);
+    mockFetch(ndjson('{"error":"boom"}'));
+    await assert.rejects(callOllami('x', { stream: true }), /stream error: boom/);
+    mockFetch(ndjson('null\n{"message":{"content":"ok"}}\n'));
+    assert.equal(await callOllami('x', { stream: true }), 'ok');
+  });
 });

@@ -371,3 +371,15 @@ test('Timeline ephemeral scrubBy and scrubToEnd land on the right state', () => 
   strictEqual(tl.peekState(1), null, 'ephemeral cannot peek');
   deepStrictEqual(tl.getChangedSteps(), []);
 });
+
+test('Timeline peekState exposes numQubits and size as methods', () => {
+  const trace = buildTrace(bellCircuit(2));
+  const tl = new Timeline(trace);
+  trace.next();
+  trace.next();
+  const view = tl.peekState(1);
+  ok(view !== null);
+  strictEqual(view.numQubits(), trace.numQubits);
+  strictEqual(view.size(), 1 << trace.numQubits);
+  strictEqual(view.probabilities().length, view.size());
+});

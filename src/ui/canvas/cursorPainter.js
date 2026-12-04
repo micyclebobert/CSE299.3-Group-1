@@ -29,3 +29,7 @@ export function paintCursor(ctx, g) {
   }
   ctx.restore();
 }
+
+export const cursorPainter = Object.freeze({
+  paintCursor,
+});

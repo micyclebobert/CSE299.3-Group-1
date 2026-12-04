@@ -186,9 +186,11 @@ export class Timeline {
     if (this.#stepTrace.hasSnapshots()) {
       const snap = this.#stepTrace.getSnapshot(step);
       if (!snap) return null;
+      const nq = this.#stepTrace.numQubits;
+      const sz = this.#stepTrace.size;
       return {
-        numQubits: this.#stepTrace.numQubits,
-        size: this.#stepTrace.size,
+        numQubits: () => nq,
+        size: () => sz,
         getRe: (i) => snap.re[i],
         getIm: (i) => snap.im[i],
         probability: (i) => {

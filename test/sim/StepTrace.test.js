@@ -35,7 +35,7 @@ function bellCircuit(n = 2) {
 function buildTrace(circuit) {
   const instructions = flattenCircuit(circuit);
   const schedule = scheduleColumns(instructions);
-  return new StepTrace(schedule, circuit.numQubits);
+  return new StepTrace(schedule, circuit.numQubits, { checkNorm: true });
 }
 
 // ---------------------------------------------------------------------------
@@ -252,6 +252,16 @@ test('StepTrace verify() passes for Bell state expectation (Dense)', () => {
 
   strictEqual(result.ok, true);
   strictEqual(result.failures.length, 0);
+});
+
+test('StepTrace verify() does not move the trace (Dense)', () => {
+  const trace = buildTrace(bellCircuit(2));
+  trace.next();
+  const before = trace.currentState.probabilities();
+  trace.verify(() => null);
+  strictEqual(trace.step, 1);
+  const after = trace.currentState.probabilities();
+  for (let i = 0; i < before.length; i++) strictEqual(after[i], before[i]);
 });
 
 test('StepTrace verify() catches mismatch (Dense)', () => {

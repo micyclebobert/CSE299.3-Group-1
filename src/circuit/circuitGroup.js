@@ -12,7 +12,7 @@ import { shiftGate } from './circuitEdits.js';
 
 // `names` plus every subcircuit those definitions use, as a name -> Circuit table.
 export function subcircuitClosure(table, names) {
-  const out = {};
+  const out = Object.create(null);
   const visit = (name) => {
     if (out[name] || !table[name]) return;
     out[name] = table[name];
@@ -61,3 +61,8 @@ export function groupIntoSubcircuit(circuit, rect, name) {
   const next = new Circuit({ numQubits: circuit.numQubits, columns, subcircuits: { ...circuit.subcircuits, [name]: definition } });
   return { circuit: next, definition, box: { column: first, row: top, rowSpan } };
 }
+
+export const circuitGroup = Object.freeze({
+  subcircuitClosure,
+  groupIntoSubcircuit,
+});

@@ -25,3 +25,7 @@ export function describeGate(gate, infoTable) {
   if (gate.thetaRad !== undefined) text += `, θ = ${formatPhase(gate.thetaRad)}`;
   return text;
 }
+
+export const gateWords = Object.freeze({
+  describeGate,
+});

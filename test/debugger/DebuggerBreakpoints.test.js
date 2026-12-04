@@ -209,3 +209,12 @@ test('Debugger breakpoint facade exports predicates through the manager', () => 
   const exported = dbg.getBreakpointManager().exportPredicateBreakpoints();
   deepStrictEqual(exported, [{ id: 'p', predicate: pred, enabled: false }]);
 });
+
+test('debugger-breakpoints findStepWhere restores the trace position', () => {
+  const dbg = buildDebugger(bellCircuit(2));
+  dbg.stepTrace.seek(1);
+  strictEqual(dbg.findStepWhere(() => false), -1);
+  strictEqual(dbg.stepTrace.step, 1);
+  ok(dbg.findStepWhere((re, im, step) => step === 2) === 2);
+  strictEqual(dbg.stepTrace.step, 1);
+});

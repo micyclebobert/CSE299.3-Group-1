@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import { strictEqual } from 'assert';
 import { describeCell } from '../../../src/ui/canvas/cellDescription.js';
+import { Circuit } from '../../../src/circuit/Circuit.js';
+import { Gate, GateColumn } from '../../../src/circuit/GateColumn.js';
 
 const circuit = {
   numQubits: 3,
@@ -20,4 +22,10 @@ test('returns an empty string without a circuit or a valid cell', () => {
   strictEqual(describeCell(circuit, null), '');
   strictEqual(describeCell(circuit, { column: 0, row: 3 }), '');
   strictEqual(describeCell(circuit, { column: -1, row: 0 }), '');
+});
+
+test('describes a real Gate instance from a real Circuit', () => {
+  const circuit = new Circuit({ numQubits: 2, columns: [new GateColumn({ gates: [new Gate({ name: 'X', target: 1, controls: [{ row: 0, on: true }] })] })] });
+  const text = describeCell(circuit, { column: 0, row: 1 }, { X: { fullName: 'Pauli-X' } });
+  strictEqual(text, 'Column 1, qubit row 1: Pauli-X on row 1, controlled by row 0.');
 });

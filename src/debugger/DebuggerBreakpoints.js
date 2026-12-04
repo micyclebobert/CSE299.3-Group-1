@@ -139,7 +139,12 @@ Object.assign(Debugger.prototype, {
    * @returns {number} The step index, or -1 if not found
    */
   findStepWhere(predicate) {
-    return this.stepTrace.findStepWhere(predicate);
+    const prev = this.stepTrace.step;
+    try {
+      return this.stepTrace.findStepWhere(predicate);
+    } finally {
+      this.stepTrace.seek(prev);
+    }
   },
 
   /**

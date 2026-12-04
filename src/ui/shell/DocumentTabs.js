@@ -82,12 +82,17 @@ export function DocumentTabs(stripEl, { doc = document, library, breadcrumbEl = 
     else popTo(state.stack.length - 1);
   });
 
-  // Arrow keys move focus only: activating a parent tab leaves the circuit being edited (and may prompt).
+  // Arrow/Home/End keys move focus only: activating a parent tab leaves the circuit being edited (and may prompt).
   stripEl.addEventListener('keydown', (ev) => {
     const all = [...stripEl.querySelectorAll('.tab[data-tab]')];
     const at = all.findIndex((t) => t.classList.contains('active'));
     const step = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
-    const next = step === 0 ? null : all[(at + step + all.length) % all.length];
+    let next = null;
+    if (all.length > 0) {
+      if (ev.key === 'Home') next = all[0];
+      else if (ev.key === 'End') next = all[all.length - 1];
+      else if (step !== 0) next = all[(at + step + all.length) % all.length];
+    }
     if (!next || parseParentTab(next.dataset.tab) === null) return;
     ev.stopImmediatePropagation();
     ev.preventDefault();

@@ -128,3 +128,37 @@ export function getGate(name, theta) {
 export function listGates() {
   return [...FIXED_GATES.keys(), ...PARAMETERIZED_GATES.keys()];
 }
+
+// Multi-qubit gates dispatched by dedicated kernels (sim/stepTraceApply.js);
+// they are not registered as flat tuples but are valid gate names.
+const KERNEL_GATES = Object.freeze(['CNOT', 'CZ', 'SWAP', 'Toffoli']);
+
+function assertColumnsRegistered(columns, where) {
+  for (const column of columns) {
+    for (const gate of column.gates) {
+      if (gate.subcircuit !== undefined) continue;
+      if (FIXED_GATES.has(gate.name) || KERNEL_GATES.includes(gate.name)) continue;
+      if (!PARAMETERIZED_GATES.has(gate.name)) {
+        throw new Error(`Unknown gate: ${gate.name}${where}`);
+      }
+      if (typeof gate.thetaRad !== 'number' || !Number.isFinite(gate.thetaRad)) {
+        throw new Error(`Gate '${gate.name}'${where} requires a finite rotation angle θ (radians)`);
+      }
+    }
+  }
+}
+
+/**
+ * Check that every gate in a Circuit (including gates inside subcircuit
+ * definitions) is registered, and that parameterized gates carry a finite
+ * thetaRad. Subcircuit boxes are skipped as boxes; their definitions are
+ * checked instead. Throws an Error on the first problem; returns nothing.
+ *
+ * @param {import('./Circuit.js').Circuit} circuit
+ */
+export function assertRegisteredGates(circuit) {
+  assertColumnsRegistered(circuit.columns, '');
+  for (const [name, def] of Object.entries(circuit.subcircuits)) {
+    assertColumnsRegistered(def.columns, ` in subcircuit '${name}'`);
+  }
+}

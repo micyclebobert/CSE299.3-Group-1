@@ -61,3 +61,16 @@ export function phaseText(e, exact) {
 export function probabilityText(p) {
   return `${(p * 100).toFixed(2)}%`;
 }
+
+export const stateTable = Object.freeze({
+  ZERO_EPS,
+  ALL_LIMIT,
+  TOP_LIMIT,
+  phaseHue,
+  matchesKet,
+  collectEntries,
+  stateRows,
+  amplitudeText,
+  phaseText,
+  probabilityText,
+});

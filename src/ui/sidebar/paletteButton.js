@@ -24,3 +24,7 @@ export function decoratePaletteButton(btn, entry, doc = document) {
   btn.appendChild(glyphEl);
   btn.appendChild(nameEl);
 }
+
+export const paletteButton = Object.freeze({
+  decoratePaletteButton,
+});

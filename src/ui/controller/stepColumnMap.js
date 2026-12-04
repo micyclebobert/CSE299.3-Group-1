@@ -67,3 +67,12 @@ export function stepLabel(map, step, { short = false, preferred } = {}) {
   const where = insideColumn ? `inside column ${insideColumn.column + 1}` : column === 0 ? 'start' : `after column ${column}`;
   return `${where} (step ${s}/${total})`;
 }
+
+export const stepColumnMap = Object.freeze({
+  makeStepColumnMap,
+  stepToBoundary,
+  resolveBoundary,
+  columnToStep,
+  appliedColumn,
+  stepLabel,
+});

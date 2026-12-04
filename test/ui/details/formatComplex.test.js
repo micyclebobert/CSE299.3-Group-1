@@ -48,3 +48,14 @@ test('formatPhase and non-finite input', () => {
   strictEqual(formatPhase(1), '1 rad');
   strictEqual(formatComplex({ re: NaN, im: 1 }), 'NaN+1i');
 });
+
+test('parts that round to zero never print a signed zero or a zero modulus', () => {
+  strictEqual(formatComplex({ re: -0.0004, im: 0 }), '0');
+  strictEqual(formatComplex({ re: 0.5, im: 0.0004 }), '1/2');
+  strictEqual(formatComplex({ re: 0.5, im: -0.0004 }), '1/2');
+  strictEqual(formatComplex({ re: -0.0004, im: 0.5 }), 'i/2');
+  strictEqual(formatComplex({ re: 1e-7, im: -1e-7 }), '0');
+  strictEqual(formatComplex({ re: 0, im: -0.0004 }), '0');
+  strictEqual(formatComplex({ re: 0, im: 0.0004 }), '0');
+  strictEqual(formatComplex({ re: 1e-10, im: -0.0004 }), '0');
+});

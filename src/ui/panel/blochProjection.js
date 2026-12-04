@@ -45,3 +45,12 @@ export const POLES = Object.freeze([
   { label: '|+⟩', x: 1, y: 0, z: 0 }, { label: '|−⟩', x: -1, y: 0, z: 0 },
   { label: '|i⟩', x: 0, y: 1, z: 0 }, { label: '|−i⟩', x: 0, y: -1, z: 0 },
 ]);
+
+export const blochProjection = Object.freeze({
+  DEFAULT_VIEW,
+  MAX_PITCH,
+  rotateBloch,
+  dragView,
+  greatCircle,
+  POLES,
+});

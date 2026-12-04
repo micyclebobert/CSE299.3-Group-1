@@ -25,7 +25,7 @@ test('scale multiplies every dimension and the ruler spans the header band', () 
 test('readouts sit right of the grid, past the minimum column count', () => {
   const r = canvasRegionRect('readouts', base);
   strictEqual(r.width, G.readoutGutter);
-  deepStrictEqual(r.left, 100 + G.gridEndX(G.minColumns) + G.colGap);
+  deepStrictEqual(r.left, 100 + G.gridEndX(G.minColumns));
   strictEqual(canvasRegionRect('grid', base).height, 3 * G.rowPitch - G.rowGap);
 });
 

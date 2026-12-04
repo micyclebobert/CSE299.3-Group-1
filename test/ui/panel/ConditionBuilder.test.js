@@ -63,3 +63,8 @@ test('switching kind toggles the fields; reset loads a condition', () => {
   strictEqual(b.value.value, '0.25');
   deepStrictEqual(b.read(), { kind: 'qubitP1', row: 1, op: '<', value: 0.25 });
 });
+
+test('a blank or whitespace step field is rejected', () => {
+  ok(parseConditionFields({ kind: 'step', value: '' }, 2).error);
+  ok(parseConditionFields({ kind: 'step', value: '   ' }, 2).error);
+});

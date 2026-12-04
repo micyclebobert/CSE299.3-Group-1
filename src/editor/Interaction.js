@@ -301,6 +301,10 @@ export class Interaction {
       return { circuit: null, column, row, newColumn, newRow, gateEntry: null, conflict: true, reason: selected.reason };
     }
 
+    const badDest = (reason) => ({ circuit: null, column, row, newColumn, newRow, gateEntry: null, conflict: true, reason });
+    if (!Number.isInteger(newColumn) || newColumn < 0) return badDest('invalid column');
+    if (!Number.isInteger(newRow) || newRow < 0 || newRow >= circuit.numQubits) return badDest('invalid row');
+
     const gate = selected.gate;
     const isBox = gate.subcircuit !== undefined;
     // A box is grabbed by any covered row; the drop row positions the same grab point.

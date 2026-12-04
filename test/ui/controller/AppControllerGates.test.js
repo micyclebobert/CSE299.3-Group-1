@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
 import { AppController } from '../../../src/ui/controller/AppController.js';
 import { History } from '../../../src/state/History.js';
+import { Gate, GateColumn } from '../../../src/circuit/GateColumn.js';
 import { Circuit } from '../../../src/circuit/Circuit.js';
 import { Serializer } from '../../../src/circuit/Serializer.js';
 import { gateCatalog } from '../../../src/editor/gatePalette.js';
@@ -332,4 +333,25 @@ test('gates: setGateTarget2 rejects the target row, out-of-range rows and gates 
   strictEqual(app.setGateTarget2(0, 0, 3).conflict, true);
   app.placeGateAt(1, 0, 'H');
   strictEqual(app.setGateTarget2(1, 0, 1).conflict, true);
+});
+
+test('gates: failed import (unknown gate, Rx without theta) keeps the current circuit', () => {
+  const { app } = buildApp();
+  app.placeGateAt(0, 0, 'H');
+  const before = app.serialize();
+  const doc = (gate) => JSON.stringify({ format: 'simqc-circuit', version: 1, bitOrder: 'little-endian', numQubits: 2, columns: [[gate]] });
+  for (const gate of [{ gate: 'Foo', target: 0 }, { gate: 'Rx', target: 0 }]) {
+    const result = app.deserialize(doc(gate));
+    strictEqual(result.ok, false);
+    strictEqual(app.serialize(), before);
+  }
+  strictEqual(app.deserialize(doc({ gate: 'Rx', target: 0, thetaRad: 0.5 })).ok, true);
+});
+
+test('gates: applyCircuit refuses an unregistered gate without changing the circuit', () => {
+  const { app } = buildApp();
+  const before = app.serialize();
+  const bad = new Circuit({ numQubits: 2, columns: [new GateColumn({ gates: [new Gate({ name: 'Foo', target: 0 })] })] });
+  strictEqual(app.applyCircuit(bad).conflict, true);
+  strictEqual(app.serialize(), before);
 });

@@ -21,9 +21,10 @@ import { applyColumn } from './stepTraceApply.js';
  *
  * @param {ExecutionColumn[]} schedule - output of scheduleColumns()
  * @param {number} numQubits
+ * @param {{ checkNorm?: boolean }} [options] - opt-in per-gate norm check
  * @returns {StateVector}
  */
-export function evaluate(schedule, numQubits) {
+export function evaluate(schedule, numQubits, options = {}) {
   if (!Array.isArray(schedule)) {
     throw new TypeError(
       `evaluate expects an array of execution columns, got: ${typeof schedule}`,
@@ -39,9 +40,10 @@ export function evaluate(schedule, numQubits) {
   const re = state.getRawRe();
   const im = state.getRawIm();
   const n = numQubits;
+  const checkNorm = options?.checkNorm === true;
 
   for (let c = 0; c < schedule.length; c++) {
-    applyColumn(re, im, n, schedule[c]);
+    applyColumn(re, im, n, schedule[c], checkNorm);
   }
 
   return state;
@@ -58,7 +60,7 @@ export class Evaluator {
    * @param {number} numQubits
    * @returns {StateVector}
    */
-  static evaluate(schedule, numQubits) {
-    return evaluate(schedule, numQubits);
+  static evaluate(schedule, numQubits, options = {}) {
+    return evaluate(schedule, numQubits, options);
   }
 }

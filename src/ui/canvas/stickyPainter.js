@@ -22,3 +22,7 @@ export function paintStickyBackings(ctx, { theme, height, labelX, labelWidth, sh
   }
   ctx.restore();
 }
+
+export const stickyPainter = Object.freeze({
+  paintStickyBackings,
+});

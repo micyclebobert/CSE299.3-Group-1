@@ -71,3 +71,10 @@ Pick one and apply it to every row of section 1:
 3. Keep the aliases as they are and treat this file as the record.
 
 Section 2 modules (toolboxes, registries, mixins, composition root) are not affected by any of these options.
+
+### Update 2026-12-05: facade exports added
+
+- The files listed below now export a frozen facade named after the file (`export const <basename> = Object.freeze({ ... })`) over their existing named exports. Nothing was renamed or removed.
+- `src/ui/shell/ToolbarOverflow.js` gets the alias `export const ToolbarOverflow = toolbarOverflow;` instead of a facade.
+- Files: src/ai/ollama.js, src/circuit/circuitEdits.js, src/circuit/circuitGroup.js, src/editor/clipboard.js, src/editor/controlEdit.js, src/editor/freeRows.js, src/ui/analysis/rowEntropy.js, src/ui/analysis/verifyDifference.js, src/ui/canvas/cellDescription.js, src/ui/canvas/cursorPainter.js, src/ui/canvas/playheadPainter.js, src/ui/canvas/readoutPainter.js, src/ui/canvas/selectionView.js, src/ui/canvas/stickyGutters.js, src/ui/canvas/stickyPainter.js, src/ui/commands/commandButtons.js, src/ui/commands/keybindings.js, src/ui/controller/stepColumnMap.js, src/ui/details/angleControl.js, src/ui/details/basisCard.js, src/ui/details/basisCardView.js, src/ui/details/blochSpherePainter.js, src/ui/details/columnCard.js, src/ui/details/detailsDom.js, src/ui/details/gateCard.js, src/ui/details/gateCardView.js, src/ui/details/gateWords.js, src/ui/details/infoCardsView.js, src/ui/details/rowCard.js, src/ui/details/summaryCard.js, src/ui/panel/blochGridPainter.js, src/ui/panel/blochProjection.js, src/ui/panel/stateTable.js, src/ui/shell/breakpointStore.js, src/ui/shell/focusTrap.js, src/ui/shell/layoutStore.js, src/ui/shell/storageKeys.js, src/ui/sidebar/paletteButton.js, src/ui/sidebar/subcircuitFiles.js.
+- Section 2 files (src/canvas/geom.js, src/sim/kernel.js, src/circuit/GateRegistry.js, src/editor/Layout.js, src/editor/gatePalette.js, src/debugger/DebuggerPlayback.js, src/debugger/DebuggerBreakpoints.js, src/main.js) remain documented exceptions.

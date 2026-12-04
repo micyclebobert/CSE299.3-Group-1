@@ -89,3 +89,9 @@ export function renderSummaryCard(root, model, { doc }) {
     add(root, top);
   }
 }
+
+export const infoCardsView = Object.freeze({
+  renderColumnCard,
+  renderRowCard,
+  renderSummaryCard,
+});

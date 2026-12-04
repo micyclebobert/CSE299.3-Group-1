@@ -123,3 +123,7 @@ export function initSelectionView(app, canvas, { toWorld, openMenu = () => {} })
   canvas.addEventListener('contextmenu', contextMenu);
   return { ruler, pointerDown, beginBand, move, up, cancel, contextMenu, openForSelection };
 }
+
+export const selectionView = Object.freeze({
+  initSelectionView,
+});

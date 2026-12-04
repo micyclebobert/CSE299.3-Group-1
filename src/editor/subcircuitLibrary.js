@@ -78,8 +78,30 @@ export function parseLibrary(raw) {
   return out;
 }
 
+export function isValidItem(item) {
+  try { fromJson(item.circuit); return true; } catch { return false; }
+}
+
+/** Only the items whose circuit parses; corrupted entries are dropped. */
+export function filterValidItems(items) {
+  return items.filter(isValidItem);
+}
+
+/** Merge incoming items; unparseable ones are skipped and never replace existing items. */
+export function mergeImported(items, incoming) {
+  const valid = filterValidItems(incoming);
+  let next = items;
+  let replaced = 0;
+  for (const it of valid) {
+    if (next.some((x) => x.name === it.name)) replaced += 1;
+    next = withItem(next, it.name, it.circuit);
+  }
+  return { items: next, imported: valid.length, skipped: incoming.length - valid.length, replaced };
+}
+
 export function serializeLibrary(items) {
-  return JSON.stringify({ format: LIBRARY_FORMAT, version: 1, items: items.map((it) => ({ name: it.name, circuit: JSON.parse(it.circuit) })) }, null, 2);
+  const entries = filterValidItems(items).map((it) => ({ name: it.name, circuit: JSON.parse(it.circuit) }));
+  return JSON.stringify({ format: LIBRARY_FORMAT, version: 1, items: entries }, null, 2);
 }
 
 function parseItem(item) {

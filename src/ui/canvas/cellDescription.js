@@ -20,5 +20,9 @@ export function describeCell(circuit, cell, gateInfo) {
   const where = `Column ${cell.column + 1}, qubit row ${cell.row}`;
   const column = circuit.columns[cell.column];
   const gate = column ? column.gates.find((g) => occupies(g, cell.row)) : null;
-  return gate ? `${where}: ${describeGate({ controls: [], ...gate }, gateInfo)}.` : `${where}: empty.`;
+  return gate ? `${where}: ${describeGate(Array.isArray(gate.controls) ? gate : { controls: [], ...gate }, gateInfo)}.` : `${where}: empty.`;
 }
+
+export const cellDescription = Object.freeze({
+  describeCell,
+});

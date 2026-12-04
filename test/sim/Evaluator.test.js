@@ -50,7 +50,7 @@ test('evaluate Bell state produces correct amplitudes', () => {
   );
   const instructions = flattenCircuit(circuit);
   const schedule = scheduleColumns(instructions);
-  const state = evaluate(schedule, 2);
+  const state = evaluate(schedule, 2, { checkNorm: true });
   approx(state.getRe(0), INV_SQRT2);
   strictEqual(state.getRe(1), 0);
   strictEqual(state.getRe(2), 0);
@@ -143,7 +143,7 @@ test('evaluate preserves norm', () => {
   );
   const instructions = flattenCircuit(circuit);
   const schedule = scheduleColumns(instructions);
-  const state = evaluate(schedule, 5);
+  const state = evaluate(schedule, 5, { checkNorm: true });
   ok(Math.abs(state.normSquared() - 1.0) <= 1e-12);
 });
 

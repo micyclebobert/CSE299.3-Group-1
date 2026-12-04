@@ -239,6 +239,7 @@ Every function mutating state-vector buffers must obey these six rules:
     * Drift $\le 10^{-9}$: do nothing (normal IEEE-754 rounding).
     * Drift $> 10^{-9}$: renormalize **and log a warning** (signals an upstream arithmetic bug; silent renormalization is forbidden).
     * Any `NaN` or `Infinity` in `re[]` or `im[]`: throw immediately.
+  * Opt-in via `{ checkNorm: true }` on `evaluate()` and `StepTrace` (implemented once in `sim/stepTraceApply.js`); off by default.
 * **Browser Production Execution:** Skip per-gate $\mathcal{O}(2^n)$ norm checks during interactive browser `evaluate()` and `StepTrace` stepping to preserve memory bandwidth and $60\text{ fps}$ responsiveness.
 * **Global Phase Preservation:** $\lvert\psi\rangle$ and $e^{i\phi}\lvert\psi\rangle$ remain distinct in memory; no global-phase canonicalization is performed.
 * **Test Tolerances:** $10^{-12}$ for $n \le 8$; $10^{-9}$ for $n > 8$.
@@ -307,7 +308,7 @@ Every function mutating state-vector buffers must obey these six rules:
      ]
    }
    ```
-   * Enforces `"format": "simqc-circuit"`, `"version": 1`, `"bitOrder": "little-endian"`, integer row indices (`0` to `numQubits - 1`), registered gate string IDs (never raw matrices), explicit radian keys (`"thetaRad"`), and explicit control descriptor arrays (`controls: [{ row: 0, on: true }]`) supporting anti-controls (`on: false`).
+   * Enforces `"format": "simqc-circuit"`, `"version": 1`, `"bitOrder": "little-endian"`, integer row indices (`0` to `numQubits - 1`), registered gate string IDs (never raw matrices), explicit radian keys (`"thetaRad"`), and explicit control descriptor arrays (`controls: [{ row: 0, on: true }]`) supporting anti-controls (`on: false`). `fromJson` checks gate-name syntax; registry membership and required `thetaRad` are checked by `GateRegistry.assertRegisteredGates` at the app load boundary before a loaded circuit replaces the current one.
    * **Subcircuits (additive, `version` stays `1`):** an optional top-level `"subcircuits"` object maps a name to a definition `{ "numQubits": n, "columns": [...] }`. A box is placed with `{ "subcircuit": "Oracle", "target": 1, "rowSpan": 3 }`; `rowSpan` must equal the definition's `numQubits`, the box must fit inside the circuit, every reference must resolve, and definitions must not form a cycle. Definitions may use each other. Export writes only the definitions the circuit uses, at any depth, sorted by name:
      ```json
      {

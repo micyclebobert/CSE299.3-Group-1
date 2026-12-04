@@ -1,6 +1,6 @@
 # SimQC UI Plan
 
-> **Review basis:** current committed HEAD `d2fdba1` (`UI 6.2`). Baseline tracker: `805bf96` (`UI Plan 5`). Excluded and un-audited: `c10db0c` (`Skip shor by default`); no behavior introduced only by `c10db0c` is credited here. "DONE" means the implementation demonstrably landed in the reviewed source and was re-verified against the committed tree at this basis. "QA" records the latest observed verdict with concrete `file:line` evidence. "TODO" contains unresolved requirements only, every entry unchecked (`- [ ]`). This file keeps exactly one `## DONE`, one `## QA`, and one `## TODO`, in that order, with no other `##` headings. `docs/Plans/UI Audit Historical.md` is byte-for-byte unchanged history.
+> **Review basis:** current committed HEAD `d2fdba1` (`UI 6.2`). Baseline tracker: `805bf96` (`UI Plan 5`). Excluded and un-audited: `c10db0c` (`Skip shor by default`); no behavior introduced only by `c10db0c` is credited here. "DONE" means the implementation demonstrably landed in the reviewed source and was re-verified against the committed tree at this basis. "QA" records the latest observed verdict with concrete `file:line` evidence. "TODO" contains unresolved requirements only, every entry unchecked (`- [ ]`). This file keeps exactly one `## DONE`, one `## QA`, and one `## TODO`, in that order, with no other `##` headings. `docs/Plans/UI_AUDIT_HISTORICAL.md` is byte-for-byte unchanged history.
 
 ## DONE
 
@@ -156,7 +156,7 @@ Scope note: authoritative baseline clauses are committed `805bf96:docs/Plans/UI.
 - [ ] **T-01** — Keep exactly `## DONE`, `## QA`, `## TODO`, once each and in that order, with no other `##` headings.
 - [ ] **T-02** — Keep TODO unresolved-only, every entry `- [ ]`, all 55 baseline IDs carried across DONE + TODO through only the two permitted merges (`P0-09 + Q-03`, `C-09 + C-10`), 14 audit-derived entries, seven non-baseline entries (`G-01`, `T-01`…`T-06`).
 - [ ] **T-03** — Record review basis (`d2fdba1`, `UI 6.2`), baseline (`805bf96`, `UI Plan 5`), and excluded commit (`c10db0c`, `Skip shor by default`); no continuation marker.
-- [ ] **T-04** — Keep `docs/Plans/UI Audit Historical.md` byte-for-byte unchanged; do not modify `docs/Plans/UI.md` until TODO rows are implemented.
+- [ ] **T-04** — Keep `docs/Plans/UI_AUDIT_HISTORICAL.md` byte-for-byte unchanged; do not modify `docs/Plans/UI.md` until TODO rows are implemented.
 - [ ] **T-05** — Before publishing, run `git diff --check` and confirm `git status --short` shows only intended files.
 - [ ] **T-06** — When an implementation wave is authorized, run `npm test` plus syntax/browser validation and record results as evidence; this review ran no tests.
 

@@ -49,3 +49,8 @@ export function explainDifference(actual, expected, numQubits) {
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   return { text: `${sentences.map(cap).join('. ')}.`, rows };
 }
+
+export const verifyDifference = Object.freeze({
+  expectedState,
+  explainDifference,
+});

@@ -42,3 +42,10 @@ test('restore tolerates missing, corrupt and throwing storage', () => {
   strictEqual(createLayoutAutosave(throwing, m, 'k')(), false);
   ok(m.getRegion('left'));
 });
+
+test('restoreLayout reports false for an unusable payload', () => {
+  const m = model();
+  const storage = memory();
+  storage.setItem('k', JSON.stringify({ regions: [null] }));
+  strictEqual(restoreLayout(storage, m, 'k'), false);
+});

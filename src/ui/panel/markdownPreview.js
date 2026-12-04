@@ -22,6 +22,31 @@ function escapeInline(text) {
   return escapeHtml(text);
 }
 
+// Returns the index of the ')' balancing the '(' at `open`, or -1.
+function findClosingParen(text, open) {
+  let depth = 0;
+  for (let k = open; k < text.length; k += 1) {
+    if (text[k] === '(') depth += 1;
+    else if (text[k] === ')') {
+      depth -= 1;
+      if (depth === 0) return k;
+    }
+  }
+  return -1;
+}
+
+// Allow http(s)/mailto, or scheme-less relative and fragment URLs.
+function isSafeUrl(rawUrl) {
+  // eslint-disable-next-line no-control-regex
+  const url = rawUrl.replace(/[\u0000-\u001f\u007f\s]+/g, '');
+  if (url === '') return false;
+  if (/^(https?|mailto):/i.test(url)) return true;
+  if (/^(#|\/|\.\/|\.\.\/)/.test(url)) return true;
+  const colon = url.indexOf(':');
+  const stop = url.search(/[/?#]/);
+  return colon === -1 || (stop !== -1 && stop < colon);
+}
+
 function inline(text) {
   let out = '';
   let i = 0;
@@ -65,17 +90,19 @@ function inline(text) {
       continue;
     }
     // Link: [text](url)
-    const linkStart = text.indexOf('[', i);
-    if (linkStart === i) {
+    if (ch === '[') {
       const linkEnd = text.indexOf(']', i + 1);
-      const parenStart = linkEnd !== -1 ? text.indexOf('(', linkEnd + 1) : -1;
-      const parenEnd = parenStart !== -1 ? text.indexOf(')', parenStart + 1) : -1;
-      if (linkEnd !== -1 && parenStart === linkEnd + 1 && parenEnd !== -1) {
-        const linkText = inline(text.slice(i + 1, linkEnd));
-        const linkUrl = escapeInline(text.slice(parenStart + 1, parenEnd));
-        out += '<a href="' + linkUrl + '">' + linkText + '</a>';
-        i = parenEnd + 1;
-        continue;
+      if (linkEnd !== -1 && text[linkEnd + 1] === '(') {
+        const parenEnd = findClosingParen(text, linkEnd + 1);
+        if (parenEnd !== -1) {
+          const rawUrl = text.slice(linkEnd + 2, parenEnd);
+          const linkText = inline(text.slice(i + 1, linkEnd));
+          out += isSafeUrl(rawUrl)
+            ? '<a href="' + escapeInline(rawUrl) + '" rel="noopener noreferrer">' + linkText + '</a>'
+            : linkText;
+          i = parenEnd + 1;
+          continue;
+        }
       }
     }
     out += escapeInline(ch);

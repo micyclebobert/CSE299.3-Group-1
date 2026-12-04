@@ -28,8 +28,9 @@ export class StepTrace {
   #im;
   #step;
   #snapshots;
+  #checkNorm;
 
-  constructor(schedule, numQubits) {
+  constructor(schedule, numQubits, options = {}) {
     if (!Array.isArray(schedule)) {
       throw new TypeError(
         `StepTrace expects an array of execution columns, got: ${typeof schedule}`,
@@ -41,6 +42,7 @@ export class StepTrace {
       );
     }
 
+    this.#checkNorm = options?.checkNorm === true;
     this.#schedule = schedule;
     this.#numQubits = numQubits;
     this.#size = 1 << numQubits;
@@ -173,7 +175,7 @@ export class StepTrace {
         `StepTrace.next(): already at final step ${this.#step} (schedule length ${this.#schedule.length})`,
       );
     }
-    applyColumn(this.#re, this.#im, this.#numQubits, this.#schedule[this.#step]);
+    applyColumn(this.#re, this.#im, this.#numQubits, this.#schedule[this.#step], this.#checkNorm);
     this.#step++;
     if (this.#snapshots !== null) {
       this.#snapshots[this.#step] = {
@@ -285,11 +287,16 @@ export class StepTrace {
     if (this.#mode === 'dense') {
       // Exhaust the trace so every column-boundary snapshot is cached before
       // comparing against the analytic expectation at each step.
-      while (this.#step < this.#schedule.length) {
-        this.next();
-      }
-      for (let s = 0; s <= this.#schedule.length; s++) {
-        checkStep(s);
+      const saved = this.#step;
+      try {
+        while (this.#step < this.#schedule.length) {
+          this.next();
+        }
+        for (let s = 0; s <= this.#schedule.length; s++) {
+          checkStep(s);
+        }
+      } finally {
+        this.seek(saved);
       }
     } else {
       checkStep(this.#step);
@@ -341,8 +348,8 @@ export class StepTrace {
    * Primary export matching the base filename (StepTrace.js -> StepTrace).
    * Static facade for one-shot evaluation (mirrors Evaluator convention).
    */
-  static evaluate(schedule, numQubits) {
-    const trace = new StepTrace(schedule, numQubits);
+  static evaluate(schedule, numQubits, options = {}) {
+    const trace = new StepTrace(schedule, numQubits, options);
     while (trace.step < trace.scheduleLength) {
       trace.next();
     }

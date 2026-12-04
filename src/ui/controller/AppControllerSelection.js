@@ -200,8 +200,7 @@ export const AppControllerSelection = {
     this._status('Deleted selection.');
     return { conflict: false };
   },
-  _pasteInto(column, row, options) {
-    const clip = this._clipboard;
+  _pasteInto(column, row, options, clip = this._clipboard) {
     let next;
     try { next = pasteClip(this._currentCircuit, clip, column, row, options); } catch (err) { this._status(err.message); return conflict(err.message); }
     this._setCircuit(next);
@@ -223,8 +222,7 @@ export const AppControllerSelection = {
   duplicateSelection() {
     const clip = copySelection(this._currentCircuit, this.getSelection());
     if (!clip) { this._status('Nothing selected to duplicate.'); return conflict('empty selection'); }
-    this._clipboard = clip;
-    const result = this._pasteInto(clip.origin.column + clip.columnCount, clip.origin.row, { insert: true });
+    const result = this._pasteInto(clip.origin.column + clip.columnCount, clip.origin.row, { insert: true }, clip);
     if (!result.conflict) this._status('Duplicated selection.');
     return result;
   },

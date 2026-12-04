@@ -75,7 +75,7 @@ test('renderMarkdown renders blockquotes', () => {
 
 test('renderMarkdown renders links', () => {
   const html = renderMarkdown('Click [here](https://example.com)');
-  strictEqual(html, '<p>Click <a href="https://example.com">here</a></p>');
+  strictEqual(html, '<p>Click <a href="https://example.com" rel="noopener noreferrer">here</a></p>');
 });
 
 test('renderMarkdown escapes HTML in plain text', () => {
@@ -100,3 +100,31 @@ test('renderMarkdown handles AI explainer style output', () => {
 });
 
 export { renderMarkdown as markdownPreview };
+
+test('renderMarkdown does not link unsafe schemes', () => {
+  const urls = ['javascript:alert(1)', 'JavaScript:alert(1)', 'java\tscript:alert(1)', 'data:text/html,x', 'vbscript:x', ' javascript:x'];
+  for (const u of urls) {
+    const html = renderMarkdown('[x](' + u + ')');
+    ok(!html.includes('<a'), u);
+    ok(!html.includes('href'), u);
+    ok(html.includes('x'), u);
+  }
+});
+
+test('renderMarkdown links safe urls with rel', () => {
+  const urls = ['http://a.com/p', 'https://a.com', 'mailto:a@b.c', '#frag', '/abs', './rel', '../rel', 'page.html', 'p?x=a:b'];
+  for (const u of urls) {
+    const html = renderMarkdown('[t](' + u + ')');
+    ok(html.includes('<a href="' + u + '" rel="noopener noreferrer">t</a>'), u);
+  }
+});
+
+test('renderMarkdown handles nested parentheses in urls', () => {
+  strictEqual(renderMarkdown('[a](https://x.com/a_(b)) end'),
+    '<p><a href="https://x.com/a_(b)" rel="noopener noreferrer">a</a> end</p>');
+});
+
+test('renderMarkdown does not link when parenthesis unbalanced', () => {
+  const html = renderMarkdown('[a](https://x.com/a_(b)');
+  ok(!html.includes('<a'));
+});

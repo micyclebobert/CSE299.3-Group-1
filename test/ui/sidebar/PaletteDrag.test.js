@@ -61,3 +61,14 @@ test('a press that is not on a known palette button never drags', () => {
   doc.fire('pointermove', { clientX: 100, clientY: 100 });
   deepStrictEqual(calls, []);
 });
+
+test('a drag ending outside the palette does not swallow the next palette click', () => {
+  const { paletteEl, doc, down } = setup();
+  down();
+  doc.fire('pointermove', { clientX: 60, clientY: 10 });
+  doc.fire('pointerup', { clientX: 60, clientY: 10 });
+  down();
+  let stopped = 0;
+  paletteEl.fire('click', { stopImmediatePropagation() { stopped += 1; }, stopPropagation() {} });
+  strictEqual(stopped, 0);
+});

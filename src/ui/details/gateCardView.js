@@ -80,3 +80,7 @@ export function renderGateCard(root, model, deps) {
     add(root, replace);
   }
 }
+
+export const gateCardView = Object.freeze({
+  renderGateCard,
+});

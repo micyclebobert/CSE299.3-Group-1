@@ -82,7 +82,7 @@ export class Gate {
       if (typeof c.on !== 'boolean') {
         throw new TypeError(`Control 'on' must be a boolean, got: ${typeof c.on}`);
       }
-      return { row: c.row, on: c.on }; // exact key set, no extras preserved
+      return Object.freeze({ row: c.row, on: c.on }); // exact key set, frozen
     });
 
     if (subcircuit === undefined) {

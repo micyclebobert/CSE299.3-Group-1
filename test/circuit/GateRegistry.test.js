@@ -4,6 +4,8 @@
 // Mirrors src/circuit/GateRegistry.js 1:1 per CONVENTIONS.md #224
 // =============================================================================
 
+import { Circuit } from '../../src/circuit/Circuit.js';
+import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
 import { test } from 'node:test';
 import { strictEqual, ok, throws } from 'assert';
 import {
@@ -14,6 +16,7 @@ import {
   getFixedGate,
   getParameterizedGate,
   listGates,
+  assertRegisteredGates,
 } from '../../src/circuit/GateRegistry.js';
 
 // Use a fresh module state per test by re-registering known gates.
@@ -139,4 +142,23 @@ test('seal prevents further registration', () => {
   seal();
   throws(() => registerFixedGate('Y', [1, 0, 0, 0, 0, 0, 1, 0]));
   throws(() => registerParameterizedGate('Ry', () => []));
+});
+
+const circ = (gates, subcircuits = {}) => new Circuit({ numQubits: 2, columns: gates.map((g) => new GateColumn({ gates: [g] })), subcircuits });
+
+test('assertRegisteredGates accepts registered fixed and parameterized gates', () => {
+  assertRegisteredGates(circ([new Gate({ name: 'H', target: 0 }), new Gate({ name: 'Rx', target: 1, thetaRad: 0.5 }), new Gate({ name: 'SWAP', target: 0, target2: 1 })]));
+});
+
+test('assertRegisteredGates rejects unknown gates and missing or non-finite theta', () => {
+  throws(() => assertRegisteredGates(circ([new Gate({ name: 'Foo', target: 0 })])), /Unknown gate: Foo/);
+  throws(() => assertRegisteredGates(circ([new Gate({ name: 'Rx', target: 0 })])), /Rx/);
+});
+
+test('assertRegisteredGates checks subcircuit definitions and skips boxes', () => {
+  const bad = circ([new Gate({ name: 'Foo', target: 0 })]);
+  const box = new Gate({ subcircuit: 'B', target: 0, rowSpan: 2 });
+  throws(() => assertRegisteredGates(circ([box], { B: bad })), /Foo.*subcircuit 'B'/);
+  const good = circ([new Gate({ name: 'H', target: 0 })]);
+  assertRegisteredGates(circ([box], { B: good }));
 });

@@ -38,3 +38,7 @@ export function paintReadout(ctx, g) {
     ctx.restore();
   }
 }
+
+export const readoutPainter = Object.freeze({
+  paintReadout,
+});

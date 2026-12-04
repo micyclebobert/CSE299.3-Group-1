@@ -53,3 +53,12 @@ export function rowSelect(doc, rows, selected, onChange, label) {
   select.addEventListener('change', () => onChange(Number.parseInt(select.value, 10)));
   return select;
 }
+
+export const detailsDom = Object.freeze({
+  el,
+  add,
+  button,
+  section,
+  termLine,
+  rowSelect,
+});

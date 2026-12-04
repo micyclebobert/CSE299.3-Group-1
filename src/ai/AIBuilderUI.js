@@ -38,6 +38,7 @@ export class AIBuilderUI {
   #numQubits;
   #model;
   #status;
+  #buildGeneration = 0;
   #generatedJson;
   #circuit;
   #error;
@@ -174,6 +175,8 @@ export class AIBuilderUI {
       return this.getStateSnapshot();
     }
 
+    this.#buildGeneration += 1;
+    const generation = this.#buildGeneration;
     this.#status = STATUS_BUILDING;
     this.#generatedJson = null;
     this.#circuit = null;
@@ -187,6 +190,7 @@ export class AIBuilderUI {
     this.#callbacks.onBuildStart(this.getStateSnapshot());
 
     const useCache = this.#cache !== null;
+    const cacheKey = this.#cacheKey;
     if (useCache && this.#cache.has(this.#cacheKey)) {
       const cached = this.#cache.get(this.#cacheKey);
       this.#applyCached(cached);
@@ -208,18 +212,31 @@ export class AIBuilderUI {
         retries: options.retries,
       });
     } catch (err) {
+      if (generation !== this.#buildGeneration) return this.getStateSnapshot();
       this.#setError(`Builder threw: ${err.message}`);
       this.#notifyChange();
       return this.getStateSnapshot();
     }
 
+    const stale = generation !== this.#buildGeneration;
+    if (stale) {
+      if (useCache && result.ok) {
+        this.#cache.set(cacheKey, {
+          ok: true,
+          circuit: result.circuit,
+          json: result.json,
+          model: result.model,
+        });
+      }
+      return this.getStateSnapshot();
+    }
     if (result.ok) {
       this.#status = STATUS_OK;
       this.#circuit = result.circuit;
       this.#generatedJson = result.json;
       this.#error = null;
       if (useCache) {
-        this.#cache.set(this.#cacheKey, {
+        this.#cache.set(cacheKey, {
           ok: true,
           circuit: result.circuit,
           json: result.json,
@@ -258,6 +275,7 @@ export class AIBuilderUI {
   // ---- internals ------------------------------------------------------------
 
   #clearBuild() {
+    this.#buildGeneration += 1;
     this.#status = STATUS_IDLE;
     this.#generatedJson = null;
     this.#circuit = null;

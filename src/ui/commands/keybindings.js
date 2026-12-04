@@ -76,3 +76,12 @@ export function createKeyDispatcher(registry, getContext = () => ({})) {
     return false;
   };
 }
+
+export const keybindings = Object.freeze({
+  parseChord,
+  matchChord,
+  formatChord,
+  commandChords,
+  bindingBlocked,
+  createKeyDispatcher,
+});

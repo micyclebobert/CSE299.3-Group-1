@@ -53,3 +53,8 @@ export function paintBlochSphere(ctx, { size, vector, entropy = 0 }) {
   ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tx, ty); ctx.stroke();
   ctx.beginPath(); ctx.arc(tx, ty, 4, 0, 2 * Math.PI); ctx.fill();
 }
+
+export const blochSpherePainter = Object.freeze({
+  projectBloch,
+  paintBlochSphere,
+});

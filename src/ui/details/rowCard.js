@@ -20,3 +20,7 @@ export function rowCardModel(row, readouts) {
     entropy: readouts.entropy[row], purity: purityWords(readouts.entropy[row]),
   };
 }
+
+export const rowCard = Object.freeze({
+  rowCardModel,
+});

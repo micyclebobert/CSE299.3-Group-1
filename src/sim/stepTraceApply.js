@@ -8,7 +8,34 @@
 import * as Kernel from './kernel.js';
 import { getGate } from '../circuit/GateRegistry.js';
 
-export function applyColumn(re, im, n, column) {
+const NORM_TOLERANCE = 1e-9;
+
+// Debug-mode per-gate check: throws on NaN/Infinity, warns and renormalizes
+// in place when |norm^2 - 1| exceeds tolerance.
+function checkNormalization(re, im, instr) {
+  let sum = 0.0;
+  for (let i = 0; i < re.length; i++) {
+    sum += re[i] * re[i] + im[i] * im[i];
+  }
+  if (!Number.isFinite(sum)) {
+    throw new Error(`Non-finite amplitude after gate ${instr.gateId}`);
+  }
+  if (Math.abs(sum - 1) > NORM_TOLERANCE) {
+    console.warn(
+      `Norm drift after gate ${instr.gateId}: normSquared=${sum}; renormalizing`,
+    );
+    const norm = Math.sqrt(sum);
+    if (norm === 0.0) {
+      throw new Error(`Zero state vector after gate ${instr.gateId}`);
+    }
+    for (let i = 0; i < re.length; i++) {
+      re[i] /= norm;
+      im[i] /= norm;
+    }
+  }
+}
+
+export function applyColumn(re, im, n, column, checkNorm = false) {
   const instructions = column.instructions;
   for (let k = 0; k < instructions.length; k++) {
     const instr = instructions[k];
@@ -72,6 +99,7 @@ export function applyColumn(re, im, n, column) {
         re, im, n, target, gateFlat, controlMask, antiControlMask,
       );
     }
+    if (checkNorm) checkNormalization(re, im, instr);
   }
 }
 

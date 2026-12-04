@@ -26,3 +26,7 @@ export function basisCardModel(index, state, numQubits) {
     probability: percent(prob),
   };
 }
+
+export const basisCard = Object.freeze({
+  basisCardModel,
+});

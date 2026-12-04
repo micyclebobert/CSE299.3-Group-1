@@ -13,8 +13,7 @@ export function restoreLayout(storage, panelModel, key = AUTO_LAYOUT_KEY) {
   try {
     const raw = storage.getItem(key);
     if (!raw) return false;
-    panelModel.loadLayout(JSON.parse(raw));
-    return true;
+    return panelModel.loadLayout(JSON.parse(raw)) !== false;
   } catch {
     return false;
   }
@@ -35,3 +34,9 @@ export function createLayoutAutosave(storage, panelModel, key = AUTO_LAYOUT_KEY)
     }
   };
 }
+
+export const layoutStore = Object.freeze({
+  AUTO_LAYOUT_KEY,
+  restoreLayout,
+  createLayoutAutosave,
+});

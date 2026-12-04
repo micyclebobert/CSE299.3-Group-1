@@ -15,7 +15,7 @@ export function canvasRegionRect(id, { rect, scale = 1, columns, numQubits }) {
   const gridHeight = numQubits * G.rowPitch - G.rowGap;
   if (id === 'ruler') return world(G.labelGutter, 0, endX - G.labelGutter, G.rulerHeight);
   if (id === 'grid') return world(0, G.rulerHeight, endX, gridHeight);
-  if (id === 'readouts') return world(endX + G.colGap, G.rulerHeight, G.readoutGutter, gridHeight);
+  if (id === 'readouts') return world(endX, G.rulerHeight, G.readoutGutter, gridHeight);
   const colMatch = /^column-(\d+)$/.exec(String(id));
   if (colMatch) return world(G.labelGutter + Number(colMatch[1]) * G.colPitch, 0, G.colPitch - G.colGap, G.rulerHeight + gridHeight);
   const match = /^row-(\d+)$/.exec(String(id));

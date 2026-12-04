@@ -31,7 +31,6 @@ const RENAMED = Object.freeze([
   ['simqc-ribbon-v1', STORAGE_KEYS.ribbon],
   ['simqc.welcome.startup', STORAGE_KEYS.welcome],
   ['simqc-ai-model', STORAGE_KEYS.aiModel],
-  ['simqc.breakpoints.index.v1', STORAGE_KEYS.breakpointsIndex],
 ]);
 // Old key families moved to a new prefix (needs enumerable storage; plain stores skip them).
 const RENAMED_PREFIXES = Object.freeze([['simqc.walkthrough.', STORAGE_KEYS.walkthroughPrefix]]);
@@ -42,6 +41,7 @@ const LEGACY_CIRCUIT = 'simqc-circuit-v1';
 const read = (storage, key) => { try { return storage.getItem(key); } catch { return null; } };
 
 function moveKey(storage, from, to) {
+  if (from === to) return;
   const value = read(storage, from);
   if (value === null || value === undefined) return;
   if (read(storage, to) === null) storage.setItem(to, value);
@@ -88,3 +88,9 @@ export function migrateStorage(storage) {
     return false;
   }
 }
+
+export const storageKeys = Object.freeze({
+  STORAGE_PREFIX,
+  STORAGE_KEYS,
+  migrateStorage,
+});

@@ -62,3 +62,9 @@ test('index.html inline script only reads localStorage keys that STORAGE_KEYS de
   ok(used.length > 0);
   for (const k of used) ok(Object.values(STORAGE_KEYS).includes(k), k);
 });
+
+test('the live breakpoint index survives migration', () => {
+  const store = memory({ [STORAGE_KEYS.breakpointsIndex]: '["a"]' });
+  migrateStorage(store);
+  strictEqual(store.getItem(STORAGE_KEYS.breakpointsIndex), '["a"]');
+});

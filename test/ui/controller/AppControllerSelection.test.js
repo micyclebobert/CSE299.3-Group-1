@@ -268,3 +268,14 @@ test('clipboard JSON round trip: copy writes a canonical circuit, foreign JSON b
   strictEqual(other.currentCircuit.columns[3].gates[0].target, 2);
   strictEqual(other.pastePreview(), null, 'pasting dismisses the preview');
 });
+
+test('duplicateSelection leaves the clipboard holding the copied gate', () => {
+  const app = buildApp();
+  seed(app);
+  app.setSelection(Selection.ofCell(0, 0));
+  app.copySelection();
+  const copied = app.clipboardJson();
+  app.setSelection(Selection.ofCell(1, 1));
+  strictEqual(app.duplicateSelection().conflict, false);
+  strictEqual(app.clipboardJson(), copied);
+});

@@ -91,3 +91,5 @@ export function toolbarOverflow(toolbarEl, registry, { openMenu, doc = document,
   update(true);
   return { update: () => update(true), moreButton: moreBtn, hiddenIds: () => hiddenItems.map((el) => el.id) };
 }
+
+export const ToolbarOverflow = toolbarOverflow;

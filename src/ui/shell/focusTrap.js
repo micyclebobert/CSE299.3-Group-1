@@ -28,3 +28,8 @@ export function trapFocus(root, { doc = document } = {}) {
   if (typeof root.addEventListener === 'function') root.addEventListener('keydown', onKey);
   return () => { if (typeof root.removeEventListener === 'function') root.removeEventListener('keydown', onKey); };
 }
+
+export const focusTrap = Object.freeze({
+  focusableIn,
+  trapFocus,
+});

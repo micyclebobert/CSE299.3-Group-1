@@ -60,3 +60,11 @@ test('nested boxes carry their definitions into the new subcircuit', () => {
   deepStrictEqual(Object.keys(outer.circuit.subcircuits).sort(), ['Inner', 'Outer']);
   deepStrictEqual(Object.keys(subcircuitClosure(outer.circuit.subcircuits, ['Outer'])).sort(), ['Inner', 'Outer']);
 });
+
+test('subcircuit names matching Object.prototype keys are handled', () => {
+  const g1 = groupIntoSubcircuit(bell(), { column0: 2, column1: 2, row0: 0, row1: 0 }, 'toString');
+  const g2 = groupIntoSubcircuit(g1.circuit, { column0: 2, column1: 2, row0: 0, row1: 0 }, 'Outer');
+  ok(g2.circuit.subcircuits.toString);
+  ok(subcircuitClosure(g2.circuit.subcircuits, ['Outer']).toString);
+  flattenCircuit(g2.circuit);
+});

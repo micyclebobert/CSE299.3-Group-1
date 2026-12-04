@@ -12,6 +12,24 @@ const copyRect = (rect) => ({
   h: rect.h,
 });
 
+// Same limits as the drag handlers in layout.js; the main region is not clamped.
+const SIZE_LIMITS = Object.freeze({
+  [PANEL_LEFT]: ['w', 120, 500],
+  [PANEL_RIGHT]: ['w', 120, 500],
+  [PANEL_BOTTOM]: ['h', 80, 520],
+});
+
+// A validated, clamped copy of a stored rect, or null when it is malformed.
+function sanitizeRect(id, rect) {
+  if (!rect || typeof rect !== 'object') return null;
+  const { x, y, w, h } = rect;
+  if (![x, y, w, h].every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
+  const out = { x, y, w, h };
+  const limit = SIZE_LIMITS[id];
+  if (limit) out[limit[0]] = Math.max(limit[1], Math.min(limit[2], out[limit[0]]));
+  return out;
+}
+
 export class PanelRegion {
   #id;
   #rect;
@@ -250,14 +268,19 @@ export class PanelModel {
     if (!state || typeof state !== 'object') {
       throw new Error('PanelModel.loadLayout: expected a layout state object');
     }
+    const entries = state.regions ?? [];
+    if (!Array.isArray(entries) || entries.some((entry) => !entry || typeof entry !== 'object')) {
+      return false;
+    }
     if (state.viewport) {
       this.#viewport = { ...state.viewport };
     }
-    for (const entry of state.regions ?? []) {
+    for (const entry of entries) {
       const region = this.#regions.get(entry.id);
       if (region) {
-        if (entry.rect) {
-          region.setRect({ ...entry.rect });
+        const rect = sanitizeRect(entry.id, entry.rect);
+        if (rect) {
+          region.setRect(rect);
         }
         if (entry.visible !== undefined) {
           if (Boolean(entry.visible)) {

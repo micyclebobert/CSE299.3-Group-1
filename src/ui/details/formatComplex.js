@@ -44,7 +44,7 @@ export function formatReal(value, { digits = 3 } = {}) {
   if (!Number.isFinite(value)) return String(value);
   if (near(value, 0)) return '0';
   const body = formatMagnitude(Math.abs(value), digits);
-  return value < 0 ? `-${body}` : body;
+  return value < 0 && body !== '0' ? `-${body}` : body;
 }
 
 // Exact phase as a pi-fraction ("π/4", "-3π/4", "0"), or null when not an exact fraction.
@@ -67,6 +67,7 @@ export function formatPhase(rad, { digits = 3 } = {}) {
 
 function imaginary(im, digits) {
   const body = formatMagnitude(Math.abs(im), digits);
+  if (body === '0') return '0';
   const sign = im < 0 ? '-' : '';
   if (body === '1') return `${sign}i`;
   if (body.startsWith('1/')) return `${sign}i${body.slice(1)}`;
@@ -79,6 +80,11 @@ export function formatComplex(z, { digits = 3 } = {}) {
   if (!Number.isFinite(re) || !Number.isFinite(im)) return `${re}${im < 0 ? '-' : '+'}${Math.abs(im)}i`;
   if (near(im, 0)) return formatReal(re, { digits });
   if (near(re, 0)) return imaginary(im, digits);
+  const reZero = formatMagnitude(Math.abs(re), digits) === '0';
+  const imZero = formatMagnitude(Math.abs(im), digits) === '0';
+  if (reZero && imZero) return '0';
+  if (imZero) return formatReal(re, { digits });
+  if (reZero) return imaginary(im, digits);
   const mod = Math.hypot(re, im);
   const phase = exactPhase(Math.atan2(im, re));
   if (phase !== null) {

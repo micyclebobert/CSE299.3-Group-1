@@ -151,6 +151,8 @@ export async function callOllami(prompt, options = {}) {
         } catch {
           continue;
         }
+        if (parsed === null || typeof parsed !== 'object') continue;
+        throwOnStreamError(parsed);
         if (parsed.done === true) {
           done = true;
           break;
@@ -171,6 +173,7 @@ export async function callOllami(prompt, options = {}) {
       } catch {
         parsed = null;
       }
+      if (parsed && typeof parsed === 'object') throwOnStreamError(parsed);
       if (parsed && parsed.done !== true) {
         const chunk = parsed.message && parsed.message.content;
         if (typeof chunk === 'string') {
@@ -184,3 +187,23 @@ export async function callOllami(prompt, options = {}) {
   }
   return fullContent;
 }
+
+function throwOnStreamError(parsed) {
+  if (!parsed.error) return;
+  const detail = typeof parsed.error === 'string' ? parsed.error : JSON.stringify(parsed.error);
+  throw new Error('Ollama stream error: ' + detail);
+}
+
+export const ollama = Object.freeze({
+  DEFAULT_MODEL,
+  FALLBACK_MODEL,
+  DEFAULT_NUM_CTX,
+  OLLAMA_BASE,
+  OLLAMA_CHAT_ENDPOINT,
+  OLLAMA_TAGS_ENDPOINT,
+  OLLAMA_TIMEOUT_MS,
+  checkOllamaHealth,
+  listOllamaModels,
+  selectModel,
+  callOllami,
+});

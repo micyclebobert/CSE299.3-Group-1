@@ -73,3 +73,11 @@ export function gateCardModel(gate, ctx) {
     replacements: replacements.map((e) => ({ name: e.name, label: e.label ?? e.name })),
   };
 }
+
+export const gateCard = Object.freeze({
+  usedRowsOf,
+  freeRowsFor,
+  matrixCells,
+  blochAction,
+  gateCardModel,
+});

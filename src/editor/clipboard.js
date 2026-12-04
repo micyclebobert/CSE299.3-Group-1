@@ -74,3 +74,10 @@ export function pasteClip(circuit, clip, column, row, { insert = false } = {}) {
   });
   return new Circuit({ numQubits: circuit.numQubits, columns, subcircuits: table });
 }
+
+export const clipboard = Object.freeze({
+  gatesInSelection,
+  copySelection,
+  deleteSelection,
+  pasteClip,
+});

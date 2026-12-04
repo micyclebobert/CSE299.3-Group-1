@@ -40,6 +40,8 @@ export class ContextMenu {
     root.className = 'context-menu';
     root.setAttribute('role', 'menu');
     root.setAttribute('aria-label', 'Context menu');
+    root.setAttribute('tabindex', '-1');
+    root.style.outline = 'none';
     root.addEventListener('keydown', (ev) => { this.handleKey(ev); });
     root.addEventListener('contextmenu', (ev) => { ev.preventDefault?.(); });
     (d.body ?? d.documentElement).appendChild(root);
@@ -179,6 +181,7 @@ export class ContextMenu {
     const maxY = view ? view.innerHeight - this._entries.length * ITEM_HEIGHT - 8 : Infinity;
     root.style.left = `${Math.max(0, Math.min(this._pos.x, maxX))}px`;
     root.style.top = `${Math.max(0, Math.min(this._pos.y, maxY))}px`;
-    if (focusEl && typeof focusEl.focus === 'function') focusEl.focus();
+    const target = focusEl ?? root;
+    if (typeof target.focus === 'function') target.focus();
   }
 }

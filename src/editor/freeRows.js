@@ -10,3 +10,7 @@ export function nearestFreeRows(numQubits, usedRows, target, count) {
   free.sort((a, b) => Math.abs(a - target) - Math.abs(b - target) || a - b);
   return free.slice(0, count);
 }
+
+export const freeRows = Object.freeze({
+  nearestFreeRows,
+});

@@ -50,3 +50,7 @@ export function paintBlochGrid(ctx, { size, vector, entropy = 0, view }) {
   ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tip.x, tip.y); ctx.stroke();
   ctx.beginPath(); ctx.arc(tip.x, tip.y, 4, 0, 2 * Math.PI); ctx.fill();
 }
+
+export const blochGridPainter = Object.freeze({
+  paintBlochGrid,
+});
