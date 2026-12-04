@@ -174,11 +174,11 @@ function stubDom({ narrow = false } = {}) {
   return { elements, attrs };
 }
 
-test('adaptiveBottomHeight is ~30% of the area, clamped to 180..360', async () => {
+test('adaptiveBottomHeight is ~40% of the area, clamped to 220..420 and never above half the area', async () => {
   const { adaptiveBottomHeight } = await import('../../../src/ui/shell/layout.js');
-  strictEqual(adaptiveBottomHeight(500), 180);
-  strictEqual(adaptiveBottomHeight(666), 200);
-  strictEqual(adaptiveBottomHeight(2000), 360);
+  strictEqual(adaptiveBottomHeight(500), 220);
+  strictEqual(adaptiveBottomHeight(740), 296);
+  strictEqual(adaptiveBottomHeight(2000), 420);
 });
 
 test('a bottom panel still at the old fixed default adapts to the viewport once, a user size is kept', () => {
@@ -192,7 +192,7 @@ test('a bottom panel still at the old fixed default adapts to the viewport once,
   };
   const { applyLayout } = layout({ app: { draw() {} }, panelModel, renderInspector() {} });
   applyLayout();
-  deepStrictEqual(resized, [['bottom', { height: 210 }]]);
+  deepStrictEqual(resized, [['bottom', { height: 280 }]]);
   applyLayout();
   strictEqual(resized.length, 1, 'already adapted: untouched');
 });

@@ -4,13 +4,16 @@ const BREAKPOINT_MAX = 1100;
 const COLLAPSED_SIZE = 28;
 const LEGACY_BOTTOM_HEIGHT = 260; // the pre-adaptive default; treated as "not resized by the user"
 const BOTTOM_MIN = 180;
-const BOTTOM_MAX_DEFAULT = 360;
+const BOTTOM_DEFAULT_MIN = 220;
+const BOTTOM_MAX_DEFAULT = 420;
 const KEY_STEP = 16;
 const KEY_STEP_BIG = 64;
 
-// Default bottom panel height: ~30% of the app area, never below 180px nor a dominating slab.
+// Default bottom panel height: ~40% of the app area, never below 220px nor a dominating slab
+// (the editor keeps at least ~half of a short app area).
 export function adaptiveBottomHeight(appHeight) {
-  return Math.max(BOTTOM_MIN, Math.min(BOTTOM_MAX_DEFAULT, Math.round(appHeight * 0.3)));
+  const wanted = Math.max(BOTTOM_DEFAULT_MIN, Math.min(BOTTOM_MAX_DEFAULT, Math.round(appHeight * 0.4)));
+  return Math.max(BOTTOM_MIN, Math.min(wanted, Math.round(appHeight * 0.5)));
 }
 
 const setAttr = (el, name, value) => { if (el && typeof el.setAttribute === 'function') el.setAttribute(name, String(value)); };

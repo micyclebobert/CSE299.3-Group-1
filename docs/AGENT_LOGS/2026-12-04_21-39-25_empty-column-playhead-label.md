@@ -1,0 +1,6 @@
+Title: Honour the clicked empty column in playhead labels
+
+Summary:
+Clicking the ruler on an empty column used to label the playhead "after column j" (the last non-empty column before it) because empty columns add no step. The controller now remembers the clicked column count (`_boundaryPref`, set by `seekAfterColumn`) and `describeStep`, playhead boundary, ruler highlight and step boundary use it while the current step is unchanged; any other step change (seek, step, play, edit) falls back to the default mapping. `stepColumnMap.js` gains a pure `resolveBoundary(map, step, preferred)` and `appliedColumn`/`stepLabel` accept a `preferred` option; `stepToBoundary`/`columnToStep` and their round-trip are unchanged. Tests added in `test/ui/controller/stepColumnMap.test.js` and `AppControllerRibbon.test.js` (the old "stays after column 1" assertion was updated).
+
+Browser verification (CDP, port 9470): the Entanglement walkthrough CNOT step card (x 525-825) does not overlap its canvas:column-1 ring (x 450-520). Bloch orientation checked for |+> and |i>: Details sphere, Bloch grid tab and canvas mini-disc agree (+x right, +y toward the |i> marker at the back / cross marker beside the mini-disc). No code change needed.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strictEqual, deepStrictEqual, ok } from 'node:assert';
-import { makeStepColumnMap, stepToBoundary, columnToStep, appliedColumn, stepLabel } from '../../../src/ui/controller/stepColumnMap.js';
+import { makeStepColumnMap, stepToBoundary, resolveBoundary, columnToStep, appliedColumn, stepLabel } from '../../../src/ui/controller/stepColumnMap.js';
 
 // col 0 gate | col 1 empty | col 2 subcircuit box (3 steps) | col 3 gate  -> 4 columns, 5 steps
 const map = makeStepColumnMap([0, 2, 2, 2, 3], 4);
@@ -55,4 +55,17 @@ test('an empty column mid-circuit shares its step with the previous column and r
   strictEqual(appliedColumn(m, 1), 0);
   strictEqual(stepLabel(m, 1, { short: true }), 'after col 1');
   strictEqual(stepLabel(m, 2, { short: true }), 'after col 3');
+});
+
+test('resolveBoundary honours a preferred column only when it maps to the same step', () => {
+  strictEqual(columnToStep(map, 2), 1, 'empty column 2 shares step 1');
+  deepStrictEqual(resolveBoundary(map, 1, 1), { column: 1 });
+  deepStrictEqual(resolveBoundary(map, 1, 2), { column: 2 });
+  deepStrictEqual(resolveBoundary(map, 1, 3), { column: 1 }, 'different step: default');
+  deepStrictEqual(resolveBoundary(map, 1, undefined), { column: 1 });
+  deepStrictEqual(resolveBoundary(map, 1, 99), { column: 1 });
+  strictEqual(resolveBoundary(map, 3, 2).insideColumn.innerStep, 2, 'inside a box: default');
+  strictEqual(appliedColumn(map, 1, 2), 1);
+  strictEqual(stepLabel(map, 1, { preferred: 2 }), 'after column 2 (step 1/5)');
+  strictEqual(stepLabel(map, 1, { preferred: 2, short: true }), 'after col 2');
 });

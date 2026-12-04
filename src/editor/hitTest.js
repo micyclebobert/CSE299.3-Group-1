@@ -17,7 +17,7 @@ const slot = (offset, pitch, gap) => Math.floor((offset + gap / 2) / pitch);
 export function hitTest(x, y, dims) {
   if (y < rulerHeight) {
     if (x < labelGutter) return { region: 'corner' };
-    // zone: the thin top strip toggles a breakpoint; the number area seeks the debugger.
+    // zone: the top strip (16 px tall, full column wide) toggles a breakpoint; the number area seeks the debugger.
     return { region: 'ruler', zone: y < rulerStrip ? 'breakpoint' : 'number', column: Math.max(0, slot(x - labelGutter, colPitch, colGap)) };
   }
   const row = slot(y - rulerHeight, rowPitch, rowGap);

@@ -10,7 +10,7 @@
 
 import { gridGeometry } from '../editor/gridGeometry.js';
 
-const DOT_RADIUS = 3;
+const DOT_RADIUS = 5;
 
 export function rulerItems({ columns, breakpoints, currentColumn, hoverColumn = null, lg, cw, cg, hh, totalHeight, txfX, txfY, txfW, txfH, theme }) {
   const items = [];

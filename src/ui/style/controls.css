@@ -93,7 +93,8 @@ textarea { width: 100%; height: 140px; font-family: var(--simqc-font-mono); padd
 .gate-hover-theta { margin-top: 4px; font-family: monospace; }
 
 /* Main editor toolbar: one compact row, zoom pinned to the right end */
-#main-toolbar { flex: 0 0 auto; flex-wrap: wrap; align-items: center; row-gap: var(--simqc-space-1); margin-bottom: 0; }
+#main-toolbar { flex: 0 0 auto; flex-wrap: nowrap; overflow: hidden; align-items: center; margin-bottom: 0; }
+#main-toolbar [hidden] { display: none; }
 #main-toolbar button { flex: 0 0 auto; padding: 3px var(--simqc-space-2); }
 #main-toolbar .icon-btn { min-width: 26px; padding: 3px 6px; text-align: center; }
 #main-toolbar .zoom-controls { flex: 0 0 auto; }

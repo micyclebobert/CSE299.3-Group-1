@@ -71,7 +71,8 @@ test('seekAfterColumn runs every step up to and including that column', () => {
   strictEqual(app.getPlayheadBoundary(), 1);
   strictEqual(app.getCurrentStep(), app.stepAfterColumn(0));
   app.seekAfterColumn(1);
-  strictEqual(app.getPlayheadBoundary(), 1, 'empty column 2 adds no step: same state, playhead stays after column 1');
+  strictEqual(app.getPlayheadBoundary(), 2, 'empty column 2: same state, playhead honours the clicked column');
+  strictEqual(app.getCurrentStep(), 1);
   app.seekAfterColumn(2);
   strictEqual(app.getCurrentStep(), app.getTotalSteps());
   app.seekAfterColumn(0);
@@ -153,4 +154,27 @@ test('playhead label, ruler highlight and step text agree with an empty column a
   app._stepTrace.seek(1);
   ok(app.describeStep().startsWith('inside column 1'), app.describeStep());
   ok(app.getPlayheadLabel().startsWith('in col 1'));
+});
+
+test('clicking an empty column labels the clicked column until the step changes', () => {
+  const { app } = buildApp();
+  gappedCircuit(app); // columns: 0 H, 1 empty, 2 X
+  app.seekAfterColumn(0);
+  strictEqual(app.getPlayheadLabel(), 'after col 1');
+  app.seekAfterColumn(1);
+  strictEqual(app.getCurrentStep(), 1, 'same state as after column 0');
+  strictEqual(app.getPlayheadLabel(), 'after col 2');
+  ok(app.describeStep().startsWith('after column 2 '), app.describeStep());
+  strictEqual(app.getPlayheadBoundary(), 2);
+  strictEqual(app.getCurrentVirtualColumn(), 1);
+  strictEqual(app.playheadPayload().playheadLabel, 'after col 2');
+  strictEqual(app.describeStep(1, { short: true }), 'after col 2');
+  app._stepTrace.seek(2);
+  strictEqual(app.getPlayheadLabel(), 'after col 3');
+  app._stepTrace.seek(1);
+  strictEqual(app.getPlayheadLabel(), 'after col 1', 'preference does not resurface');
+  app.seekAfterColumn(1);
+  app.seek(2);
+  app.seek(1);
+  strictEqual(app.getPlayheadLabel(), 'after col 1');
 });

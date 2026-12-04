@@ -14,9 +14,9 @@ const rowGap = 8;
 const labelGutter = 64;
 // Column ruler above the grid, top to bottom: breakpoint dot strip, column numbers, playhead label band.
 // Rows start below it.
-const rulerStrip = 10;
+const rulerStrip = 16;
 const rulerBand = 12;
-const rulerHeight = 36;
+const rulerHeight = 42;
 
 // Right-hand gutter after the last column for the per-row readouts (P(1) bar, Bloch disc, entanglement badge).
 const readoutGutter = 156;

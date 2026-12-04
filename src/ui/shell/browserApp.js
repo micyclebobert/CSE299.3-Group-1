@@ -31,6 +31,7 @@ import { createKeyDispatcher } from '../commands/keybindings.js';
 import { registerAppCommands } from '../commands/registerAppCommands.js';
 import { contextMenuItems } from '../commands/contextMenuItems.js';
 import { ContextMenu } from './ContextMenu.js';
+import { toolbarOverflow } from './ToolbarOverflow.js';
 import { bindCommandButtons, bindCommandAttributes } from '../commands/commandButtons.js';
 import { GateHoverCard } from '../canvas/GateHoverCard.js';
 import { AppControllerShots } from '../controller/AppControllerShots.js';
@@ -245,6 +246,8 @@ export function browserApp(deps) {
   if (storage.sharedLoaded()) viewRefs.learn.docTabs.showDocument();
   bindCommandButtons(registry, document, () => ({}));
   bindCommandAttributes(registry, document, () => ({}));
+  const mainToolbar = document.getElementById('main-toolbar');
+  if (mainToolbar) toolbarOverflow(mainToolbar, registry, { openMenu: (items, x, y) => contextMenu.open(items, x, y), doc: document, win: window });
   // Left side bar: views are registered by id; the activity bar renders whatever is registered.
   const activityEl = document.getElementById('activity-bar');
   if (activityEl) {

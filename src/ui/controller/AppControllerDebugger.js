@@ -4,7 +4,7 @@
 // Debugger control methods mixed into AppController.
 // =============================================================================
 
-import { makeStepColumnMap, stepToBoundary, columnToStep, appliedColumn, stepLabel } from './stepColumnMap.js';
+import { makeStepColumnMap, stepToBoundary, resolveBoundary, columnToStep, appliedColumn, stepLabel } from './stepColumnMap.js';
 
 export const AppControllerDebugger = {
   // True when the optional debugger leaf was injected.
@@ -165,15 +165,29 @@ export const AppControllerDebugger = {
   // Step <-> column mapping lives in stepColumnMap.js; these are the controller-facing wrappers.
   getStepMap() { return this._stepMap ?? makeStepColumnMap([], this._currentCircuit ? this._currentCircuit.columns.length : 0); },
   // Number of top-level columns fully executed at the current step (0..columns).
-  getPlayheadBoundary() { return stepToBoundary(this.getStepMap(), this._stepTrace ? this._stepTrace.step : 0).column; },
-  getStepBoundary(step = this.getCurrentStep()) { return stepToBoundary(this.getStepMap(), step); },
+  // Column the user last sought by clicking, honoured only while the step is unchanged (empty columns).
+  _preferredColumn() {
+    const pref = this._boundaryPref;
+    if (!pref) return undefined;
+    if (pref.step !== this.getCurrentStep()) { this._boundaryPref = null; return undefined; }
+    return pref.count;
+  },
+  getPlayheadBoundary() { return resolveBoundary(this.getStepMap(), this.getCurrentStep(), this._preferredColumn()).column; },
+  getStepBoundary(step = this.getCurrentStep()) {
+    return step === this.getCurrentStep() ? resolveBoundary(this.getStepMap(), step, this._preferredColumn()) : stepToBoundary(this.getStepMap(), step);
+  },
   // Plain-text "where am I" for any step (default: the current one), e.g. "after column 3 (step 3/5)".
-  describeStep(step = this.getCurrentStep(), opts = {}) { return stepLabel(this.getStepMap(), step, opts); },
+  describeStep(step = this.getCurrentStep(), opts = {}) {
+    const preferred = step === this.getCurrentStep() ? this._preferredColumn() : undefined;
+    return stepLabel(this.getStepMap(), step, { ...opts, preferred });
+  },
   // Step count whose state is "after column": every step belonging to columns 0..column has run.
   stepAfterColumn(column) { return columnToStep(this.getStepMap(), column + 1); },
   seekAfterColumn(column) {
     if (!this._stepTrace || !Number.isInteger(column) || column < 0) return false;
     this.seek(this.stepAfterColumn(column));
+    this._boundaryPref = { count: column + 1, step: this.getCurrentStep() };
+    this.notify();
     return true;
   },
   // Ruler hover column (shows the ghost breakpoint dot); null when the pointer is elsewhere.
@@ -184,11 +198,12 @@ export const AppControllerDebugger = {
     return { playheadBoundary: this.getPlayheadBoundary(), playheadLabel: this.getPlayheadLabel(), rulerHover: this.getRulerHover(), ribbon: this.getRibbon() };
   },
   // Ruler highlight: last fully applied column (-1 = none), consistent with the playhead.
-  getCurrentVirtualColumn() { return appliedColumn(this.getStepMap(), this._stepTrace ? this._stepTrace.step : 0); },
+  getCurrentVirtualColumn() { return appliedColumn(this.getStepMap(), this.getCurrentStep(), this._preferredColumn()); },
   getPlayheadLabel() { return this.describeStep(this.getCurrentStep(), { short: true }); },
   seek(col) {
     if (!this._stepTrace) return;
     this._stepTrace.seek(col);
+    this._boundaryPref = null;
     this.notify();
   },
   getCurrentStep() { return this._stepTrace ? this._stepTrace.step : 0; },

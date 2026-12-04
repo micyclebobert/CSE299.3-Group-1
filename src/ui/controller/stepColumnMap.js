@@ -32,6 +32,14 @@ export function stepToBoundary(map, step) {
   return { column: next, insideColumn: { column: next, innerStep: step - first, innerSteps } };
 }
 
+// Like stepToBoundary, but honours the column the user clicked: an empty column shares its step
+// with earlier columns, so when `preferred` (columns applied) maps to exactly `step` it wins.
+export function resolveBoundary(map, step, preferred) {
+  const base = stepToBoundary(map, step);
+  if (base.insideColumn || !Number.isInteger(preferred) || preferred < 0 || preferred > map.columns) return base;
+  return columnToStep(map, preferred) === step ? { column: preferred } : base;
+}
+
 // Steps run once `count` top-level columns are fully applied (clamped to 0..columns).
 export function columnToStep(map, count) {
   const cols = map.columnOfStep;
@@ -43,15 +51,15 @@ export function columnToStep(map, count) {
 }
 
 // Ruler highlight: the last fully applied column, or -1 for none (same rule as the playhead).
-export function appliedColumn(map, step) {
-  return stepToBoundary(map, step).column - 1;
+export function appliedColumn(map, step, preferred) {
+  return resolveBoundary(map, step, preferred).column - 1;
 }
 
 // Plain-text label. { short: true } drops the "(step k/N)" tail (canvas playhead band).
-export function stepLabel(map, step, { short = false } = {}) {
+export function stepLabel(map, step, { short = false, preferred } = {}) {
   const total = map.columnOfStep.length;
   const s = Number.isInteger(step) ? Math.max(0, Math.min(step, total)) : 0;
-  const { column, insideColumn } = stepToBoundary(map, s);
+  const { column, insideColumn } = resolveBoundary(map, s, preferred);
   if (short) {
     if (insideColumn) return `in col ${insideColumn.column + 1} (${insideColumn.innerStep}/${insideColumn.innerSteps})`;
     return column === 0 ? 'start' : `after col ${column}`;

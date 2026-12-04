@@ -9,8 +9,10 @@
 import { paintBlochGrid } from './blochGridPainter.js';
 import { purityCaption, PURITY_DEFINITIONS } from '../details/purityWords.js';
 import { DEFAULT_VIEW, dragView } from './blochProjection.js';
+import { blochCellSize, BLOCH_SIZE_DEFAULT } from './blochCellSize.js';
 
-const SIZE = 168;
+const HOST_PADDING = 12;
+const LEGEND_MARGIN = 8;
 export const BLOCH_LEGEND = "Arrow = qubit's own state. On the surface: not entangled. Shorter arrow / dot at centre: entangled with other qubits.";
 
 export function blochGridView(app, defaultEl, { doc = typeof document === 'undefined' ? null : document } = {}) {
@@ -20,6 +22,7 @@ export function blochGridView(app, defaultEl, { doc = typeof document === 'undef
   let legendEl = null;
   let hostEl = null;
   let drag = null;
+  let size = BLOCH_SIZE_DEFAULT;
 
   const el = (tag, className, text) => {
     const node = doc.createElement(tag);
@@ -35,7 +38,7 @@ export function blochGridView(app, defaultEl, { doc = typeof document === 'undef
     if (ctx) {
       const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
       if (ctx.setTransform) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      paintBlochGrid(ctx, { size: SIZE, vector: v, entropy: app.linearEntropy(q), view });
+      paintBlochGrid(ctx, { size, vector: v, entropy: app.linearEntropy(q), view });
     }
     cell.caption.textContent = purityCaption(q, r);
     cell.caption.title = `${PURITY_DEFINITIONS.length} ${PURITY_DEFINITIONS.purity} ${PURITY_DEFINITIONS.entropy}`;
@@ -69,10 +72,10 @@ export function blochGridView(app, defaultEl, { doc = typeof document === 'undef
     for (let q = 0; q < n; q += 1) {
       const cellEl = el('div', 'bloch-cell');
       const canvas = el('canvas', 'bloch-canvas');
-      canvas.width = SIZE * dpr;
-      canvas.height = SIZE * dpr;
-      canvas.style.width = `${SIZE}px`;
-      canvas.style.height = `${SIZE}px`;
+      canvas.width = size * dpr;
+      canvas.height = size * dpr;
+      canvas.style.width = `${size}px`;
+      canvas.style.height = `${size}px`;
       canvas.setAttribute('aria-label', `Bloch sphere for q${q}; drag to rotate`);
       bindDrag(canvas);
       const caption = el('div', 'bloch-caption');
@@ -81,6 +84,26 @@ export function blochGridView(app, defaultEl, { doc = typeof document === 'undef
       gridEl.appendChild(cellEl);
       cells.push({ canvas, caption });
     }
+  }
+
+  // Room for the sphere rows: from the host's top edge to the bottom of its panel (the host itself is
+  // only as tall as its content). 0 when unmeasurable (tests, hidden tab) = keep the default size.
+  function roomBelow(host) {
+    const panel = typeof host.closest === 'function' ? host.closest('.panel') : null;
+    if (!panel || typeof panel.getBoundingClientRect !== 'function') return host.clientHeight || 0;
+    const room = panel.getBoundingClientRect().bottom - host.getBoundingClientRect().top - HOST_PADDING;
+    return host.clientHeight > 0 && room > 0 ? room : 0;
+  }
+
+  // The sphere size follows the panel height: re-render when the panel is resized or the tab is first shown.
+  function watchHeight(host) {
+    const panel = typeof host.closest === 'function' ? host.closest('.panel') : null;
+    if (typeof ResizeObserver === 'undefined' || !panel) return;
+    let last = roomBelow(host);
+    new ResizeObserver(() => {
+      const room = roomBelow(host);
+      if (room > 0 && Math.abs(room - last) >= 1 && hostEl === host) { last = room; renderBloch(host); }
+    }).observe(panel);
   }
 
   function renderBloch(targetEl = defaultEl) {
@@ -93,6 +116,7 @@ export function blochGridView(app, defaultEl, { doc = typeof document === 'undef
       hostEl.appendChild(legendEl);
       hostEl.appendChild(gridEl);
       cells = [];
+      watchHeight(hostEl);
     }
     if (typeof app.heavyReadoutsEnabled === 'function' && !app.heavyReadoutsEnabled()) {
       gridEl.textContent = '';
@@ -107,7 +131,12 @@ export function blochGridView(app, defaultEl, { doc = typeof document === 'undef
       return;
     }
     legendEl.hidden = false;
-    if (cells.length !== n) build(n);
+    const fitted = blochCellSize(roomBelow(hostEl), (legendEl.offsetHeight || 0) + LEGEND_MARGIN);
+    if (cells.length !== n || fitted !== size) {
+      size = fitted;
+      gridEl.style.gridTemplateColumns = `repeat(auto-fill, minmax(${size + 8}px, 1fr))`;
+      build(n);
+    }
     repaint();
   }
 
