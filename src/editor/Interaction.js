@@ -8,8 +8,7 @@
 // =============================================================================
 
 import { Circuit } from '../circuit/Circuit.js';
-import { Gate } from '../circuit/GateColumn.js';
-import { GateColumn } from '../circuit/GateColumn.js';
+import { Gate, GateColumn } from '../circuit/GateColumn.js';
 import { nearestFreeRows } from './freeRows.js';
 import { rewireGate } from './rewireGate.js';
 

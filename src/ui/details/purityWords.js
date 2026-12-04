@@ -13,8 +13,8 @@
 // =============================================================================
 
 export const MAX_LINEAR_ENTROPY = 0.5;
-export const PURE_MAX_SL = 1e-6;
-export const MAXIMAL_MIN_SL = 0.499;
+const PURE_MAX_SL = 1e-6;
+const MAXIMAL_MIN_SL = 0.499;
 export const NOT_COMPUTED_TIP = 'not computed above 12 qubits — click to compute';
 
 export function blochLength(v) { return Math.hypot(v.x, v.y, v.z); }

@@ -25,11 +25,11 @@ export function parseCircuits(raw) {
   }
 }
 
-export function withCircuit(items, name, circuit, qubits, savedAt) {
+function withCircuit(items, name, circuit, qubits, savedAt) {
   return [{ name, circuit, qubits, savedAt }, ...items.filter((it) => it.name !== name)];
 }
 
-export function withoutCircuit(items, name) {
+function withoutCircuit(items, name) {
   return items.filter((it) => it.name !== name);
 }
 

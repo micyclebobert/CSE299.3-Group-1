@@ -6,8 +6,7 @@
 // Layering: imports core/ and circuit/ only. DOM-free.
 // =============================================================================
 
-import { Gate } from '../circuit/GateColumn.js';
-import { GateColumn } from '../circuit/GateColumn.js';
+import { Gate, GateColumn } from '../circuit/GateColumn.js';
 import { Circuit } from '../circuit/Circuit.js';
 
 /**

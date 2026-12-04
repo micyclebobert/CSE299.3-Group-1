@@ -171,7 +171,6 @@ export {
     H,
     S,
     T,
-    invSqrt2,
     I_MATRIX,
     X_MATRIX,
     Y_MATRIX,

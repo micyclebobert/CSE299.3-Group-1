@@ -2,7 +2,6 @@ export class Bloch {
   constructor(stepTrace) { this._stepTrace = stepTrace; }
   vector(q, outBuffer, offset = 0) {
     const cs = this._stepTrace.currentState;
-    const n = cs.numQubits();
     const size = cs.size();
     const bit = 1 << q;
     let rho00 = 0, rho11 = 0, re01 = 0, im01 = 0;

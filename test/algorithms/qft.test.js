@@ -19,6 +19,7 @@ import { Circuit } from '../../src/circuit/Circuit.js';
 
 // Seed the GateRegistry so evaluate() can resolve 'Cu1' and 'SWAP'.
 import '../../src/main.js';
+import { mulberry32 } from '../helpers/mulberry32.js';
 
 const TOL = 1e-12;
 
@@ -184,7 +185,6 @@ test('qftOnK input validation', () => {
 // Exact phases (closed form, independent of analytic.js) and QFT * QFT^-1 = I
 // ---------------------------------------------------------------------------
 
-import { mulberry32 } from '../helpers/mulberry32.js';
 
 function expectPhases(state, n, k) {
   const N = 1 << n;

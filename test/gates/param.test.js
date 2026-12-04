@@ -15,6 +15,10 @@ import { evaluate } from '../../src/sim/Evaluator.js';
 
 // Seed the GateRegistry so evaluate() can resolve 'Rx', 'Ry', 'Rz', 'Cu1', 'X', 'CNOT'.
 import '../../src/main.js';
+import { Complex } from '../../src/core/Complex.js';
+import { Matrix } from '../../src/core/Matrix.js';
+import { X as XT, Y as YT, Z as ZT } from '../../src/gates/basis.js';
+import { mulberry32 } from '../helpers/mulberry32.js';
 
 const TOL = 1e-10;
 
@@ -226,10 +230,6 @@ test('untouched amplitudes stay bit-identical under controlled Cu1(pi)', () => {
 
 // ---- Unitarity, identities and input validation (2x2 matrices from flat tuples) ----
 
-import { Complex } from '../../src/core/Complex.js';
-import { Matrix } from '../../src/core/Matrix.js';
-import { X as XT, Y as YT, Z as ZT } from '../../src/gates/basis.js';
-import { mulberry32 } from '../helpers/mulberry32.js';
 
 const TIGHT = 1e-12;
 

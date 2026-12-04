@@ -20,8 +20,7 @@ import { createHash } from 'node:crypto';
 import { Cache } from '../../src/ai/Cache.js';
 import { Serializer } from '../../src/circuit/Serializer.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
-import { Gate } from '../../src/circuit/GateColumn.js';
-import { GateColumn } from '../../src/circuit/GateColumn.js';
+import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
 import { mulberry32 } from '../helpers/mulberry32.js';
 
 const HEX = /^[0-9a-f]{64}$/;

@@ -368,7 +368,7 @@ python3 -m venv .simqc-venv
 npm test test/cross-validation/
 ```
 
-The venv location and Python executable are resolved by `test/cross-validation/python_env.js`
+The venv location and Python executable are resolved by `test/cross-validation/pythonEnv.js`
 with this priority: explicit argument > `SIMQC_VENV` / `SIMQC_PYTHON` environment
 variables > defaults (`.simqc-venv`, `python3`).
 

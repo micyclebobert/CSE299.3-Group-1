@@ -8,8 +8,7 @@
 // Detection flag = (reg==v) AND control; uncomputation re-detects the swapped
 // value so flags return to 0 whether control is 0 or 1.
 
-import { Gate } from '../circuit/GateColumn.js';
-import { GateColumn } from '../circuit/GateColumn.js';
+import { Gate, GateColumn } from '../circuit/GateColumn.js';
 import { Circuit } from '../circuit/Circuit.js';
 
 // ---- Classical number theory ----

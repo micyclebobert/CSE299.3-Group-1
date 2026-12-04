@@ -10,7 +10,6 @@ import { Cache } from './Cache.js';
 import {
   DEFAULT_MODEL,
   FALLBACK_MODEL,
-  DEFAULT_NUM_CTX,
   checkOllamaHealth,
   callOllami,
 } from './ollama.js';

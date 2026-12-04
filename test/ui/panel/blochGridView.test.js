@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
 import { blochGridView, BLOCH_LEGEND } from '../../../src/ui/panel/blochGridView.js';
 import { paintBlochGrid } from '../../../src/ui/panel/blochGridPainter.js';
-import { makeEl, fakeDoc, textOf, byClass } from '../../helpers/fakeDom.js';
+import { makeEl, textOf, byClass } from '../../helpers/fakeDom.js';
 
 function recorder() {
   const calls = [];

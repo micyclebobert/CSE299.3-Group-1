@@ -72,31 +72,6 @@ function runQiskit(circuitJson) {
   return JSON.parse(result.stdout);
 }
 
-/**
- * Run Qiskit in marginals mode for the given qubit rows.
- * Returns the marginals array from the Python script.
- */
-function runQiskitMarginals(circuitJson, rows) {
-  const rowArg = rows.join(",");
-  const result = spawnSync(
-    python,
-    [QISKIT_SCRIPT, rowArg],
-    {
-        input: circuitJson,
-        encoding: "utf-8",
-        maxBuffer: 64 * 1024 * 1024,
-      },
-  );
-
-  if (result.status !== 0) {
-    throw new Error(
-      `qiskit-differential.py (marginals) exited with code ${result.status}: ${result.stderr}`,
-    );
-  }
-
-  return JSON.parse(result.stdout).marginals;
-}
-
 function simqcEvaluate(circuitJson) {
   const circuit = fromJson(circuitJson);
   const instructions = flattenCircuit(circuit);

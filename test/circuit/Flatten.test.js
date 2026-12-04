@@ -5,7 +5,7 @@
 // =============================================================================
 
 import { test } from 'node:test';
-import { strictEqual, ok } from 'assert';
+import { strictEqual } from 'assert';
 import { Flatten, flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';

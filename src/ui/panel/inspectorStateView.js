@@ -13,7 +13,7 @@ import { markTerm } from '../learn/glossary.js';
 import { collectEntries, stateRows, amplitudeText, phaseText, probabilityText, phaseHue, ZERO_EPS } from './stateTable.js';
 
 // Generated from the row count (abbreviated for large n), e.g. "|q2 q1 q0⟩ — q0 is the top row".
-export function bitOrderLegend(numQubits) { return `${bitOrderHint(numQubits)} — q0 is the top row`; }
+function bitOrderLegend(numQubits) { return `${bitOrderHint(numQubits)} — q0 is the top row`; }
 
 export function initInspectorStateView(app, container, { doc = typeof document === 'undefined' ? null : document } = {}) {
   const ui = { hideZero: true, sort: 'index', filter: '', exact: true };

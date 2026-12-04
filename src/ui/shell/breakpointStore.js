@@ -8,8 +8,8 @@
 
 import { STORAGE_KEYS } from './storageKeys.js';
 
-export const BREAKPOINT_PREFIX = STORAGE_KEYS.breakpointsPrefix;
-export const BREAKPOINT_INDEX = STORAGE_KEYS.breakpointsIndex;
+const BREAKPOINT_PREFIX = STORAGE_KEYS.breakpointsPrefix;
+const BREAKPOINT_INDEX = STORAGE_KEYS.breakpointsIndex;
 export const MAX_CIRCUITS = 20;
 
 // FNV-1a over UTF-16 code units; stable and cheap, not cryptographic.

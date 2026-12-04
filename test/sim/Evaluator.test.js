@@ -7,12 +7,10 @@
 import { test } from 'node:test';
 import { ok, strictEqual, throws } from 'assert';
 import { evaluate } from '../../src/sim/Evaluator.js';
-import { flattenCircuit } from '../../src/circuit/Flatten.js';
-import { scheduleColumns } from '../../src/circuit/Flatten.js';
+import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
 import { StateVector } from '../../src/core/StateVector.js';
-import * as Kernel from '../../src/sim/kernel.js';
 
 // Seed the GateRegistry so evaluate() can resolve gate IDs.
 import '../../src/main.js';

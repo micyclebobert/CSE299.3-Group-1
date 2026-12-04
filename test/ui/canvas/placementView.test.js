@@ -4,6 +4,7 @@ import { initPlacementView } from '../../../src/ui/canvas/placementView.js';
 import { Interaction } from '../../../src/editor/Interaction.js';
 import { Circuit } from '../../../src/circuit/Circuit.js';
 import { Gate, GateColumn } from '../../../src/circuit/GateColumn.js';
+import { gridGeometry } from '../../../src/editor/gridGeometry.js';
 
 function makeElement() {
   const listeners = new Map();
@@ -36,9 +37,6 @@ globalThis.window = {
 };
 globalThis.document = { createElement: () => makeElement() };
 
-import { gridGeometry } from '../../../src/editor/gridGeometry.js';
-
-const GEOMETRY = gridGeometry.snap;
 // The tests below were written for a column-0 centre at x=80; shift to the shared geometry.
 const X_SHIFT = gridGeometry.snap.colOffset - 80;
 const Y_SHIFT = gridGeometry.snap.rowOffset - 20;

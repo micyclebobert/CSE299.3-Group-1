@@ -6,7 +6,6 @@ export class Purity {
     const cs = this._stepTrace.currentState;
     const n = cs.numQubits();
     const size = cs.size();
-    const half = size >> 1;
     // reduced density matrix for qubit q
     // rho00 = sum over basis with bit q=0 |amp|^2
     // rho01 = sum over pairs differing in bit q

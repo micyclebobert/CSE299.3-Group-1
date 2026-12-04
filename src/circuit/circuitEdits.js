@@ -9,7 +9,7 @@
 import { Gate, GateColumn } from './GateColumn.js';
 
 // Copy of `gate` with every row index passed through `mapRow` (boxes keep their span).
-export function mapGateRows(gate, mapRow) {
+function mapGateRows(gate, mapRow) {
   if (gate.subcircuit !== undefined) {
     return new Gate({ subcircuit: gate.subcircuit, target: mapRow(gate.target), rowSpan: gate.rowSpan });
   }

@@ -3,24 +3,6 @@ import { describe, it } from 'node:test';
 import { IOAnalyzerUI } from '../../src/ai/IOAnalyzerUI.js';
 import { Cache } from '../../src/ai/Cache.js';
 
-function makeStepTrace(changedSteps) {
-  return {
-    getChangedSteps() {
-      return changedSteps || [];
-    },
-  };
-}
-
-function makeState(amplitudes, numQubits) {
-  const size = 1 << numQubits;
-  return {
-    numQubits() { return numQubits; },
-    size() { return size; },
-    getRe(i) { return (amplitudes.get(i) || [0, 0])[0]; },
-    getIm(i) { return (amplitudes.get(i) || [0, 0])[1]; },
-  };
-}
-
 const bellInstructions = [
   { gateId: 'H', target: 0, controls: [], column: 0, virtualColumn: 0 },
   {

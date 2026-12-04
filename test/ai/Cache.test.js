@@ -7,7 +7,7 @@
 
 import assert from 'node:assert';
 import { describe, it } from 'node:test';
-import { Cache, sha256Hex, FileSystemStorage } from '../../src/ai/Cache.js';
+import { Cache, sha256Hex } from '../../src/ai/Cache.js';
 
 describe('Cache SHA-256', () => {
   it('matches known SHA-256 of empty string', () => {

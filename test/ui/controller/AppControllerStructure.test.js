@@ -2,8 +2,6 @@ import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
 import { AppController } from '../../../src/ui/controller/AppController.js';
 import { History } from '../../../src/state/History.js';
-import { Circuit } from '../../../src/circuit/Circuit.js';
-import { Serializer } from '../../../src/circuit/Serializer.js';
 import { gateCatalog } from '../../../src/editor/gatePalette.js';
 import { Interaction } from '../../../src/editor/Interaction.js';
 

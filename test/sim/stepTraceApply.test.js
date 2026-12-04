@@ -8,8 +8,7 @@
 import { test } from 'node:test';
 import { ok, strictEqual, throws } from 'assert';
 import { applyColumn } from '../../src/sim/stepTraceApply.js';
-import { flattenCircuit } from '../../src/circuit/Flatten.js';
-import { scheduleColumns } from '../../src/circuit/Flatten.js';
+import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
 

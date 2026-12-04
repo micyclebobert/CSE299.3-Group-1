@@ -12,11 +12,10 @@
 // -----------------------------------------------------------------------------
 
 import { test } from 'node:test';
-import { strictEqual, ok, deepEqual, throws } from 'assert';
+import { strictEqual, ok, throws } from 'assert';
 import { fromJson, toJson, SerializerError } from '../../src/circuit/Serializer.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
-import { GateColumn } from '../../src/circuit/GateColumn.js';
-import { Gate } from '../../src/circuit/GateColumn.js';
+import { GateColumn, Gate } from '../../src/circuit/GateColumn.js';
 
 const VALID_DOC = {
   format: 'simqc-circuit',

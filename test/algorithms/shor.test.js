@@ -16,10 +16,8 @@ import {
   findOrder,
   shor,
 } from '../../src/algorithms/shor.js';
-import { flattenCircuit } from '../../src/circuit/Flatten.js';
-import { scheduleColumns } from '../../src/circuit/Flatten.js';
+import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
 import { evaluate } from '../../src/sim/Evaluator.js';
-import { Gate } from '../../src/circuit/GateColumn.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
 
 // Seed the GateRegistry so evaluate() can resolve gate IDs.

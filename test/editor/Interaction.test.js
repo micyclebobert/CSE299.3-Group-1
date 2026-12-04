@@ -9,9 +9,9 @@ import {
   PHASE_DRAGGING,
   snapCell,
 } from '../../src/editor/Interaction.js';
-import { Circuit } from '../../src/circuit/Circuit.js';
-import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
-import { gateCatalog } from '../../src/editor/gatePalette.js';
+import { Circuit, Circuit as BoxCircuit } from '../../src/circuit/Circuit.js';
+import { Gate, GateColumn, Gate as BoxGate, GateColumn as BoxColumn } from '../../src/circuit/GateColumn.js';
+import { gateCatalog, subcircuitDefinition } from '../../src/editor/gatePalette.js';
 
 const H_ENTRY = gateCatalog().find((e) => e.name === 'H');
 const X_ENTRY = gateCatalog().find((e) => e.name === 'X');
@@ -327,9 +327,6 @@ test('drop conflicts when insufficient free rows for SWAP target2', () => {
 // Subcircuit boxes (placeBox, hit-testing, move, delete)
 // ---------------------------------------------------------------------------
 
-import { Circuit as BoxCircuit } from '../../src/circuit/Circuit.js';
-import { Gate as BoxGate, GateColumn as BoxColumn } from '../../src/circuit/GateColumn.js';
-import { subcircuitDefinition } from '../../src/editor/gatePalette.js';
 
 function bellEntry() {
   return { name: 'Bell', subcircuit: true, subcircuitName: 'Bell', circuit: subcircuitDefinition('Bell') };

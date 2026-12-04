@@ -10,8 +10,8 @@ import { ketLabel } from '../details/ketLabel.js';
 import { formatComplex, formatPhase } from '../details/formatComplex.js';
 
 export const ZERO_EPS = 1e-9;
-export const ALL_LIMIT = 256; // up to 2^8 states are listed in full
-export const TOP_LIMIT = 64;
+const ALL_LIMIT = 256; // up to 2^8 states are listed in full
+const TOP_LIMIT = 64;
 
 // Phase of an amplitude as a hue in degrees [0, 360).
 export function phaseHue(re, im) {

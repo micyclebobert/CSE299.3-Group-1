@@ -8,8 +8,7 @@ import { test } from 'node:test';
 import { ok, strictEqual, throws, deepStrictEqual } from 'assert';
 import { BreakpointManager } from '../../src/debugger/BreakpointManager.js';
 import { StepTrace } from '../../src/sim/StepTrace.js';
-import { flattenCircuit } from '../../src/circuit/Flatten.js';
-import { scheduleColumns } from '../../src/circuit/Flatten.js';
+import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
 

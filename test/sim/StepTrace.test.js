@@ -9,11 +9,9 @@ import { test } from 'node:test';
 import { ok, strictEqual, throws } from 'assert';
 import { StepTrace } from '../../src/sim/StepTrace.js';
 import { bellState, ghzState } from '../../src/sim/analytic.js';
-import { flattenCircuit } from '../../src/circuit/Flatten.js';
-import { scheduleColumns } from '../../src/circuit/Flatten.js';
+import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
-import { StateVector } from '../../src/core/StateVector.js';
 
 // Seed the GateRegistry so StepTrace can resolve gate IDs.
 import '../../src/main.js';

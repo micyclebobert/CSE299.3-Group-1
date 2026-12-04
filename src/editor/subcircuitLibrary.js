@@ -14,7 +14,7 @@ import { fromJson, toJson } from '../circuit/Serializer.js';
 import { CATEGORY_SUBCIRCUITS } from './gatePalette.js';
 
 export const USER_ENTRY_PREFIX = 'user:';
-export const LIBRARY_FORMAT = 'simqc-subcircuit-library';
+const LIBRARY_FORMAT = 'simqc-subcircuit-library';
 
 export function hasGates(circuit) {
   return Boolean(circuit) && circuit.columns.some((col) => col.gates.length > 0);

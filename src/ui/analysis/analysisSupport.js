@@ -57,7 +57,6 @@ export function buffers(state) {
 // "|00⟩ 50%, |11⟩ 50%" (+ "and N more" when the top terms leave probability out).
 export function describeState(state, k = 4) {
   if (!state) return 'unknown';
-  const n = state.numQubits();
   const top = topOutcomes(state, k);
   if (!top.length) return 'the zero vector';
   const total = topOutcomes(state, state.size()).length;
@@ -65,6 +64,6 @@ export function describeState(state, k = 4) {
   return total > top.length ? `${terms} and ${total - top.length} more` : terms;
 }
 
-export function basisLabel(index, numQubits) { return ketLabel(index, numQubits); }
+function basisLabel(index, numQubits) { return ketLabel(index, numQubits); }
 
 export const analysisSupport = Object.freeze({ touchedRows, columnGroups, scopedGroups, stateAfter, buffers, describeState, basisLabel });

@@ -9,8 +9,7 @@
 import { test } from 'node:test';
 import { ok, strictEqual, throws } from 'assert';
 import { grover } from '../../src/algorithms/grover.js';
-import { flattenCircuit } from '../../src/circuit/Flatten.js';
-import { scheduleColumns } from '../../src/circuit/Flatten.js';
+import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
 import { evaluate } from '../../src/sim/Evaluator.js';
 import { Gate } from '../../src/circuit/GateColumn.js';
 import { Circuit } from '../../src/circuit/Circuit.js';

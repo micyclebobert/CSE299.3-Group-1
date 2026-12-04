@@ -11,8 +11,7 @@ import { Debugger } from '../../src/debugger/Debugger.js';
 import '../../src/debugger/DebuggerPlayback.js';
 import '../../src/debugger/DebuggerBreakpoints.js';
 import { StepTrace } from '../../src/sim/StepTrace.js';
-import { flattenCircuit } from '../../src/circuit/Flatten.js';
-import { scheduleColumns } from '../../src/circuit/Flatten.js';
+import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
 

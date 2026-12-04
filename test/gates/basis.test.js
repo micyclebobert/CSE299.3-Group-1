@@ -9,8 +9,10 @@ import { ok, strictEqual, deepEqual, throws } from 'assert';
 import {
   I, X, Y, Z, H, S, T,
   I_MATRIX, X_MATRIX, Y_MATRIX, Z_MATRIX, H_MATRIX, S_MATRIX, T_MATRIX,
-  matrixToFloat8,
+  matrixToFloat8, assertUnitaryMatrices,
 } from '../../src/gates/basis.js';
+import * as Basis from '../../src/gates/basis.js';
+import { Complex } from '../../src/core/Complex.js';
 import { Matrix } from '../../src/core/Matrix.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
@@ -137,9 +139,6 @@ test('untouched amplitudes stay bit-identical under CNOT(0->1)', () => {
 
 // ---- Unitarity and algebraic identities (2x2 matrices built from flat tuples) ----
 
-import { Complex } from '../../src/core/Complex.js';
-import { assertUnitaryMatrices } from '../../src/gates/basis.js';
-import * as Basis from '../../src/gates/basis.js';
 
 function fromTuple(t) {
   return new Matrix([

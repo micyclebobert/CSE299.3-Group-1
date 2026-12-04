@@ -23,7 +23,7 @@
 // -----------------------------------------------------------------------------
 
 import { test } from 'node:test';
-import { strictEqual, ok, throws } from 'assert';
+import { strictEqual, ok } from 'assert';
 import { spawnSync } from 'child_process';
 import { resolvePythonEnv } from './pythonEnv.js';
 import { StateVector } from '../../src/core/StateVector.js';

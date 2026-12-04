@@ -6,7 +6,7 @@
 // alone also raise a brief toast). No DOM.
 // =============================================================================
 
-export const OUTPUT_LIMIT = 500;
+const OUTPUT_LIMIT = 500;
 const ERROR_PATTERN = /\b(fail(?:ed|ure|s)?|invalid|cannot|can't|error|unavailable|exceed(?:s|ed)?|unable|not found|unknown|conflict|denied|rejected)\b/i;
 
 export function classifyStatus(message) {

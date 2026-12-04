@@ -5,7 +5,7 @@ import { evaluate } from '../../src/sim/Evaluator.js';
 import { qft } from '../../src/algorithms/qft.js';
 import '../../src/main.js';
 import { test } from 'node:test';
-import { strictEqual, ok, deepStrictEqual, throws } from 'assert';
+import { strictEqual, ok, deepStrictEqual } from 'assert';
 import {
   CATEGORY_CORE,
   CATEGORY_EXTENSIONS,

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
+import { BrowserUIStorage } from '../../../src/ui/shell/BrowserUIStorage.js';
 
 const storage = new Map();
 globalThis.window = {
@@ -68,7 +69,6 @@ globalThis.setTimeout = (fn) => {
   return 0;
 };
 
-import { BrowserUIStorage } from '../../../src/ui/shell/BrowserUIStorage.js';
 
 test('initStorageAndHash is a function', () => {
   strictEqual(typeof BrowserUIStorage, 'function');

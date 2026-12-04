@@ -5,8 +5,7 @@
 // oracleGates and diffusionGates are arrays of Gate instances acting on rows
 // 0..n-1. Gates are packed into columns so intra-column row-disjointness holds.
 
-import { Gate } from '../circuit/GateColumn.js';
-import { GateColumn } from '../circuit/GateColumn.js';
+import { Gate, GateColumn } from '../circuit/GateColumn.js';
 import { Circuit } from '../circuit/Circuit.js';
 
 function gateRows(gate) {

@@ -27,7 +27,6 @@ test('paints the six pole labels and an arrow ending at the projected vector', (
 const CX = 130;
 const CY = 130;
 const R = 100;
-const DEPTH_OFFSET = R * 0.35;
 
 test('bloch projection puts |i> above centre (far side) and |-i> below, symmetrically', () => {
   const i = projectBloch({ x: 0, y: 1, z: 0 }, CX, CY, R);

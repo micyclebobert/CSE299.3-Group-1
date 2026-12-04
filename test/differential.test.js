@@ -23,8 +23,7 @@ import { getGate } from '../src/circuit/GateRegistry.js';
 import { applyColumn } from '../src/sim/stepTraceApply.js';
 import { Gate, GateColumn } from '../src/circuit/GateColumn.js';
 import { Circuit } from '../src/circuit/Circuit.js';
-import { flattenCircuit } from '../src/circuit/Flatten.js';
-import { scheduleColumns } from '../src/circuit/Flatten.js';
+import { flattenCircuit, scheduleColumns } from '../src/circuit/Flatten.js';
 
 // Seed the GateRegistry (main.js is the sole importer of gates/; import it
 // here so evaluate() can resolve gate IDs in tests).

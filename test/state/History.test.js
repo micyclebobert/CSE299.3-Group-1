@@ -1,7 +1,7 @@
 // History.test.js - Tests for undo/redo history
 // Mirrors src/state/History.js 1:1 per CONVENTIONS.md #224
 import { test } from 'node:test';
-import { strictEqual, ok, deepStrictEqual, throws } from 'assert';
+import { strictEqual, ok, throws } from 'assert';
 import { History } from '../../src/state/History.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
@@ -14,11 +14,6 @@ const GATE_NAMES = ['I', 'X', 'Y', 'Z', 'H', 'S', 'T'];
 
 function randInt(min, max) {
   return Math.floor(rand() * (max - min + 1)) + min;
-}
-
-function randomGate(numQubits) {
-  const target = randInt(0, numQubits - 1);
-  return new Gate({ name: GATE_NAMES[randInt(0, GATE_NAMES.length - 1)], target });
 }
 
 function randomColumn(numQubits) {

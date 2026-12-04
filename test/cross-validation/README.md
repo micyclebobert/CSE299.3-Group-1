@@ -41,7 +41,7 @@ python3 -c "import qiskit; import numpy; print('OK')"
 
 ### Customizing the Python / venv location
 
-SimQC auto-detects Python via `test/cross-validation/python_env.js`. Resolution
+SimQC auto-detects Python via `test/cross-validation/pythonEnv.js`. Resolution
 priority (highest first):
 
 1. An explicit `venv` / `python` argument passed to `resolvePythonEnv()`
@@ -66,7 +66,7 @@ node --test test/cross-validation/serializer-roundtrip.test.js
 
 Every cross-validation test that requires Qiskit/NumPy resolves its Python
 executable at module load time through the unified helper
-`test/cross-validation/python_env.js` (`resolvePythonEnv`). The helper:
+`test/cross-validation/pythonEnv.js` (`resolvePythonEnv`). The helper:
 
 1. Resolves a venv (`<venv>/bin/python`, or `Scripts/python.exe` on Windows)
    or a bare `python3` from PATH, per the priority above.

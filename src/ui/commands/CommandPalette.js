@@ -145,5 +145,3 @@ export class CommandPalette {
     if (sel && typeof sel.scrollIntoView === 'function') sel.scrollIntoView({ block: 'nearest' });
   }
 }
-
-export { CommandPalette as commandPalette };

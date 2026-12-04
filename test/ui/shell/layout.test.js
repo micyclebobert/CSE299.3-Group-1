@@ -1,5 +1,5 @@
 import { test } from 'node:test';
-import { strictEqual, ok, deepStrictEqual } from 'assert';
+import { strictEqual, deepStrictEqual } from 'assert';
 import { layout } from '../../../src/ui/shell/layout.js';
 import { PanelModel } from '../../../src/ui/shell/panels.js';
 

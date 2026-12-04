@@ -53,7 +53,7 @@ export function canvasRenderer(app, canvas, ctx) {
     canvas.height = cssH * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssW, cssH);
-    const { gateFill, gateStroke, foreground, entanglementGlow, entropyAccent } = theme;
+    const { foreground } = theme;
     const drawItem = (g) => {
       if (g.kind === 'label') {
         ctx.fillStyle = g.color; ctx.font = '13px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(g.text, g.x - 4, g.y);

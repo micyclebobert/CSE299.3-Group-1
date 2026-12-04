@@ -10,7 +10,7 @@
 
 import { Serializer } from '../../circuit/Serializer.js';
 import {
-  libraryEntry, parseLibrary, serializeLibrary, filterValidItems, mergeImported, withItem, withoutItem,
+  libraryEntry, parseLibrary, filterValidItems, mergeImported, withItem, withoutItem,
   hasGates, normalizeName, isUserEntryName, userEntryLabel, USER_ENTRY_PREFIX,
   rowCountChange, referencesTo, removeReferences, blockedWhileEditing, refreshFromLibrary,
 } from '../../editor/subcircuitLibrary.js';

@@ -12,7 +12,7 @@ import { columnGroups, scopedGroups, stateAfter, describeState, buffers } from '
 import { gateSentence } from '../gateSentence.js';
 import { columnEffects } from '../columnEffects.js';
 
-export function columnLabel(group, repeated, app = null) {
+function columnLabel(group, repeated, app = null) {
   if (!repeated) return `Column ${group.column + 1}`;
   const where = app?.describeStep ? app.describeStep(group.step) : `step ${group.step}`;
   return `Column ${group.column + 1}, ${where}`;

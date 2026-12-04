@@ -9,12 +9,12 @@
 // catalogued so the palette stays consistent with the engine.
 // =============================================================================
 
+import { Circuit } from '../circuit/Circuit.js';
+import { Gate, GateColumn } from '../circuit/GateColumn.js';
+
 export const CATEGORY_CORE = 'Core';
 export const CATEGORY_EXTENSIONS = 'Extensions';
 export const CATEGORY_SUBCIRCUITS = 'Subcircuits';
-
-import { Circuit } from '../circuit/Circuit.js';
-import { Gate, GateColumn } from '../circuit/GateColumn.js';
 
 const PI_2 = Math.PI / 2;
 const TWO_PI = 2 * Math.PI;
@@ -104,11 +104,6 @@ export function gateArity(name) {
 export function gateControlCount(name) {
   const entry = findGate(name);
   return entry ? entry.controls : 0;
-}
-
-export function gateAntiControlCount(name) {
-  const entry = findGate(name);
-  return entry ? entry.antiControls : 0;
 }
 
 export function gateNeedsTarget2(name) {

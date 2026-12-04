@@ -1,5 +1,5 @@
 import { test } from 'node:test';
-import { strictEqual, ok, deepStrictEqual } from 'assert';
+import { strictEqual, ok } from 'assert';
 import { renderMarkdown } from '../../../src/ui/panel/markdownPreview.js';
 
 test('renderMarkdown returns empty string for empty input', () => {

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
+import { BrowserUICanvas } from '../../../src/ui/canvas/BrowserUICanvas.js';
 
 function makeDiv() {
   const classes = new Set();
@@ -62,7 +63,6 @@ const interaction = {
   cancel() {},
 };
 
-import { BrowserUICanvas } from '../../../src/ui/canvas/BrowserUICanvas.js';
 
 test('initCanvasInteraction is a function', () => {
   strictEqual(typeof BrowserUICanvas, 'function');

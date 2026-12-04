@@ -4,6 +4,8 @@
 import { test } from 'node:test';
 import { ok, strictEqual } from 'assert';
 import { Purity } from '../../src/inspector/Purity.js';
+import { Bloch } from '../../src/inspector/Bloch.js';
+import { mulberry32 } from '../helpers/mulberry32.js';
 
 const TOL = 1e-12;
 const SQRT2_INV = 1 / Math.sqrt(2);
@@ -97,8 +99,6 @@ test('Purity: computeAll writes gamma into outBuffer for all rows', () => {
 
 // ---- Intermediate entanglement, bit order, invariants ----
 
-import { Bloch } from '../../src/inspector/Bloch.js';
-import { mulberry32 } from '../helpers/mulberry32.js';
 
 test('Purity: Ry(theta) on q0 then CNOT 0->1 gives gamma = (1 + cos^2 theta) / 2 on both rows', () => {
   for (const theta of [0, 0.3, 0.9, Math.PI / 2, 2.2, Math.PI, -1.1]) {

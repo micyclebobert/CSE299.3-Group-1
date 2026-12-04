@@ -27,7 +27,6 @@ const g = (name, target, options = {}) => new Gate({ name, target, ...options })
 const ctl = (...rows) => rows.map((row) => ({ row, on: true }));
 const cnot = (control, target) => g('CNOT', target, { controls: ctl(control) });
 const cz = (control, target) => g('CZ', target, { controls: ctl(control) });
-const ccz = (a, b, target) => [g('H', target), g('Toffoli', target, { controls: ctl(a, b) }), g('H', target)];
 // One column per list of gates; gates in a column must act on distinct rows.
 const circuit = (numQubits, ...columns) => new Circuit({ numQubits, columns: columns.map((gates) => new GateColumn({ gates })) });
 const rowsOf = (n) => Array.from({ length: n }, (_, q) => q);

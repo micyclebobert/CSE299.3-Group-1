@@ -70,7 +70,7 @@ export function bellName(state) {
 }
 
 // Rows that became entangled / became unentangled across the column.
-export function entanglementChanges(before, after, numQubits) {
+function entanglementChanges(before, after, numQubits) {
   const made = [];
   const unmade = [];
   if (numQubits > MAX_ENTROPY_ROWS) return { made, unmade };
