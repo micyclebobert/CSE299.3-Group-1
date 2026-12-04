@@ -99,13 +99,11 @@ describe('AIExplainer', () => {
     mockFetch(new Error('connection refused'));
     await assert.rejects(() => new AIExplainer().explain(instructions, summaries, 2, { strict: true }), /connection refused/);
   });
-
   it('uses injected gate descriptions in the template fallback', async () => {
     mockFetch(new Error('connection refused'));
     const r = await new AIExplainer().explain(instructions, summaries, 2, { gateDescriptions: { H: 'INJECTED-H' } });
     assert.ok(r.includes('apply INJECTED-H on qubit row 0'));
   });
-
   it('falls back to template when fetch throws', async () => {
     mockFetch(new Error('connection refused'));
     const explainer = new AIExplainer();
@@ -139,7 +137,7 @@ describe('AIExplainer', () => {
   it('cache hit returns cached value without calling fetch', async () => {
     const fetchMock = mockFetch(okResponse('should not be called'));
     const cache = new Cache();
-    const key = Cache.computeKey('some-json|final|1|qwen2.5:3b|2||');
+    const key = Cache.computeKey('some-json|final|2|qwen2.5:3b|2||');
     cache.set(key, 'cached explanation');
     const explainer = new AIExplainer();
     const result = await explainer.explain(
@@ -161,7 +159,7 @@ describe('AIExplainer', () => {
       2,
       { cache, canonicalJson: 'some-json' }
     );
-    const key = Cache.computeKey('some-json|final|1|qwen2.5:3b|2||');
+    const key = Cache.computeKey('some-json|final|2|qwen2.5:3b|2||');
     assert.equal(cache.get(key), 'new explanation');
   });
   it('indexes summaries by virtual column, not instruction order', async () => {
@@ -243,6 +241,11 @@ describe('AIExplainer', () => {
     assert.ok(!prompt.includes('|T016>'), 'term 17 must be dropped');
     assert.ok(prompt.length < 4000, `prompt length ${prompt.length} should stay bounded`);
   });
+  it('prompt says kets write row 0 as the rightmost digit', async () => {
+    const fetchMock = mockFetchCapturingPrompt();
+    await new AIExplainer().explain(instructions, summaries, 2, {});
+    assert.match(fetchMock.prompt(), /row 0 is the RIGHTMOST digit/);
+  });
   it('cache key includes promptVersion so a bump invalidates stale entries', async () => {
     const fetchMock = mockFetch(() => okResponse('v2 explanation'));
     const cache = new Cache();
@@ -250,7 +253,7 @@ describe('AIExplainer', () => {
     const canonicalJson = 'some-json';
     await explainer.explain(instructions, summaries, 2, { cache, canonicalJson });
     const callsAfterFirst = fetchMock.callCount();
-    await explainer.explain(instructions, summaries, 2, { cache, canonicalJson, promptVersion: '2' });
+    await explainer.explain(instructions, summaries, 2, { cache, canonicalJson, promptVersion: '3' });
     assert.ok(fetchMock.callCount() > callsAfterFirst, 'bumping promptVersion must cause a cache miss');
   });
   it('cache key changes when sparse summary params differ', async () => {
@@ -285,8 +288,8 @@ describe('AIExplainer', () => {
       assert.equal(r.ok, true);
       assert.equal(r.explanation, 'warmed explanation');
     }
-    assert.equal(cache.get(Cache.computeKey('circuit-a|final|1|qwen2.5:3b|2||')), 'warmed explanation');
-    assert.equal(cache.get(Cache.computeKey('circuit-b|final|1|qwen2.5:3b|2||')), 'warmed explanation');
+    assert.equal(cache.get(Cache.computeKey('circuit-a|final|2|qwen2.5:3b|2||')), 'warmed explanation');
+    assert.equal(cache.get(Cache.computeKey('circuit-b|final|2|qwen2.5:3b|2||')), 'warmed explanation');
   });
   it('warmCache dedupes repeated jobs via cache (second job is a hit)', async () => {
     const fetchMock = mockFetch(okResponse('warmed explanation'));

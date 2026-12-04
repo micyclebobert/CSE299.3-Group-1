@@ -15,7 +15,7 @@ import {
   modelCandidates,
 } from './_providerClient.js';
 
-const PROMPT_VERSION = '1';
+const PROMPT_VERSION = '2';
 
 // Minimal standalone fallback; _main.js injects the full descriptions map (options.gateDescriptions).
 const FALLBACK_DESCRIPTIONS = {
@@ -39,7 +39,7 @@ function buildPrompt(instructions, summaries, numQubits, options = {}) {
     'You are a quantum computing tutor. Explain the following quantum circuit '
     + 'step by step for a student learning quantum circuits. '
   );
-  lines.push(`The circuit acts on ${numQubits} qubit row(s) (little-endian indexing: row 0 is the least-significant bit).`);
+  lines.push(`The circuit acts on ${numQubits} qubit row(s) (row 0 is the top row). Basis-state kets are written |q_{n-1} ... q_1 q_0>, so row 0 is the RIGHTMOST digit (in a 2-row circuit, the ket |ab> has a on row 1 and b on row 0).`);
   lines.push(`It contains ${instructions.length} gate instruction(s) across virtual columns.`);
 
   const stateBoundary = options.stateBoundary || 'final';
