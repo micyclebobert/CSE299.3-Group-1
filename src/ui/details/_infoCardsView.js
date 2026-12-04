@@ -52,9 +52,9 @@ export function renderRowCard(root, model, { doc }) {
   canvas.style.width = `${SPHERE_SIZE}px`;
   canvas.style.height = `${SPHERE_SIZE}px`;
   canvas.setAttribute('aria-label', `Bloch sphere for ${model.title}`);
-  canvas.title = 'Bloch sphere: the arrow points up for |0⟩ and down for |1⟩; a short arrow means this row is entangled with others or mixed';
+  canvas.title = 'Bloch sphere: the arrow points up for |0⟩ and down for |1⟩; a short arrow means this row is entangled with others or mixed. The faded line is its path over recent steps';
   const ctx = canvas.getContext('2d');
-  if (ctx) { if (ctx.setTransform) ctx.setTransform(dpr, 0, 0, dpr, 0, 0); paintBlochSphere(ctx, { size: SPHERE_SIZE, vector: model.bloch, entropy: model.entropy }); }
+  if (ctx) { if (ctx.setTransform) ctx.setTransform(dpr, 0, 0, dpr, 0, 0); paintBlochSphere(ctx, { size: SPHERE_SIZE, vector: model.bloch, entropy: model.entropy, trail: model.trail ?? [] }); }
   const odds = section(doc, 'Measurement odds', 'probability');
   add(odds, el(doc, 'div', 'details-mono', `P(0) = ${percent(model.p0)}    P(1) = ${percent(model.p1)}`),
     el(doc, 'div', 'small', `This qubit is ${model.purity}.`));

@@ -4,6 +4,10 @@
 // Inspector/readout methods mixed into AppController.
 // =============================================================================
 
+import { getGate } from '../../circuit/_GateRegistry.js';
+import { rowRotation } from '../panel/_blochRotation.js';
+import { blochTrail } from '../panel/blochTrail.js';
+
 // Per-qubit readouts are automatic up to 12 qubits (spec); above that they wait for a click.
 const HEAVY_AUTO_QUBITS = 12;
 
@@ -53,6 +57,18 @@ export const AppControllerInspector = {
     return this._inspector.readouts.readoutsAt(step);
   },
   currentReadouts() { return this.readoutsAt(); },
+  // Recent path of row q's Bloch vector up to the current step (segments for the Bloch painters).
+  // [] when readouts are unavailable (no inspector, deferred, or earlier steps not stored).
+  blochTrail(q) {
+    if (!Number.isInteger(q) || q < 0 || q >= this.numQubits) return [];
+    const schedule = this._schedule ?? [];
+    const vectorAt = (s) => {
+      const r = this.readoutsAt(s);
+      return r ? { x: r.bloch[3 * q], y: r.bloch[3 * q + 1], z: r.bloch[3 * q + 2] } : null;
+    };
+    const rotationAt = (s) => (schedule[s - 1] ? rowRotation(schedule[s - 1].instructions, q, getGate) : null);
+    return blochTrail({ step: this.getCurrentStep(), vectorAt, rotationAt });
+  },
   // Basis state picked in the State panel: its 1-bits are marked on the canvas rows and a Details card shows it.
   getHighlightBasis() {
     const i = this._highlightBasis;

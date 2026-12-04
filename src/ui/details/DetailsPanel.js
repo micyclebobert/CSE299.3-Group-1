@@ -72,7 +72,8 @@ export function DetailsPanel(root, app, { doc = document, timers, getNote = () =
       return;
     }
     if (kind.kind === 'row' && kind.row < circuit.numQubits) {
-      renderRowCard(root, rowCardModel(kind.row, app.hasInspector() ? app.readoutsAt() : null), { doc });
+      const trail = app.hasInspector() && typeof app.blochTrail === 'function' ? app.blochTrail(kind.row) : [];
+      renderRowCard(root, rowCardModel(kind.row, app.hasInspector() ? app.readoutsAt() : null, trail), { doc });
       return;
     }
     const basis = app.getHighlightBasis ? app.getHighlightBasis() : null;

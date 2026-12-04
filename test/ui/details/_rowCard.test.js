@@ -1,5 +1,5 @@
 import { test } from 'node:test';
-import { strictEqual, ok } from 'assert';
+import { strictEqual, ok, deepStrictEqual } from 'assert';
 import { rowCardModel } from '../../../src/ui/details/_rowCard.js';
 
 test('row card wording follows the shared S_L classifier', () => {
@@ -25,4 +25,12 @@ test('missing readouts or an out-of-range row mark the card unavailable', () => 
   strictEqual(rowCardModel(0, null).available, false);
   strictEqual(rowCardModel(5, { p1: [0], bloch: [0, 0, 1], entropy: [0] }).available, false);
   strictEqual(rowCardModel(2, null).title, 'q2');
+});
+
+test('the trail is carried into the model, defaults to [], and is absent when unavailable', () => {
+  const readouts = { p1: Float64Array.of(0), bloch: Float64Array.of(0, 0, 1), entropy: Float64Array.of(0) };
+  const trail = [{ points: [{ x: 0, y: 0, z: 1 }], age: 0 }];
+  strictEqual(rowCardModel(0, readouts, trail).trail, trail);
+  deepStrictEqual(rowCardModel(0, readouts).trail, []);
+  strictEqual(rowCardModel(0, null, trail).trail, undefined);
 });

@@ -50,3 +50,10 @@ test('summary card shows size, step and outcomes only when provided', () => {
   ok(textOf(bare).includes('2 items selected'));
   ok(!textOf(bare).includes('Most likely'));
 });
+
+test('row card with a trail still renders its sphere', () => {
+  const root = makeEl('div');
+  const d = { createElement: (t) => (t === 'canvas' ? Object.assign(makeEl('canvas'), { getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }), width: 0, height: 0 }) : makeEl(t)) };
+  renderRowCard(root, { title: 'q0', available: true, bloch: { x: 0, y: 0, z: 1 }, length: 1, p0: 1, p1: 0, entropy: 0, purity: 'pure', trail: [{ points: [{ x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: -1 }], age: 0 }] }, { doc: d });
+  strictEqual(byClass(root, 'details-bloch').length, 1, 'sphere canvas rendered');
+});

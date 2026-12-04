@@ -2,17 +2,20 @@
 // src/ui/panel/_blochGridPainter.js
 // -----------------------------------------------------------------------------
 // Paints one Bloch sphere of the grid on a 2D context for a shared rotated view:
-// three great circles (back half faded), labelled poles, the state vector arrow.
+// three great circles (back half faded), labelled poles, the recent-path trail
+// (fading segments, back half fainter) and the state vector arrow.
 // Colours come from the active theme. DOM-free: the context is injected.
 // =============================================================================
 
 import { getActiveTheme } from '../style/theme.js';
 import { entropyColor } from '../details/entropyColor.js';
+import { trailAlpha } from './blochTrail.js';
 import { rotateBloch, greatCircle, POLES } from './_blochProjection.js';
 
 const BACK_ALPHA = 0.3;
+const TRAIL_BACK = 0.4;
 
-export function paintBlochGrid(ctx, { size, vector, entropy = 0, view }) {
+export function paintBlochGrid(ctx, { size, vector, entropy = 0, view, trail = [] }) {
   const theme = getActiveTheme();
   const cx = size / 2;
   const cy = size / 2;
@@ -41,11 +44,24 @@ export function paintBlochGrid(ctx, { size, vector, entropy = 0, view }) {
     ctx.globalAlpha = p.depth >= 0 ? 1 : 0.5;
     ctx.fillText(pole.label, out.x, out.y);
   }
-  ctx.globalAlpha = 1;
-  const tip = at(vector);
   const color = entropyColor(entropy);
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
+  ctx.lineWidth = 2;
+  for (const { points, age } of trail) {
+    const base = trailAlpha(age);
+    const pts = points.map(at);
+    for (let i = 1; i < pts.length; i += 1) {
+      ctx.globalAlpha = base * (pts[i].depth + pts[i - 1].depth >= 0 ? 1 : TRAIL_BACK);
+      ctx.beginPath(); ctx.moveTo(pts[i - 1].x, pts[i - 1].y); ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke();
+    }
+    if (pts.length) {
+      ctx.globalAlpha = base * (pts[0].depth >= 0 ? 1 : TRAIL_BACK);
+      ctx.beginPath(); ctx.arc(pts[0].x, pts[0].y, 2.5, 0, 2 * Math.PI); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+  const tip = at(vector);
   ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tip.x, tip.y); ctx.stroke();
   ctx.beginPath(); ctx.arc(tip.x, tip.y, 4, 0, 2 * Math.PI); ctx.fill();

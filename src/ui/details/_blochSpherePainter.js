@@ -1,13 +1,14 @@
 // =============================================================================
 // src/ui/details/_blochSpherePainter.js
 // -----------------------------------------------------------------------------
-// Paints one labelled Bloch sphere (outline, equator, axes, state arrow) on a 2D
-// context, reusing the inspector view's projection and entropy colouring.
+// Paints one labelled Bloch sphere (outline, equator, axes, recent-path trail, state arrow)
+// on a 2D context, reusing the inspector view's projection and entropy colouring.
 // Colours come from the active theme. DOM-free: the context is injected.
 // =============================================================================
 
 import { getActiveTheme } from '../style/theme.js';
 import { entropyColor } from './entropyColor.js';
+import { trailAlpha } from '../panel/blochTrail.js';
 
 const DEPTH = 0.35;
 
@@ -20,7 +21,7 @@ export function projectBloch(v, cx, cy, R) {
   return { tx, ty };
 }
 
-export function paintBlochSphere(ctx, { size, vector, entropy = 0 }) {
+export function paintBlochSphere(ctx, { size, vector, entropy = 0, trail = [] }) {
   const theme = getActiveTheme();
   const cx = size / 2;
   const cy = size / 2;
@@ -49,6 +50,17 @@ export function paintBlochSphere(ctx, { size, vector, entropy = 0 }) {
   const { tx, ty } = projectBloch(vector, cx, cy, R);
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
+  ctx.lineWidth = 2;
+  for (const { points, age } of trail) {
+    if (!points.length) continue;
+    const pts = points.map((p) => projectBloch(p, cx, cy, R));
+    ctx.globalAlpha = trailAlpha(age);
+    ctx.beginPath(); ctx.moveTo(pts[0].tx, pts[0].ty);
+    for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i].tx, pts[i].ty);
+    ctx.stroke();
+    ctx.beginPath(); ctx.arc(pts[0].tx, pts[0].ty, 2.5, 0, 2 * Math.PI); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
   ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tx, ty); ctx.stroke();
   ctx.beginPath(); ctx.arc(tx, ty, 4, 0, 2 * Math.PI); ctx.fill();

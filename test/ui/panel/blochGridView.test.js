@@ -1,5 +1,5 @@
 import { test } from 'node:test';
-import { strictEqual, ok } from 'assert';
+import { strictEqual, ok, deepStrictEqual } from 'assert';
 import { blochGridView } from '../../../src/ui/panel/blochGridView.js';
 import { paintBlochGrid } from '../../../src/ui/panel/_blochGridPainter.js';
 import { makeEl, textOf, byClass } from '../../helpers/fakeDom.js';
@@ -97,4 +97,13 @@ test('sphere canvases explain the arrow and shared rotation without replacing th
   const canvas = host.all('canvas')[0];
   ok(/reduced Bloch vector/.test(canvas.title) && /all spheres/.test(canvas.title));
   ok(/drag to rotate/.test(canvas.attrs['aria-label']));
+});
+
+test('each sphere asks the app for its row trail once per render, and the legend mentions the path', () => {
+  const host = makeEl('div');
+  const calls = [];
+  const view = blochGridView(app(3, { blochTrail: (q) => { calls.push(q); return []; } }), host, { doc: doc() });
+  view.renderBloch(host);
+  deepStrictEqual(calls, [0, 1, 2]);
+  ok(textOf(host).includes('path'), 'legend mentions the path');
 });

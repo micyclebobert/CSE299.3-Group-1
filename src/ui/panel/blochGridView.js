@@ -13,7 +13,7 @@ import { blochCellSize, BLOCH_SIZE_DEFAULT } from './blochCellSize.js';
 
 const HOST_PADDING = 12;
 const LEGEND_MARGIN = 8;
-const BLOCH_LEGEND = "Arrow = qubit's own state. On the surface: not entangled. Shorter arrow / dot at centre: entangled with other qubits.";
+const BLOCH_LEGEND = "Arrow = qubit's own state. On the surface: not entangled. Shorter arrow / dot at centre: entangled with other qubits. Faded line = its path over recent steps.";
 
 export function blochGridView(app, defaultEl, { doc = typeof document === 'undefined' ? null : document } = {}) {
   let view = { ...DEFAULT_VIEW };
@@ -38,7 +38,10 @@ export function blochGridView(app, defaultEl, { doc = typeof document === 'undef
     if (ctx) {
       const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
       if (ctx.setTransform) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      paintBlochGrid(ctx, { size, vector: v, entropy: app.linearEntropy(q), view });
+      paintBlochGrid(ctx, {
+        size, vector: v, entropy: app.linearEntropy(q), view,
+        trail: typeof app.blochTrail === 'function' ? app.blochTrail(q) : [],
+      });
     }
     cell.caption.textContent = purityCaption(q, r);
     cell.caption.title = `${PURITY_DEFINITIONS.length} ${PURITY_DEFINITIONS.purity} ${PURITY_DEFINITIONS.entropy}`;
@@ -77,7 +80,7 @@ export function blochGridView(app, defaultEl, { doc = typeof document === 'undef
       canvas.style.width = `${size}px`;
       canvas.style.height = `${size}px`;
       canvas.setAttribute('aria-label', `Bloch sphere for q${q}; drag to rotate`);
-      canvas.title = `Row q${q} on its own: the arrow is its reduced Bloch vector, and a short arrow means it is entangled with other rows. Drag to rotate all spheres together`;
+      canvas.title = `Row q${q} on its own: the arrow is its reduced Bloch vector, and a short arrow means it is entangled with other rows. The faded line shows its path over recent steps. Drag to rotate all spheres together`;
       bindDrag(canvas);
       const caption = el('div', 'bloch-caption');
       cellEl.appendChild(canvas);

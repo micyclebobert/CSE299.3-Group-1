@@ -52,6 +52,7 @@ export const AppControllerStructure = {
     this._heavyReadouts = false;
     const instructions = flattenCircuit(circuit);
     const schedule = scheduleColumns(instructions);
+    this._schedule = schedule;
     this._stepTrace = new StepTrace(schedule, circuit.numQubits);
     // Show the final state after every edit (up to 14 qubits); larger circuits wait for Simulate.
     if (circuit.numQubits <= 14) this._stepTrace.seek(this._stepTrace.scheduleLength);

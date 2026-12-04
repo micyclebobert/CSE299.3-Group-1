@@ -219,3 +219,41 @@ test('highlight basis: set, validate against the row count, clear selection, emi
   app.setHighlightBasis(null);
   strictEqual(app.getHighlightBasis(), null);
 });
+
+test('blochTrail: an X gate draws one arc from |0> to |1> through -y', () => {
+  const { app } = buildApp();
+  app.placeGateAt(0, 0, 'X');
+  app.simulate();
+  const trail = app.blochTrail(0);
+  strictEqual(trail.length, 1, 'one segment for the single step');
+  const first = trail[0].points[0];
+  const last = trail[0].points[trail[0].points.length - 1];
+  ok(trail[0].points.length > 2, 'the rotation is drawn as an arc, not a chord');
+  ok(Math.abs(first.x) < 1e-9 && Math.abs(first.y) < 1e-9 && Math.abs(first.z - 1) < 1e-9, 'starts at (0,0,1)');
+  ok(Math.abs(last.x) < 1e-9 && Math.abs(last.y) < 1e-9 && Math.abs(last.z + 1) < 1e-9, 'ends at (0,0,-1)');
+  const mid = trail[0].points[Math.floor(trail[0].points.length / 2)];
+  ok(Math.abs(mid.y + 1) < 1e-6, 'midpoint passes through -y');
+});
+
+test('blochTrail: out-of-range rows and the no-inspector app give []', () => {
+  const { app } = buildApp();
+  app.placeGateAt(0, 0, 'X');
+  app.simulate();
+  deepStrictEqual(app.blochTrail(5), []);
+  deepStrictEqual(app.blochTrail(-1), []);
+  const bare = new AppController({
+    history: new History(), interaction: new Interaction(), catalog: gateCatalog(), theme: null,
+    canvasEl: makeElement(), paletteEl: makeElement(), inspectorEl: makeElement(), codeEl: makeElement(), statusEl: makeElement(),
+  });
+  bare.placeGateAt(0, 0, 'X');
+  bare.simulate();
+  deepStrictEqual(bare.blochTrail(0), []);
+});
+
+test('blochTrail: at step 0 there is no history yet', () => {
+  const { app } = buildApp();
+  app.placeGateAt(0, 0, 'X');
+  app.simulate();
+  app.seek(0);
+  deepStrictEqual(app.blochTrail(0), []);
+});
