@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { strictEqual, deepStrictEqual } from 'assert';
 import { cursorItems } from '../../src/canvas/cursorItems.js';
-import { columnX, rowY } from '../../src/editor/Layout.js';
+import { columnX, rowY } from '../../src/editor/_Layout.js';
 
 const geom = { lg: 40, cw: 50, cg: 10, rh: 40, rg: 8, txfX: (x) => x, txfY: (y) => y, txfW: (w) => w, txfH: (h) => h, theme: { focus: 'f' } };
 

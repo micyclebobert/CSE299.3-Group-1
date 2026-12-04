@@ -7,7 +7,7 @@
 
 import { gateHoverInfo, formatTheta } from './gateHoverInfo.js';
 
-export const HOVER_DELAY_MS = 400;
+const HOVER_DELAY_MS = 400;
 
 export class GateHoverCard {
   constructor(doc, { viewport = () => ({ width: doc.defaultView?.innerWidth ?? Infinity, height: doc.defaultView?.innerHeight ?? Infinity }), delayMs = HOVER_DELAY_MS, gateInfo = null, setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = (id) => clearTimeout(id) } = {}) {

@@ -4,7 +4,7 @@
 // Discardable feature leaf: DOM-free UI state machine for the AI Builder.
 // Natural-language prompt -> canonical v1 JSON -> validated Circuit via
 // Serializer.fromJson. Wires into index.html/AppController exclusively through
-// callbacks (no DOM references). Imported exclusively by main.js via the ai/
+// callbacks (no DOM references). Imported exclusively by _main.js via the ai/
 // leaf. Runs in bare Node.js. Testable via node --test.
 // =============================================================================
 

@@ -6,7 +6,7 @@
 // renderer's txf* functions. selection = { cells, rows, columns } plain data.
 // =============================================================================
 
-import { columnX, rowY } from '../editor/Layout.js';
+import { columnX, rowY } from '../editor/_Layout.js';
 
 const BAND_ALPHA = 0.18;
 

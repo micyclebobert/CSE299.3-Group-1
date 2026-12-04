@@ -7,16 +7,16 @@
 import { test } from 'node:test';
 import { ok, strictEqual, throws, deepStrictEqual } from 'assert';
 import { Debugger } from '../../src/debugger/Debugger.js';
-// Explicit mixin registration: do not rely on main.js side effects.
-import '../../src/debugger/DebuggerPlayback.js';
-import '../../src/debugger/DebuggerBreakpoints.js';
+// Explicit mixin registration: do not rely on _main.js side effects.
+import '../../src/debugger/_DebuggerPlayback.js';
+import '../../src/debugger/_DebuggerBreakpoints.js';
 import { StepTrace } from '../../src/sim/StepTrace.js';
 import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
 
 // Seed the GateRegistry so StepTrace can resolve gate IDs.
-import '../../src/main.js';
+import '../../src/_main.js';
 
 function bellCircuit(n = 2) {
   const columns = [

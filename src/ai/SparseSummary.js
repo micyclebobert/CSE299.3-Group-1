@@ -2,7 +2,7 @@
 // src/ai/SparseSummary.js
 // -----------------------------------------------------------------------------
 // Discardable feature leaf: pure JS sparse Top-k state summarizer for AI
-// grounding. DOM-free; runs in bare Node.js. Imported exclusively by main.js
+// grounding. DOM-free; runs in bare Node.js. Imported exclusively by _main.js
 // via the ai/ leaf. Imports core/ and circuit/ only.
 // =============================================================================
 

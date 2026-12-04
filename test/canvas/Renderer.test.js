@@ -3,7 +3,7 @@ import { strictEqual, ok, deepStrictEqual } from 'node:assert';
 import { Circuit } from '../../src/circuit/Circuit.js';
 import { GateColumn, Gate } from '../../src/circuit/GateColumn.js';
 import { Renderer } from '../../src/canvas/Renderer.js';
-import { columnX, rowY } from '../../src/editor/Layout.js';
+import { columnX, rowY } from '../../src/editor/_Layout.js';
 import { theme } from '../../src/ui/style/theme.js';
 
 test('renderCircuit returns rows, columns, and gate descriptor array', () => {

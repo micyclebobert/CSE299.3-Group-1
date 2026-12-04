@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { strictEqual, deepStrictEqual } from 'assert';
 import { Gate } from '../../src/circuit/GateColumn.js';
 import { rewireGate } from '../../src/editor/rewireGate.js';
-import '../../src/main.js';
+import '../../src/_main.js';
 
 const cz = { name: 'CZ', controls: 1 };
 const swap = { name: 'SWAP', controls: 0, target2: true };

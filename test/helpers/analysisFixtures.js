@@ -2,7 +2,7 @@
 // states per step, and a minimal controller stand-in.
 import { Serializer } from '../../src/circuit/Serializer.js';
 import { gateInfo } from '../../src/gates/gateInfo.js';
-import { makeStepColumnMap, stepLabel } from '../../src/ui/controller/stepColumnMap.js';
+import { makeStepColumnMap, stepLabel } from '../../src/ui/controller/_stepColumnMap.js';
 
 const S = Math.SQRT1_2;
 

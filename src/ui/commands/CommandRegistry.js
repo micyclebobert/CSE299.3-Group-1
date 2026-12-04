@@ -6,7 +6,7 @@
 // aliases are extra ids that resolve to the command; hidden commands stay out of palette search.
 // =============================================================================
 
-import { commandChords, formatChord } from './keybindings.js';
+import { commandChords, formatChord } from './_keybindings.js';
 
 // Subsequence fuzzy score: 0 = no match; higher is better (prefix and word-start bonus).
 export function fuzzyScore(query, text) {

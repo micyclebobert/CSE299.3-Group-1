@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { strictEqual, deepStrictEqual, ok } from 'assert';
 import { registerAppCommands } from '../../../src/ui/commands/registerAppCommands.js';
 import { CommandRegistry } from '../../../src/ui/commands/CommandRegistry.js';
-import { createKeyDispatcher } from '../../../src/ui/commands/keybindings.js';
+import { createKeyDispatcher } from '../../../src/ui/commands/_keybindings.js';
 
 function setup(over = {}) {
   const log = [];

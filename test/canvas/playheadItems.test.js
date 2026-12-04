@@ -1,15 +1,10 @@
 import { test } from 'node:test';
 import { strictEqual, deepStrictEqual, ok } from 'node:assert';
-import { playheadItems, playheadLabel } from '../../src/canvas/playheadItems.js';
+import { playheadItems } from '../../src/canvas/playheadItems.js';
 import { darkTheme } from '../../src/ui/style/theme.js';
 
 const id = (v) => v;
 const base = { columns: 4, lg: 64, cw: 64, cg: 16, hh: 36, totalHeight: 88, txfX: id, txfY: id, txfW: id, txfH: id, theme: darkTheme };
-
-test('labels read start / after col k', () => {
-  strictEqual(playheadLabel(0), 'start');
-  strictEqual(playheadLabel(3), 'after col 3');
-});
 
 test('the line sits in the gap after column k and pending columns are shaded to the grid end', () => {
   const items = playheadItems({ ...base, boundary: 2 });

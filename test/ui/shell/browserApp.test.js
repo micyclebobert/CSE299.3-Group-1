@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
 import { browserApp } from '../../../src/ui/shell/browserApp.js';
-import { browserDeps } from '../../../src/main.js';
+import { browserDeps } from '../../../src/_main.js';
 import { AppController } from '../../../src/ui/controller/AppController.js';
 import { History } from '../../../src/state/History.js';
 import { Interaction } from '../../../src/editor/Interaction.js';
-import { gateCatalog } from '../../../src/editor/gatePalette.js';
+import { gateCatalog } from '../../../src/editor/gateCatalog.js';
 
 function makeElement() {
   const listeners = new Map();

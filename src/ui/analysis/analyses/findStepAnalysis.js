@@ -8,7 +8,7 @@
 
 import { flattenCircuit } from '../../../circuit/Flatten.js';
 import { Condition } from '../Condition.js';
-import { columnGroups, stateAfter, buffers } from '../analysisSupport.js';
+import { columnGroups, stateAfter, buffers } from '../_analysisSupport.js';
 
 export function firstStepWhere(condition, total, stateAt, numQubits) {
   for (let step = 0; step <= total; step += 1) {

@@ -1,6 +1,6 @@
 import { encode as urlEncode, decode as urlDecode } from '../../circuit/URLCodec.js';
 import { classifyStatus } from '../panel/OutputLog.js';
-import { sizeAdvisory, MAX_EPHEMERAL_QUBITS } from '../../sim/limits.js';
+import { sizeAdvisory, MAX_EPHEMERAL_QUBITS } from '../../sim/_limits.js';
 import { AppControllerPlacement } from './AppControllerPlacement.js';
 import { AppControllerGates } from './AppControllerGates.js';
 import { AppControllerStructure } from './AppControllerStructure.js';
@@ -14,7 +14,7 @@ import { AppControllerTrace } from './AppControllerTrace.js';
 import { AppControllerDetails } from './AppControllerDetails.js';
 import { AppControllerSelection } from './AppControllerSelection.js';
 import { Toast } from '../shell/Toast.js';
-import { decoratePaletteButton } from '../sidebar/paletteButton.js';
+import { decoratePaletteButton } from '../sidebar/_paletteButton.js';
 export class AppController {
   // Properties prefixed with `_` are private and must not be accessed directly
   // from browser views or tests. Use the public getters below instead.
@@ -73,7 +73,7 @@ export class AppController {
   }
   // Each hook accepts any number of listeners; registering one never replaces another.
   onRender(cb) { this._renderCbs.push(cb); }
-  // Injected gate metadata table (name -> info) from main.js; null when not injected.
+  // Injected gate metadata table (name -> info) from _main.js; null when not injected.
   get gateInfo() { return this._gateInfo; }
   get gateDescriptions() {
     if (!this._gateInfo) return undefined;

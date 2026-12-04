@@ -8,7 +8,7 @@
 // =============================================================================
 
 import { flattenCircuit } from '../../../circuit/Flatten.js';
-import { columnGroups, scopedGroups, stateAfter, describeState, buffers } from '../analysisSupport.js';
+import { columnGroups, scopedGroups, stateAfter, describeState, buffers } from '../_analysisSupport.js';
 import { gateSentence } from '../gateSentence.js';
 import { columnEffects } from '../columnEffects.js';
 

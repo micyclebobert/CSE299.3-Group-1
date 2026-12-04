@@ -14,7 +14,7 @@
     "test:interface": "node scripts/run-tests.js \"test/canvas/*.test.js\" \"test/editor/*.test.js\" \"test/ui/*/*.test.js\"",
     "test:features": "node scripts/run-tests.js \"test/debugger/*.test.js\" \"test/state/*.test.js\" \"test/ai/*.test.js\" \"test/inspector/*.test.js\"",
     "test:validation": "node scripts/run-tests.js \"test/measurement/*.test.js\" \"test/cross-validation/*.test.js\" test/differential.test.js",
-    "test:infra": "node scripts/run-tests.js \"test/scripts/*.test.js\" \"test/cli/*.test.js\" \"test/browser/*.test.js\" test/main.test.js test/discardability.test.js",
+    "test:infra": "node scripts/run-tests.js \"test/scripts/*.test.js\" \"test/cli/*.test.js\" \"test/browser/*.test.js\" test/_main.test.js test/discardability.test.js",
     "test:inspector": "node scripts/run-tests.js \"test/inspector/*.test.js\"",
     "test:core": "node scripts/run-tests.js \"test/core/*.test.js\"",
     "test:circuit": "node scripts/run-tests.js \"test/circuit/*.test.js\"",

@@ -3,8 +3,8 @@ import { strictEqual, ok, deepStrictEqual } from 'assert';
 import { AppController } from '../../../src/ui/controller/AppController.js';
 import { History } from '../../../src/state/History.js';
 import { Interaction } from '../../../src/editor/Interaction.js';
-import { gateCatalog } from '../../../src/editor/gatePalette.js';
-import '../../../src/main.js';
+import { gateCatalog } from '../../../src/editor/gateCatalog.js';
+import '../../../src/_main.js';
 
 function makeElement() {
   const listeners = new Map();

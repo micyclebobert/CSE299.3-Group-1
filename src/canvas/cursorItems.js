@@ -6,7 +6,7 @@
 // and the footprint of a pending paste. Pure; coordinates go through txf*.
 // =============================================================================
 
-import { columnX, rowY } from '../editor/Layout.js';
+import { columnX, rowY } from '../editor/_Layout.js';
 
 export function cursorItems({ cursor, ghost, pastePreview, lg, cw, cg, rh, rg, txfX, txfY, txfW, txfH, theme }) {
   const items = [];

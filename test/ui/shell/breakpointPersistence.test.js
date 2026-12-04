@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { strictEqual, deepStrictEqual, ok } from 'assert';
 import { breakpointPersistence } from '../../../src/ui/shell/breakpointPersistence.js';
-import { circuitKey } from '../../../src/ui/shell/breakpointStore.js';
+import { circuitKey } from '../../../src/ui/shell/_breakpointStore.js';
 
 const memory = () => { const m = new Map(); return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 function fakeApp(text) {

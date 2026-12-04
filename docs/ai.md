@@ -1,12 +1,12 @@
 # docs/ai.md — SimQC AI Subsystem Gap & Priority Report
 
-Source: `src/ai/`, `src/ui/analysis/analyses/explainAIAnalysis.js`, `src/ui/panel/AIStatus.js`, `src/ui/shell/insightsSetup.js`, `src/main.js`, `AI_INTERFACE.md`, `CONVENTIONS.md`, `SOURCE_OF_TRUTH.md §8`.
+Source: `src/ai/`, `src/ui/analysis/analyses/explainAIAnalysis.js`, `src/ui/panel/AIStatus.js`, `src/ui/shell/insightsSetup.js`, `src/_main.js`, `AI_INTERFACE.md`, `CONVENTIONS.md`, `SOURCE_OF_TRUTH.md §8`.
 
 ---
 
 ## 1. Current State — Already Implemented
 
-Per `AI_INTERFACE.md` and `SOURCE_OF_TRUTH.md §8` (build Step 11, built last), the AI subsystem is a **discardable feature leaf** imported exclusively by `src/main.js` via dynamic `import()` with try/catch. Deleting `ai/` requires at most a 2-line diff in `main.js`.
+Per `AI_INTERFACE.md` and `SOURCE_OF_TRUTH.md §8` (build Step 11, built last), the AI subsystem is a **discardable feature leaf** imported exclusively by `src/_main.js` via dynamic `import()` with try/catch. Deleting `ai/` requires at most a 2-line diff in `_main.js`.
 
 | Capability | Module | Status |
 |---|---|---|
@@ -18,7 +18,7 @@ Per `AI_INTERFACE.md` and `SOURCE_OF_TRUTH.md §8` (build Step 11, built last), 
 | UI state machines (Builder, I/O Analyzer) | `AIBuilderUI.js`, `IOAnalyzerUI.js` | Done |
 | Browser wiring + explainer / analyzer views | `ui/shell/insightsSetup.js`, `ui/analysis/analyses/explainAIAnalysis.js`, `ui/panel/AIStatus.js` (replaces the former `BrowserUIAI.js`, `aiExplainerView.js`, `ioAnalyzerView.js`) | Done |
 | Lazy leaf registry | `registry.js` | Done |
-| `main.js` dynamic leaf import + exports | `main.js` | Done |
+| `_main.js` dynamic leaf import + exports | `_main.js` | Done |
 | 1:1 test mirroring (`test/ai/*.test.js`) | All `test/ai/` | Done |
 
 ---
@@ -44,7 +44,7 @@ All P0, P1, and P2 items are complete. Only P3 remains.
 |---|---|---|---|---|
 | 1 | No Ollama health check — blind `POST /api/chat`; users get opaque template fallback instead of actionable "Ollama not running" / "model not pulled" | `AIExplainer.js`, `AIBuilder.js` | Done | `checkOllamaHealth()` probed before chat calls; actionable error surfaced on failure. |
 | 2 | No automatic model fallback — if `qwen2.5:3b` is unavailable, hard failure to template | `AIExplainer.js`, `AIBuilder.js` | Done | Tries primary model, then `FALLBACK_MODEL` (`qwen2.5:0.5b`) on failure. |
-| 3 | Cache is in-memory only — lost on page refresh (browser) or process restart (Node) | `Cache.js`, `main.js` | Done | `FileSystemStorage` wired in `main.js` via `loadLeaf` + `node:fs` for Node.js; browsers stay in-memory. Write-through backing store persists across restarts. |
+| 3 | Cache is in-memory only — lost on page refresh (browser) or process restart (Node) | `Cache.js`, `_main.js` | Done | `FileSystemStorage` wired in `_main.js` via `loadLeaf` + `node:fs` for Node.js; browsers stay in-memory. Write-through backing store persists across restarts. |
 | 4 | Marginals computation is unconditional — O(2^n × n) pass runs even when only top-k probabilities are needed | `SparseSummary.js` | Done | `includeMarginals` parameter (default `true`) on `sparseSummary()` / `SparseSummary.summarize()`; pass `false` to skip the marginals pass. |
 | 5 | `num_ctx` is hardcoded to 4096 — no configurability for large circuit JSON prompts | `AIExplainer.js`, `AIBuilder.js` | Done | `options.num_ctx` passed through to `callOllami`; defaults to `DEFAULT_NUM_CTX` (4096) when unset. |
 
@@ -79,7 +79,7 @@ P0, P1, and P2 are complete. Remaining work is P3 only:
 2. **P3 #12** — include sparse summary parameters (`k`, `probThreshold`, `numQubits`) in the cache key input to prevent collisions.
 3. **P3 #10** — batch/cache warming API (lowest priority; on-demand is sufficient).
 
-All of these are confined to `src/ai/` (and optionally `src/ui/`), so none of them break the rule that deleting `ai/` requires only a ~2-line diff in `main.js`.
+All of these are confined to `src/ai/` (and optionally `src/ui/`), so none of them break the rule that deleting `ai/` requires only a ~2-line diff in `_main.js`.
 
 ---
 
@@ -87,5 +87,5 @@ All of these are confined to `src/ai/` (and optionally `src/ui/`), so none of th
 
 - **Zero inter-feature edges**: `ai/` never imports `debugger/` or `inspector/`; it only reads `StepTrace` (produced by `sim/Evaluator.js`, owned by no feature).
 - **Zero DOM**: All `ai/` modules run in bare Node.js.
-- **Deletable**: `ai/` is loaded dynamically in `main.js` via `loadLeaf('./ai/registry.js')` + `registry.get(...)`. Removing the folder requires only removing those import/instantiation lines in `main.js`. The `FileSystemStorage` integration in `main.js` also goes through `loadLeaf`, so deleting `ai/` degrades gracefully to in-memory cache.
+- **Deletable**: `ai/` is loaded dynamically in `_main.js` via `loadLeaf('./ai/registry.js')` + `registry.get(...)`. Removing the folder requires only removing those import/instantiation lines in `_main.js`. The `FileSystemStorage` integration in `_main.js` also goes through `loadLeaf`, so deleting `ai/` degrades gracefully to in-memory cache.
 - **Sparse grounding**: Per `CONVENTIONS.md §11`, full `2^n` state vectors are never sent to Ollama — only Top-k (k=16) basis states above `1e-4` probability plus per-row marginals/entropy.

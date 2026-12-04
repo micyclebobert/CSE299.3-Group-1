@@ -15,9 +15,9 @@
 // (gates are resolved via the registry injected from circuit/).
 // =============================================================================
 
-import { applyColumn } from './stepTraceApply.js';
-import { toleranceFor, compareStates } from './stepTraceCompare.js';
-import { evaluate as evaluateLimits } from './limits.js';
+import { applyColumn } from './_stepTraceApply.js';
+import { toleranceFor, compareStates } from './_stepTraceCompare.js';
+import { evaluate as evaluateLimits } from './_limits.js';
 
 export class StepTrace {
   #schedule;

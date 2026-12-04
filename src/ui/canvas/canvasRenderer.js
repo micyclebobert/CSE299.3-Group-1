@@ -1,12 +1,12 @@
 import { Renderer } from '../../canvas/Renderer.js';
 import { getActiveTheme } from '../style/theme.js';
 import { gridGeometry } from '../../editor/gridGeometry.js';
-import { gateSymbol } from '../../canvas/gateSymbols.js';
-import { paintReadout } from './readoutPainter.js';
-import { paintPlayhead } from './playheadPainter.js';
-import { paintCursor } from './cursorPainter.js';
-import { viewportOf, stickyOffsets, shiftItem, isLabelItem, isReadoutItem } from './stickyGutters.js';
-import { paintStickyBackings } from './stickyPainter.js';
+import { gateSymbol } from '../../canvas/_gateSymbols.js';
+import { paintReadout } from './_readoutPainter.js';
+import { paintPlayhead } from './_playheadPainter.js';
+import { paintCursor } from './_cursorPainter.js';
+import { viewportOf, stickyOffsets, shiftItem, isLabelItem, isReadoutItem } from './_stickyGutters.js';
+import { paintStickyBackings } from './_stickyPainter.js';
 
 const MIN_COLUMNS = gridGeometry.minColumns;
 const TINT_ALPHA = 0.28;

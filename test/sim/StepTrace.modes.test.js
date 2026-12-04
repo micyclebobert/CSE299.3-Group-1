@@ -10,11 +10,11 @@
 import { test } from 'node:test';
 import { ok, strictEqual, throws } from 'assert';
 import { StepTrace } from '../../src/sim/StepTrace.js';
-import { evaluate } from '../../src/sim/Evaluator.js';
+import { evaluate } from '../../src/sim/_Evaluator.js';
 import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
 import { randomCircuit } from '../helpers/randomCircuit.js';
 import { mulberry32 } from '../helpers/mulberry32.js';
-import '../../src/main.js';
+import '../../src/_main.js';
 
 const DENSE_N = 12;
 const SEEDS = [11, 12, 13, 14, 15, 16];

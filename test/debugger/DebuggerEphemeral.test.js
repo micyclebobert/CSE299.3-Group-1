@@ -9,15 +9,15 @@
 import { test } from 'node:test';
 import { ok, strictEqual, throws, deepStrictEqual } from 'assert';
 import { Debugger } from '../../src/debugger/Debugger.js';
-import '../../src/debugger/DebuggerPlayback.js';
-import '../../src/debugger/DebuggerBreakpoints.js';
+import '../../src/debugger/_DebuggerPlayback.js';
+import '../../src/debugger/_DebuggerBreakpoints.js';
 import { StepTrace } from '../../src/sim/StepTrace.js';
 import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
 
 // Seed the GateRegistry so StepTrace can resolve gate IDs.
-import '../../src/main.js';
+import '../../src/_main.js';
 
 function bellCircuit(n) {
   const columns = [

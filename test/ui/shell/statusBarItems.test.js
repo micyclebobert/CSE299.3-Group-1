@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { strictEqual, deepStrictEqual, ok } from 'assert';
 import { statusBarItems, bitOrderHint, traceModeLabel } from '../../../src/ui/shell/statusBarItems.js';
-import { MAX_DENSE_QUBITS } from '../../../src/sim/limits.js';
+import { MAX_DENSE_QUBITS } from '../../../src/sim/_limits.js';
 
 test('bit-order hint lists the highest qubit first', () => {
   strictEqual(bitOrderHint(1), '|q0⟩');

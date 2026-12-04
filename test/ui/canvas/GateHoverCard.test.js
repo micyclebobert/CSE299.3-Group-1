@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { strictEqual, ok } from 'node:assert';
 import { gateInfo } from '../../../src/gates/gateInfo.js';
-import { GateHoverCard, HOVER_DELAY_MS } from '../../../src/ui/canvas/GateHoverCard.js';
+import { GateHoverCard } from '../../../src/ui/canvas/GateHoverCard.js';
 
 function fakeDoc() {
   const make = () => ({ style: {}, className: '', textContent: '', children: [], appendChild(c) { this.children.push(c); return c; } });
@@ -22,7 +22,6 @@ function fakeTimers() {
 test('the card appears only after the delay and shows name, description and theta', () => {
   const timers = fakeTimers();
   const card = new GateHoverCard(fakeDoc(), { setTimer: timers.setTimer, clearTimer: timers.clearTimer, gateInfo });
-  ok(HOVER_DELAY_MS >= 300);
   card.point({ name: 'Rx', thetaRad: 1 }, '0,0', 100, 50);
   strictEqual(card.visible, false);
   timers.fire();

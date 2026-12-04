@@ -22,7 +22,7 @@ import { fromJson, toJson } from '../../src/circuit/Serializer.js';
 import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
 import { StepTrace } from '../../src/sim/StepTrace.js';
 // Seed the GateRegistry so StepTrace can resolve gate IDs.
-import '../../src/main.js';
+import '../../src/_main.js';
 import { qft } from '../../src/algorithms/qft.js';
 
 const QISKIT_SCRIPT = new URL('./qiskit-differential.py', import.meta.url)

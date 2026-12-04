@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { strictEqual, deepStrictEqual } from 'assert';
 import { layout } from '../../../src/ui/shell/layout.js';
-import { PanelModel } from '../../../src/ui/shell/panels.js';
+import { PanelModel } from '../../../src/ui/shell/_panels.js';
 
 function makeElement() {
   const el = {

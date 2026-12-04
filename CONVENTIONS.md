@@ -10,9 +10,9 @@
   * **Root Documentation & Project Policies:** Use `SCREAMING_SNAKE_CASE.md` or standard uppercase (e.g., `CONVENTIONS.md`, `README.md`, `SOURCE_OF_TRUTH.md`, `AI_INTERFACE.md`). Spaces in file paths are strictly forbidden.
   * **Environment & Differential Test Manifests:** Use standard lowercase filenames (e.g., `requirements.txt` for the Python Qiskit/Cirq differential CLI pipe).
   * **Classes / Immutable Value Objects:** `PascalCase.js` (e.g., `StateVector.js` exports `class StateVector`).
-  * **Bare-Function / Utility Modules:** `camelCase.js` (e.g., `kernel.js`, `renderTypes.js`).
-  * **Test Files:** Mirror 1:1 with `*.test.js` suffix (e.g., `kernel.test.js`, `StateVector.test.js`).
-* **1:1 Filename-to-Export Mapping:** Every source file exports a primary symbol matching its base filename.
+  * **Bare-Function / Utility Modules:** `camelCase.js` (e.g., `_kernel.js`, `renderTypes.js`).
+  * **Test Files:** Mirror 1:1 with `*.test.js` suffix (e.g., `_kernel.test.js`, `StateVector.test.js`).
+* **1:1 Filename-to-Export Mapping:** Every source file exports a primary symbol matching its base filename. **Exception:** files whose name begins with `_` (e.g. `_kernelHelpers.js`) are toolbox modules and need no matching symbol; do not add facade objects or aliases just to satisfy this rule. Their mirrored tests use the same prefix (`_name.test.js`).
 * **Exports & Imports:**
   * Use **named exports only** (`export class ...`, `export function ...`). Default exports are forbidden.
   * Always include **explicit `.js` extensions** in import paths (`import { Complex } from './Complex.js'`).
@@ -48,8 +48,8 @@
 | **`core/` (L1)** | Internal `core/` files only | Everything outside `core/` |
 | **`circuit/` (L2)** | `core/` and internal `circuit/` files | `gates/`, `sim/`, `measurement/`, `canvas/`, feature leaves |
 | **`sim/` & `measurement/` (L3)** | `core/`, `circuit/` | `gates/`, `canvas/`, feature leaves |
-| **`gates/`** | `core/`, `circuit/` | Imported **exclusively** by `main.js` (injected into `circuit/` via `GateRegistry`) |
-| **Discardable Leaves (`debugger/`, `inspector/`, `ai/`)** | `core/`, `circuit/`, `sim/` (`StepTrace`) | Imported **exclusively** by `main.js`; **zero imports between any two leaf folders** |
+| **`gates/`** | `core/`, `circuit/` | Imported **exclusively** by `_main.js` (injected into `circuit/` via `GateRegistry`) |
+| **Discardable Leaves (`debugger/`, `inspector/`, `ai/`)** | `core/`, `circuit/`, `sim/` (`StepTrace`) | Imported **exclusively** by `_main.js`; **zero imports between any two leaf folders** |
 | **Configuration** | Layer-local only | No root `Config.js`; sim limits live in `sim/limits.js`, UI colors/metrics in `ui/style/theme.js` |
 
 ---
@@ -132,7 +132,7 @@
 * **Dual Gate Representation:**
   * Author single-qubit gates using `Complex` and `Matrix`, validate unitarity $\lVert G^\dagger G - I\rVert_F < 10^{-12}$ at definition time, and flatten immediately to `Float64Array(8)` / `number[8]`.
   * Parameterized rotations ($R_x(\theta), R_y(\theta), R_z(\theta)$) are pure functions `thetaRad => flatTuple` where angles are strictly in **radians**.
-  * Multi-qubit gates ($\text{CNOT}, \text{CZ}, \text{SWAP}, \text{Toffoli}$) execute via dedicated index-swap / phase-flip kernels in `kernel.js`, **never** via $4 \times 4$ matrices.
+  * Multi-qubit gates ($\text{CNOT}, \text{CZ}, \text{SWAP}, \text{Toffoli}$) execute via dedicated index-swap / phase-flip kernels in `_kernel.js`, **never** via $4 \times 4$ matrices.
 * **Passive Data Model (`circuit/`):**
   * `Gate`: Passive frozen record `{ id, flatTuple, rowSpan }` (zero UI drawing methods or callbacks).
   * `Circuit` & `GateColumn`: Immutable structures; all edits return new instances (`withRows`, `withColumnAt`, `tidy`) and compare structurally via `isEqualTo()`.

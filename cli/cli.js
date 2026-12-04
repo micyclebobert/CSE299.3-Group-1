@@ -19,11 +19,11 @@
 
 import { fromJson } from '../src/circuit/Serializer.js';
 import { flattenCircuit, scheduleColumns } from '../src/circuit/Flatten.js';
-import { evaluate } from '../src/sim/Evaluator.js';
-import { isAllowed, HARD_CLI_CAP } from '../src/sim/limits.js';
+import { evaluate } from '../src/sim/_Evaluator.js';
+import { isAllowed, HARD_CLI_CAP } from '../src/sim/_limits.js';
 
-// Seed the GateRegistry (main.js is the sole importer of gates/).
-import '../src/main.js';
+// Seed the GateRegistry (_main.js is the sole importer of gates/).
+import '../src/_main.js';
 
 /** Collect all of stdin as a single UTF-8 string. */
 function readStdin() {

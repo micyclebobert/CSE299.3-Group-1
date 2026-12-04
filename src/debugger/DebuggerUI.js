@@ -5,8 +5,8 @@
 // DOM-free wrapper around Debugger that maintains a snapshot of UI-relevant
 // state (current step, total steps, mode, breakpoints, changed steps) and
 // exposes transport controls plus callbacks so a DOM layer can re-render.
-// Imported exclusively by main.js. Deleting this folder requires at most a
-// 2-line diff in main.js.
+// Imported exclusively by _main.js. Deleting this folder requires at most a
+// 2-line diff in _main.js.
 // =============================================================================
 
 const REQUIRED_METHODS = [

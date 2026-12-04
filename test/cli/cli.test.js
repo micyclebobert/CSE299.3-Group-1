@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { ok, strictEqual } from 'assert';
 import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
-import { isAllowed, HARD_CLI_CAP } from '../../src/sim/limits.js';
+import { isAllowed, HARD_CLI_CAP } from '../../src/sim/_limits.js';
 
 const CLI = fileURLToPath(new URL('../../cli/cli.js', import.meta.url));
 

@@ -7,7 +7,7 @@
 // the backdrop closes it; focus returns to the previously focused element.
 // =============================================================================
 
-import { trapFocus } from '../shell/focusTrap.js';
+import { trapFocus } from '../shell/_focusTrap.js';
 
 export class ShortcutSheet {
   constructor(doc, groups) {

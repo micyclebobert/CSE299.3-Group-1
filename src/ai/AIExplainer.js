@@ -2,7 +2,7 @@
 // src/ai/AIExplainer.js
 // -----------------------------------------------------------------------------
 // Discardable feature leaf: LLM explainer consuming Flatten.js Instruction[]
-// and Sparse Top-k state summaries. Imported exclusively by main.js.
+// and Sparse Top-k state summaries. Imported exclusively by _main.js.
 // Built strictly last (SOURCE_OF_TRUTH §8.1). DOM-free; runs in bare Node.js.
 // =============================================================================
 
@@ -12,11 +12,11 @@ import {
   FALLBACK_MODEL,
   checkOllamaHealth,
   callOllami,
-} from './ollama.js';
+} from './_ollama.js';
 
 const PROMPT_VERSION = '1';
 
-// Minimal standalone fallback; main.js injects the full descriptions map (options.gateDescriptions).
+// Minimal standalone fallback; _main.js injects the full descriptions map (options.gateDescriptions).
 const FALLBACK_DESCRIPTIONS = {
   H: 'Hadamard (creates superposition)',
   X: 'Pauli-X bit flip',
@@ -210,7 +210,7 @@ export class AIExplainer {
    * @param {Cache} [options.cache]
    * @param {string} [options.canonicalJson]
    * @param {boolean} [options.strict] - rethrow Ollama failures instead of returning the template
-   * @param {object} [options.gateDescriptions] - gate name -> blurb map injected via main.js
+   * @param {object} [options.gateDescriptions] - gate name -> blurb map injected via _main.js
    * @param {boolean} [options.stream=false] - stream chunks from Ollama
    * @param {function} [options.onChunk] - called per streaming content chunk
    * @returns {Promise<string>} explanation text

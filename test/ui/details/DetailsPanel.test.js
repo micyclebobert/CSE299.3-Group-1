@@ -3,7 +3,7 @@ import { strictEqual, ok } from 'assert';
 import { AppController } from '../../../src/ui/controller/AppController.js';
 import { DetailsPanel } from '../../../src/ui/details/DetailsPanel.js';
 import { Selection } from '../../../src/editor/Selection.js';
-import { createShell, Inspector, Debugger, DebuggerUI, gateInfo } from '../../../src/main.js';
+import { createShell, Inspector, Debugger, DebuggerUI, gateInfo } from '../../../src/_main.js';
 import { makeEl, fakeDoc, textOf, byClass } from '../../helpers/fakeDom.js';
 
 globalThis.window = { addEventListener() {} };

@@ -3,7 +3,7 @@
 // -----------------------------------------------------------------------------
 // Pure lookup for the canvas hover card: full gate name, one-line description and
 // the angle when the gate has one. Gate metadata is the table injected from gates/
-// through main.js; without it only the bare gate name is shown. No DOM.
+// through _main.js; without it only the bare gate name is shown. No DOM.
 // =============================================================================
 
 // Fallback used only when no metadata table is injected (title is the gate name).

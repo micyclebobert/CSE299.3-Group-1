@@ -4,7 +4,7 @@
 // Debugger control methods mixed into AppController.
 // =============================================================================
 
-import { makeStepColumnMap, stepToBoundary, resolveBoundary, columnToStep, appliedColumn, stepLabel } from './stepColumnMap.js';
+import { makeStepColumnMap, stepToBoundary, resolveBoundary, columnToStep, appliedColumn, stepLabel } from './_stepColumnMap.js';
 
 export const AppControllerDebugger = {
   // True when the optional debugger leaf was injected.

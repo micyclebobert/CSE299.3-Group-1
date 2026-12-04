@@ -7,7 +7,7 @@
 // STORAGE_KEYS.circuits in an injected localStorage-shaped store.
 // =============================================================================
 
-import { STORAGE_KEYS } from './storageKeys.js';
+import { STORAGE_KEYS } from './_storageKeys.js';
 
 const valid = (it) => it && typeof it.name === 'string' && it.name !== '' && typeof it.circuit === 'string';
 

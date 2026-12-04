@@ -6,7 +6,7 @@
 
 ## 1. Scope & Layering
 
-`ai/` is a **discardable leaf** imported **exclusively** by `src/main.js`. It imports only `core/`, `circuit/`, and `sim/` (read-only `StepTrace`). Zero imports between `ai/` and `debugger/`/`inspector/`. `ai/` is DOM-free and runs unmodified in bare Node.js (`node --test`).
+`ai/` is a **discardable leaf** imported **exclusively** by `src/_main.js`. It imports only `core/`, `circuit/`, and `sim/` (read-only `StepTrace`). Zero imports between `ai/` and `debugger/`/`inspector/`. `ai/` is DOM-free and runs unmodified in bare Node.js (`node --test`).
 
 Capabilities:
 1. **Circuit Explainer (committed):** Converts canonical 1D `Instruction[]` + sparse state summaries into pedagogical step-by-step explanations.
@@ -127,4 +127,4 @@ Cache is in-memory `Map`; miss triggers an Ollama call and stores the result.
 
 ## 7. Deletability
 
-Removing the `ai/` folder must require at most a 2-line diff in `src/main.js` (uncomment/re-comment the `ai/` import + instantiation). No other file references `ai/`.
+Removing the `ai/` folder must require at most a 2-line diff in `src/_main.js` (uncomment/re-comment the `ai/` import + instantiation). No other file references `ai/`.

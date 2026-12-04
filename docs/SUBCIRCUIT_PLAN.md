@@ -131,7 +131,7 @@ Each phase ends with `npm test` passing and an agent log. Phases 1–3 touch the
 | 3 | Serializer schema, docs update, CLI check. | `Serializer.js`, `SOURCE_OF_TRUTH.md`, `CONVENTIONS.md` | `fromJson(toJson(c)).isEqualTo(c)` with nested boxes. Bad references rejected. CLI stdin → stdout with a box. |
 | 4 | Box rendering, placement, selection, move, delete, Gate Properties. | `Renderer.js`, `canvasRenderer.js`, `Interaction.js`, `AppControllerPlacement.js`, gate controls in `src/ui/details/` | Renderer emits one box and 2n pins. Drops past the last row or onto occupied rows are rejected. Move and delete act on the whole box. |
 | 5 | Library: references instead of inlined gates, row-count warning, delete warning, cycle blocking, conflict on import, built-ins from `algorithms/`. | `subcircuitLibrary.js`, `src/ui/sidebar/BrowserUICircuitLibrary.js`, `index.html` | `referencesTo` / `rowCountChange` / `removeReferences` / `dependencyClosure`. Save with a changed row count lists the right names, and Cancel writes nothing. |
-| 6 | Polish: debugger "step over box", AI explainer breadcrumb, collapse/expand view. | `src/debugger/`, `src/ai/` (leaf-only, via `main.js`) | As scoped. |
+| 6 | Polish: debugger "step over box", AI explainer breadcrumb, collapse/expand view. | `src/debugger/`, `src/ai/` (leaf-only, via `_main.js`) | As scoped. |
 
 Later, not in this plan: controlled subcircuits (control dots on a box), parameters, adjoint, renaming that updates references, a library section in exported JSON.
 

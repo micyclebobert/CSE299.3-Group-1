@@ -8,15 +8,15 @@
 // =============================================================================
 
 import { detailsKind } from './detailsKind.js';
-import { gateCardModel } from './gateCard.js';
-import { columnCardModel } from './columnCard.js';
-import { rowCardModel } from './rowCard.js';
-import { summaryCardModel } from './summaryCard.js';
-import { basisCardModel } from './basisCard.js';
-import { renderBasisCard } from './basisCardView.js';
-import { renderGateCard } from './gateCardView.js';
-import { renderColumnCard, renderRowCard, renderSummaryCard } from './infoCardsView.js';
-import { gateParameterBounds } from '../../editor/gatePalette.js';
+import { gateCardModel } from './_gateCard.js';
+import { columnCardModel } from './_columnCard.js';
+import { rowCardModel } from './_rowCard.js';
+import { summaryCardModel } from './_summaryCard.js';
+import { basisCardModel } from './_basisCard.js';
+import { renderBasisCard } from './_basisCardView.js';
+import { renderGateCard } from './_gateCardView.js';
+import { renderColumnCard, renderRowCard, renderSummaryCard } from './_infoCardsView.js';
+import { gateParameterBounds } from '../../editor/gateCatalog.js';
 
 export function DetailsPanel(root, app, { doc = document, timers, getNote = () => '' } = {}) {
   const view = { unit: 'rad', setUnit: (u) => { view.unit = u; } };

@@ -6,7 +6,7 @@
 // Apply / Discard actions. Nothing touches the editor until Apply.
 // =============================================================================
 
-import { describeGate } from '../../details/gateWords.js';
+import { describeGate } from '../../details/_gateWords.js';
 
 export function previewItems(circuit, infoTable) {
   const items = [];

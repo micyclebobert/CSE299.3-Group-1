@@ -3,8 +3,8 @@
 // Discardable feature leaf: DOM-free UI state machine for the I/O Analyzer.
 // Input/output row selectors, causal chain display, summary text, sparse
 // Top-k state grounding, and cache hit/miss/key display. Wires into
-// main.js/AppController exclusively through callbacks (no DOM references).
-// Imported exclusively by main.js via the ai/ leaf. Runs in bare Node.js.
+// _main.js/AppController exclusively through callbacks (no DOM references).
+// Imported exclusively by _main.js via the ai/ leaf. Runs in bare Node.js.
 // =============================================================================
 
 import { IOAnalyzer } from './IOAnalyzer.js';

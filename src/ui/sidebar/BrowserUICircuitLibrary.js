@@ -14,11 +14,11 @@ import {
   hasGates, normalizeName, isUserEntryName, userEntryLabel, USER_ENTRY_PREFIX,
   rowCountChange, referencesTo, removeReferences, blockedWhileEditing, refreshFromLibrary,
 } from '../../editor/subcircuitLibrary.js';
-import { findGate } from '../../editor/gatePalette.js';
-import { STORAGE_KEYS } from '../shell/storageKeys.js';
+import { findGate } from '../../editor/gateCatalog.js';
+import { STORAGE_KEYS } from '../shell/_storageKeys.js';
 import { circuitStore } from '../shell/circuitStore.js';
 import { nameDialog } from './nameDialog.js';
-import { downloadSubcircuits, pickSubcircuitFile } from './subcircuitFiles.js';
+import { downloadSubcircuits, pickSubcircuitFile } from './_subcircuitFiles.js';
 
 const LS_KEY = STORAGE_KEYS.subcircuits;
 

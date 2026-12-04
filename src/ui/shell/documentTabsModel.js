@@ -9,7 +9,7 @@
 
 export const WELCOME_TAB = 'welcome';
 export const DOC_TAB = 'doc';
-export const parentTabId = (index) => `parent-${index}`;
+const parentTabId = (index) => `parent-${index}`;
 
 export function parseParentTab(id) {
   const m = /^parent-(\d+)$/.exec(String(id));

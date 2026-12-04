@@ -2,7 +2,7 @@
 // src/inspector/InspectorUI.js
 // -----------------------------------------------------------------------------
 // Discardable feature leaf: bottom-panel readouts (amplitudes, probabilities,
-// per-qubit Bloch spheres) reading StepTrace. Imported exclusively by main.js.
+// per-qubit Bloch spheres) reading StepTrace. Imported exclusively by _main.js.
 // =============================================================================
 
 export class InspectorUI {

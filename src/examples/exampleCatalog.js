@@ -3,7 +3,7 @@
 // -----------------------------------------------------------------------------
 // Catalog of ready-made example circuits for the Examples gallery and the
 // Welcome tab. Algorithm circuits come from src/algorithms/* builders; the small
-// ones are hand-built. Imported only by main.js and injected into the UI.
+// ones are hand-built. Imported only by _main.js and injected into the UI.
 //
 // Each example: { id, title, description, note, tags, numQubits, circuit,
 // sizes? }. `note` is the short "What to look for" text shown in the Details
@@ -18,7 +18,7 @@
 
 import { Gate, GateColumn } from '../circuit/GateColumn.js';
 import { Circuit } from '../circuit/Circuit.js';
-import { deutschJozsa } from '../algorithms/dj.js';
+import { deutschJozsa } from '../algorithms/_dj.js';
 import { grover } from '../algorithms/grover.js';
 import { qft } from '../algorithms/qft.js';
 import { shor } from '../algorithms/shor.js';

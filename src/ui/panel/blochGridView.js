@@ -6,14 +6,14 @@
 // state). Captions show |r|, purity and S_L (see details/purityWords.js).
 // =============================================================================
 
-import { paintBlochGrid } from './blochGridPainter.js';
+import { paintBlochGrid } from './_blochGridPainter.js';
 import { purityCaption, PURITY_DEFINITIONS } from '../details/purityWords.js';
-import { DEFAULT_VIEW, dragView } from './blochProjection.js';
+import { DEFAULT_VIEW, dragView } from './_blochProjection.js';
 import { blochCellSize, BLOCH_SIZE_DEFAULT } from './blochCellSize.js';
 
 const HOST_PADDING = 12;
 const LEGEND_MARGIN = 8;
-export const BLOCH_LEGEND = "Arrow = qubit's own state. On the surface: not entangled. Shorter arrow / dot at centre: entangled with other qubits.";
+const BLOCH_LEGEND = "Arrow = qubit's own state. On the surface: not entangled. Shorter arrow / dot at centre: entangled with other qubits.";
 
 export function blochGridView(app, defaultEl, { doc = typeof document === 'undefined' ? null : document } = {}) {
   let view = { ...DEFAULT_VIEW };

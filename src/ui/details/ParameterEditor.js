@@ -6,8 +6,8 @@
 // Edits go through the injected `apply(rad)` / gesture callbacks only.
 // =============================================================================
 
-import { el, add, button, section } from './detailsDom.js';
-import { thetaPresets, toDisplay, clampTheta, parseAngle, formatAngle } from './angleControl.js';
+import { el, add, button, section } from './_detailsDom.js';
+import { thetaPresets, toDisplay, clampTheta, parseAngle, formatAngle } from './_angleControl.js';
 
 const PREVIEW_DELAY_MS = 40;
 

@@ -1,4 +1,4 @@
-import { PANEL_LEFT, PANEL_MAIN, PANEL_RIGHT, PANEL_BOTTOM } from './panels.js';
+import { PANEL_LEFT, PANEL_MAIN, PANEL_RIGHT, PANEL_BOTTOM } from './_panels.js';
 
 const BREAKPOINT_MAX = 1100;
 const COLLAPSED_SIZE = 28;

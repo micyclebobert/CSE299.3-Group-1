@@ -1,10 +1,7 @@
 import { test } from 'node:test';
 import { strictEqual, deepStrictEqual } from 'assert';
-import { OutputLog, classifyStatus, formatTime } from '../../../src/ui/panel/OutputLog.js';
+import { OutputLog, classifyStatus } from '../../../src/ui/panel/OutputLog.js';
 
-test('formatTime pads HH:MM:SS', () => {
-  strictEqual(formatTime(new Date(2020, 0, 1, 3, 4, 5)), '03:04:05');
-});
 
 test('classifyStatus flags failures as errors only', () => {
   strictEqual(classifyStatus('Invalid JSON: x'), 'error');

@@ -6,9 +6,9 @@
 
 import { Gate, GateColumn } from '../../circuit/GateColumn.js';
 import { gridGeometry } from '../../editor/gridGeometry.js';
-import { nearestFreeRows } from '../../editor/freeRows.js';
-import { columnUsedRows, cycleControlList, moveControlList } from '../../editor/controlEdit.js';
-import { gateControlCount, gateNeedsTarget2, isSubcircuit } from '../../editor/gatePalette.js';
+import { nearestFreeRows } from '../../editor/_freeRows.js';
+import { columnUsedRows, cycleControlList, moveControlList } from '../../editor/_controlEdit.js';
+import { gateControlCount, gateNeedsTarget2, isSubcircuit } from '../../editor/gateCatalog.js';
 
 export const AppControllerPlacement = {
   placeGateAt(column, row, gateName) {

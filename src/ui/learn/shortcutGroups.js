@@ -5,7 +5,7 @@
 // never drift from the real bindings. Groups by command category.
 // =============================================================================
 
-import { commandChords, formatChord } from '../commands/keybindings.js';
+import { commandChords, formatChord } from '../commands/_keybindings.js';
 
 // Browser shortcuts the app does not own but users need: F5 is Debug: Continue while the app has focus.
 const BROWSER_GROUP = Object.freeze({ category: 'Browser', items: Object.freeze([Object.freeze({ id: 'browser.reload', title: 'Reload the page (F5 continues the debugger)', keys: 'Ctrl+R' })]) });

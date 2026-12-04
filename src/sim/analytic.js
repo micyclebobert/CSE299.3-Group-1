@@ -76,7 +76,7 @@ export function qftState(n, k) {
  * Bell-pair resource state used by quantum teleportation (same as bellState).
  * @returns {{ re: Float64Array, im: Float64Array }}
  */
-export function teleportationResource() {
+function teleportationResource() {
   return bellState();
 }
 

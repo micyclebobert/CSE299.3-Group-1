@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { strictEqual, ok } from 'node:assert';
 import { gateHoverInfo, formatTheta } from '../../../src/ui/canvas/gateHoverInfo.js';
 import { gateInfo } from '../../../src/gates/gateInfo.js';
-import { GATE_CATALOG } from '../../../src/editor/gatePalette.js';
+import { GATE_CATALOG } from '../../../src/editor/gateCatalog.js';
 
 test('injected metadata supplies title and description for every catalogued gate', () => {
   for (const entry of GATE_CATALOG.filter((e) => !e.subcircuit)) {

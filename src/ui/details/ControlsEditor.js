@@ -6,7 +6,7 @@
 // second-target chooser for SWAP-like gates. Edits call injected actions.
 // =============================================================================
 
-import { el, add, button, section, rowSelect } from './detailsDom.js';
+import { el, add, button, section, rowSelect } from './_detailsDom.js';
 
 // actions: { move(from,to), polarity(row,on), add(row,on), remove(row), target2(row) }
 export function ControlsEditor({ doc, model, actions }) {

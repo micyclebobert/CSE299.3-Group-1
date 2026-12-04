@@ -24,11 +24,11 @@ import { readFileSync, readdirSync } from 'fs';
 import { fromJson, toJson } from '../../src/circuit/Serializer.js';
 import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
 import { Gate } from '../../src/circuit/GateColumn.js';
-import { evaluate } from '../../src/sim/Evaluator.js';
+import { evaluate } from '../../src/sim/_Evaluator.js';
 // Seed the GateRegistry so evaluate() can resolve gate IDs.
-import '../../src/main.js';
+import '../../src/_main.js';
 import { qft } from '../../src/algorithms/qft.js';
-import { deutschJozsa } from '../../src/algorithms/dj.js';
+import { deutschJozsa } from '../../src/algorithms/_dj.js';
 import { grover } from '../../src/algorithms/grover.js';
 import { shor } from '../../src/algorithms/shor.js';
 

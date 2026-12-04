@@ -7,8 +7,8 @@ export const MAX_LINES = 400;
 
 const ENGINE_DIRS = ['src/core', 'src/circuit', 'src/sim', 'src/measurement'];
 const LEAF_DIRS = ['src/gates', 'src/debugger', 'src/inspector', 'src/ai'];
-const MAIN_FILE = 'src/main.js';
-// Presentation layers are fed by main.js injection; they never import algorithms, examples or main.js.
+const MAIN_FILE = 'src/_main.js';
+// Presentation layers are fed by _main.js injection; they never import algorithms, examples or _main.js.
 const UI_DIRS = ['src/ui', 'src/canvas', 'src/editor', 'src/state'];
 // Leaf dirs (debugger, inspector, ai, gates) are already covered by the leaf-import rule.
 const UI_FORBIDDEN = ['src/algorithms', 'src/examples'];
@@ -193,15 +193,15 @@ export function lintFile(rel, content) {
       if (ownLeaf) {
         add('inter-leaf', 1, `Inter-feature edge: ${rel} imports ${spec} from ${name}/; zero imports between leaf folders`);
       } else {
-        add('leaf-import', 1, `Import of ${spec} from non-main.js file ${rel}; ${name}/ is imported exclusively by main.js`);
+        add('leaf-import', 1, `Import of ${spec} from non-_main.js file ${rel}; ${name}/ is imported exclusively by _main.js`);
       }
     }
 
     if (!isTestFile(rel) && isUiDir(rel)) {
-      const banned = target === MAIN_FILE ? 'main.js' : UI_FORBIDDEN.find((d) => inDir(target, d));
-      if (banned) add('ui-layering', 1, `UI layer violation: ${rel} imports ${spec} (${banned}; main.js injects it)`);
+      const banned = target === MAIN_FILE ? '_main.js' : UI_FORBIDDEN.find((d) => inDir(target, d));
+      if (banned) add('ui-layering', 1, `UI layer violation: ${rel} imports ${spec} (${banned}; _main.js injects it)`);
     } else if (inDir(target, 'src/examples') && !inDir(rel, 'src/examples') && rel !== MAIN_FILE && !isTestFile(rel)) {
-      add('ui-layering', 1, `examples/ is imported only by main.js: ${rel} imports ${spec}`);
+      add('ui-layering', 1, `examples/ is imported only by _main.js: ${rel} imports ${spec}`);
     }
 
     const isCore = inDir(t, 'core');

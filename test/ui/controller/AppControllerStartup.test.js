@@ -4,7 +4,7 @@ import { AppController } from '../../../src/ui/controller/AppController.js';
 import { theme, themeCssVariables } from '../../../src/ui/style/theme.js';
 import { History } from '../../../src/state/History.js';
 import { Inspector } from '../../../src/inspector/Inspector.js';
-import { gateCatalog } from '../../../src/editor/gatePalette.js';
+import { gateCatalog } from '../../../src/editor/gateCatalog.js';
 
 // ---------------------------------------------------------------------------
 // Minimal DOM shim (bare Node has no window/document). Enough to construct

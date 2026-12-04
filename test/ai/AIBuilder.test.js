@@ -10,7 +10,7 @@ import assert from 'node:assert';
 import { describe, it, afterEach } from 'node:test';
 import { AIBuilder } from '../../src/ai/AIBuilder.js';
 import { Serializer } from '../../src/circuit/Serializer.js';
-import { HARD_CLI_CAP } from '../../src/sim/limits.js';
+import { HARD_CLI_CAP } from '../../src/sim/_limits.js';
 
 const realFetch = globalThis.fetch;
 

@@ -5,7 +5,7 @@
 // editor. DOM-only; imported exclusively by browserApp.js.
 // =============================================================================
 
-import { gateSymbol } from '../../canvas/gateSymbols.js';
+import { gateSymbol } from '../../canvas/_gateSymbols.js';
 import { gridGeometry } from '../../editor/gridGeometry.js';
 
 const ZOOM_STEP = 0.2;

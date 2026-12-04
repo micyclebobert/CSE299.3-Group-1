@@ -13,7 +13,7 @@
 // Row q is bit q of the basis index; labels are big-endian kets (|q2 q1 q0>).
 // =============================================================================
 
-import { rowLinearEntropy } from './rowEntropy.js';
+import { rowLinearEntropy } from './_rowEntropy.js';
 
 const SL_SCALE = 'sl';
 const KINDS = ['basisProb', 'qubitP1', 'entanglement', 'step'];

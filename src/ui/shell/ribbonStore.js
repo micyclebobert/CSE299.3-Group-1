@@ -1,6 +1,6 @@
 import { ribbonModes } from '../../canvas/ribbonItems.js';
 
-import { STORAGE_KEYS } from './storageKeys.js';
+import { STORAGE_KEYS } from './_storageKeys.js';
 
 export const RIBBON_STORAGE_KEY = STORAGE_KEYS.ribbon;
 

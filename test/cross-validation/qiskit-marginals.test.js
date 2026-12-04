@@ -19,9 +19,9 @@ import { resolvePythonEnv } from './pythonEnv.js';
 import { fromJson } from '../../src/circuit/Serializer.js';
 import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
 import { marginals } from '../../src/ai/SparseSummary.js';
-import { evaluate } from '../../src/sim/Evaluator.js';
+import { evaluate } from '../../src/sim/_Evaluator.js';
 // Seed the GateRegistry so evaluate() can resolve gate IDs.
-import '../../src/main.js';
+import '../../src/_main.js';
 
 const QISKIT_SCRIPT = new URL('./qiskit-differential.py', import.meta.url)
   .pathname;

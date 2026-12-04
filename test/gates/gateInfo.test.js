@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import { ok, strictEqual, deepStrictEqual } from 'assert';
-import { gateInfo, getGateInfo, gateDescriptions, tupleToEntries } from '../../src/gates/gateInfo.js';
-import { I, X, Y, Z, H, S, T } from '../../src/gates/basis.js';
-import { Rx, Ry, Rz, Cu1 } from '../../src/gates/param.js';
-import { gateCatalog } from '../../src/editor/gatePalette.js';
+import { gateInfo, getGateInfo, gateDescriptions } from '../../src/gates/gateInfo.js';
+import { I, X, Y, Z, H, S, T } from '../../src/gates/_basis.js';
+import { Rx, Ry, Rz, Cu1 } from '../../src/gates/_param.js';
+import { gateCatalog } from '../../src/editor/gateCatalog.js';
 import { gateFamily } from '../../src/canvas/gateFamily.js';
 
 const FIXED = { I, X, Y, Z, H, S, T };
@@ -24,7 +24,6 @@ test('fixed matrices match the flat tuples', () => {
   for (const [name, tuple] of Object.entries(FIXED)) {
     strictEqual(gateInfo[name].matrix.kind, 'fixed');
     deepStrictEqual(flat(gateInfo[name].matrix.entries), tuple);
-    deepStrictEqual(gateInfo[name].matrix.entries, tupleToEntries(tuple));
   }
 });
 

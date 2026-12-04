@@ -3,7 +3,7 @@ import { strictEqual, deepStrictEqual, ok, throws } from 'assert';
 import { toJson, fromJson } from '../../src/circuit/Serializer.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
-import { CATEGORY_SUBCIRCUITS } from '../../src/editor/gatePalette.js';
+import { CATEGORY_SUBCIRCUITS } from '../../src/editor/gateCatalog.js';
 import {
   hasGates, libraryEntry, isUserEntryName, userEntryLabel,
   referencesTo, rowCountChange, removeReferences, dependencyClosure, blockedWhileEditing, refreshFromLibrary,

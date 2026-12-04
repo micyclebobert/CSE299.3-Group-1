@@ -2,13 +2,13 @@ import { test } from 'node:test';
 import { strictEqual, ok, deepStrictEqual } from 'assert';
 import { AppController } from '../../../src/ui/controller/AppController.js';
 import { History } from '../../../src/state/History.js';
-import { gateCatalog } from '../../../src/editor/gatePalette.js';
+import { gateCatalog } from '../../../src/editor/gateCatalog.js';
 import { Interaction } from '../../../src/editor/Interaction.js';
 import { Debugger } from '../../../src/debugger/Debugger.js';
 import { DebuggerUI } from '../../../src/debugger/DebuggerUI.js';
 import { Condition } from '../../../src/ui/analysis/Condition.js';
 
-import '../../../src/main.js';
+import '../../../src/_main.js';
 
 const makeElement = () => ({
   textContent: '', className: '', style: {}, dataset: {},

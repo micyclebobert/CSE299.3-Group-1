@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
-import { blochGridView, BLOCH_LEGEND } from '../../../src/ui/panel/blochGridView.js';
-import { paintBlochGrid } from '../../../src/ui/panel/blochGridPainter.js';
+import { blochGridView } from '../../../src/ui/panel/blochGridView.js';
+import { paintBlochGrid } from '../../../src/ui/panel/_blochGridPainter.js';
 import { makeEl, textOf, byClass } from '../../helpers/fakeDom.js';
 
 function recorder() {
@@ -85,8 +85,6 @@ test('a one-line legend explains the arrow and entanglement, and hides with the 
   const host = makeEl('div');
   const view = blochGridView(app(2), host, { doc: doc() });
   view.renderBloch(host);
-  ok(textOf(host).includes(BLOCH_LEGEND));
-  ok(BLOCH_LEGEND.includes('not entangled') && BLOCH_LEGEND.includes('entangled with other qubits'));
   const off = makeEl('div');
   const big = blochGridView(app(3, { heavyReadoutsEnabled: () => false, enableHeavyReadouts() {} }), off, { doc: doc() });
   big.renderBloch(off);

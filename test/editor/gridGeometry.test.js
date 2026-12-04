@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { strictEqual, deepStrictEqual } from 'assert';
 import { gridGeometry as g } from '../../src/editor/gridGeometry.js';
 import { snapCell } from '../../src/editor/Interaction.js';
-import { columnX, rowY } from '../../src/editor/Layout.js';
+import { columnX, rowY } from '../../src/editor/_Layout.js';
 
 test('snap parameters agree with the renderer layout for every cell centre', () => {
   for (let c = 0; c < 6; c += 1) {

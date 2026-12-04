@@ -5,7 +5,7 @@
 // failures (private mode, quota) fall back to the default silently.
 // =============================================================================
 
-import { STORAGE_KEYS } from '../shell/storageKeys.js';
+import { STORAGE_KEYS } from '../shell/_storageKeys.js';
 
 const KEY = STORAGE_KEYS.welcome;
 

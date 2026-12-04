@@ -9,9 +9,9 @@
 // textContent only.
 // =============================================================================
 
-import { renderMarkdown } from './markdownPreview.js';
+import { renderMarkdown } from './_markdownPreview.js';
 
-export function hasHighlights(result) {
+function hasHighlights(result) {
   return result.highlights.rows.length + result.highlights.columns.length > 0;
 }
 

@@ -6,7 +6,7 @@
 // drag into one undo step, and the inspector-presence query.
 // =============================================================================
 
-import { cycleControlList } from '../../editor/controlEdit.js';
+import { cycleControlList } from '../../editor/_controlEdit.js';
 
 export const AppControllerDetails = {
   // True when the optional inspector leaf was injected (state-dependent cards need it).

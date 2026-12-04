@@ -5,11 +5,11 @@ import { History } from '../../../src/state/History.js';
 import { Gate, GateColumn } from '../../../src/circuit/GateColumn.js';
 import { Circuit } from '../../../src/circuit/Circuit.js';
 import { Serializer } from '../../../src/circuit/Serializer.js';
-import { gateCatalog } from '../../../src/editor/gatePalette.js';
+import { gateCatalog } from '../../../src/editor/gateCatalog.js';
 import { Interaction } from '../../../src/editor/Interaction.js';
 
 // Seed the GateRegistry so StepTrace can resolve gate IDs during simulation.
-import '../../../src/main.js';
+import '../../../src/_main.js';
 
 function makeElement() {
   const el = {

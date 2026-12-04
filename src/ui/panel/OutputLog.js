@@ -13,7 +13,7 @@ export function classifyStatus(message) {
   return ERROR_PATTERN.test(String(message)) ? 'error' : 'info';
 }
 
-export function formatTime(date) {
+function formatTime(date) {
   const two = (v) => String(v).padStart(2, '0');
   return `${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}`;
 }

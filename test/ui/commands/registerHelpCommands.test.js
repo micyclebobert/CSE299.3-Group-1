@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { strictEqual, deepStrictEqual } from 'assert';
 import { CommandRegistry } from '../../../src/ui/commands/CommandRegistry.js';
 import { registerHelpCommands } from '../../../src/ui/commands/registerHelpCommands.js';
-import { createKeyDispatcher } from '../../../src/ui/commands/keybindings.js';
+import { createKeyDispatcher } from '../../../src/ui/commands/_keybindings.js';
 
 test('Help: Keyboard Shortcuts toggles the sheet and answers the ? key', () => {
   const r = new CommandRegistry();

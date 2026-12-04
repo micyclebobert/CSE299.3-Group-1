@@ -14,7 +14,7 @@ import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
 
 // Seed the GateRegistry so StepTrace can resolve gate IDs.
-import '../../src/main.js';
+import '../../src/_main.js';
 
 const INV_SQRT2 = 1 / Math.sqrt(2);
 

@@ -3,11 +3,11 @@ import { test } from 'node:test';
 import { strictEqual, deepStrictEqual, ok } from 'assert';
 import { AppController } from '../../../src/ui/controller/AppController.js';
 import { History } from '../../../src/state/History.js';
-import { gateCatalog } from '../../../src/editor/gatePalette.js';
+import { gateCatalog } from '../../../src/editor/gateCatalog.js';
 import { Interaction } from '../../../src/editor/Interaction.js';
 import { makeEl } from '../../helpers/fakeDom.js';
 
-import '../../../src/main.js';
+import '../../../src/_main.js';
 
 globalThis.window = { addEventListener() {} };
 globalThis.document = { createElement: makeEl };

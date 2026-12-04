@@ -3,7 +3,7 @@
 // -----------------------------------------------------------------------------
 // Examples side-bar view: a filter box over a gallery of example cards. The
 // example list and the open action are injected (built in src/examples/ and
-// wired by main.js), so ui/ never imports algorithms/ or gates/.
+// wired by _main.js), so ui/ never imports algorithms/ or gates/.
 // =============================================================================
 
 import { exampleCard, matchesExample } from '../learn/exampleCard.js';

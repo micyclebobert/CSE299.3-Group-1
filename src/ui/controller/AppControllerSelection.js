@@ -9,9 +9,9 @@
 // =============================================================================
 
 import { Selection } from '../../editor/Selection.js';
-import { copySelection, deleteSelection, gatesInSelection, pasteClip } from '../../editor/clipboard.js';
-import { insertRowAt, removeRowAt, insertColumnAt } from '../../circuit/circuitEdits.js';
-import { groupIntoSubcircuit } from '../../circuit/circuitGroup.js';
+import { copySelection, deleteSelection, gatesInSelection, pasteClip } from '../../editor/_clipboard.js';
+import { insertRowAt, removeRowAt, insertColumnAt } from '../../circuit/_circuitEdits.js';
+import { groupIntoSubcircuit } from '../../circuit/_circuitGroup.js';
 import { normalizeName } from '../../editor/subcircuitLibrary.js';
 import { Circuit } from '../../circuit/Circuit.js';
 import { GateColumn } from '../../circuit/GateColumn.js';

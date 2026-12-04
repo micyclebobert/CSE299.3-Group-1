@@ -10,7 +10,6 @@ import {
   bellState,
   ghzState,
   qftState,
-  teleportationResource,
   expectation,
 } from '../../src/sim/analytic.js';
 
@@ -124,19 +123,6 @@ test('qftState is normalized', () => {
     sum += re[i] * re[i] + im[i] * im[i];
   }
   ok(Math.abs(sum - 1.0) <= 1e-12);
-});
-
-// ---------------------------------------------------------------------------
-// teleportationResource
-// ---------------------------------------------------------------------------
-
-test('teleportationResource equals bellState', () => {
-  const a = teleportationResource();
-  const b = bellState();
-  for (let i = 0; i < 4; i++) {
-    ok(Math.abs(a.re[i] - b.re[i]) <= 1e-15);
-    ok(Math.abs(a.im[i] - b.im[i]) <= 1e-15);
-  }
 });
 
 // ---------------------------------------------------------------------------

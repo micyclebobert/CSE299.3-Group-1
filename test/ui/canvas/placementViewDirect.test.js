@@ -1,7 +1,7 @@
 // Direct-manipulation cases for placementView (split from placementView.test.js: size cap).
 import { test } from 'node:test';
 import { strictEqual, deepStrictEqual } from 'assert';
-import { initPlacementView } from '../../../src/ui/canvas/placementView.js';
+import { initPlacementView } from '../../../src/ui/canvas/_placementView.js';
 import { Interaction } from '../../../src/editor/Interaction.js';
 import { Circuit } from '../../../src/circuit/Circuit.js';
 import { Gate, GateColumn } from '../../../src/circuit/GateColumn.js';

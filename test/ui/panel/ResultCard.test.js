@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strictEqual, deepStrictEqual, ok } from 'assert';
-import { ResultCard, hasHighlights } from '../../../src/ui/panel/ResultCard.js';
+import { ResultCard } from '../../../src/ui/panel/ResultCard.js';
 import { Result } from '../../../src/ui/analysis/Result.js';
 import { fakeDoc, byClass, textOf } from '../../helpers/fakeDom.js';
 
@@ -64,7 +64,6 @@ test('actions run with a dismiss helper', () => {
 
 test('hover reports highlights; none for results without any', () => {
   const r = result({ highlights: { rows: [1], columns: [2] } });
-  strictEqual(hasHighlights(r), true);
   const { c, calls } = card(r);
   c.el.fire('mouseenter');
   c.el.fire('mouseleave');

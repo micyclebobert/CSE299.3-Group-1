@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
 import { panelView } from '../../../src/ui/shell/panelView.js';
-import { PANEL_LEFT } from '../../../src/ui/shell/panels.js';
+import { PANEL_LEFT } from '../../../src/ui/shell/_panels.js';
 
 function makeElement() {
   const listeners = new Map();

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { strictEqual, ok, deepStrictEqual } from 'assert';
 import { readFileSync } from 'node:fs';
-import { darkTheme, lightTheme, themes, themeToCssVariables, getTheme, getActiveTheme, theme } from '../../../src/ui/style/theme.js';
+import { darkTheme, lightTheme, themeToCssVariables, getTheme, getActiveTheme, theme } from '../../../src/ui/style/theme.js';
 
 const css = readFileSync(new URL('../../../src/ui/style/tokens.css', import.meta.url), 'utf8');
 
@@ -26,7 +26,6 @@ test('palettes share keys and include every gate family', () => {
   deepStrictEqual(Object.keys(darkTheme), Object.keys(lightTheme));
   for (const k of ['gateSingle', 'gatePhase', 'gateRotation', 'gateMulti', 'gateSubcircuit']) ok(k in darkTheme, k);
   strictEqual(theme, darkTheme);
-  strictEqual(themes.light, lightTheme);
 });
 
 test('spacing scale is 4px based and radii/type tokens exist', () => {

@@ -2,8 +2,8 @@
 // src/debugger/BreakpointManager.js
 // -----------------------------------------------------------------------------
 // Discardable feature leaf: breakpoint management reading StepTrace.
-// Imported exclusively by main.js. Deleting this folder requires at most a
-// 2-line diff in main.js.
+// Imported exclusively by _main.js. Deleting this folder requires at most a
+// 2-line diff in _main.js.
 // =============================================================================
 
 export class BreakpointManager {

@@ -9,7 +9,7 @@
 // injected storage (best-effort). `target` is a CSS selector or "canvas:<id>".
 // =============================================================================
 
-import { STORAGE_KEYS } from '../shell/storageKeys.js';
+import { STORAGE_KEYS } from '../shell/_storageKeys.js';
 
 const KEY = STORAGE_KEYS.walkthroughPrefix;
 

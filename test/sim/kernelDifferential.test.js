@@ -11,15 +11,15 @@ import { mulberry32 } from '../helpers/mulberry32.js';
 import {
   PROFILES, applyReference, simulateReference, randomState,
 } from '../helpers/naiveReference.js';
-import { applyColumn } from '../../src/sim/stepTraceApply.js';
-import { evaluate } from '../../src/sim/Evaluator.js';
+import { applyColumn } from '../../src/sim/_stepTraceApply.js';
+import { evaluate } from '../../src/sim/_Evaluator.js';
 import { StepTrace } from '../../src/sim/StepTrace.js';
 import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
 
 // Seal-and-seed the GateRegistry.
-import '../../src/main.js';
+import '../../src/_main.js';
 
 const TOL = 1e-12;
 const FIXED = ['H', 'X', 'Y', 'Z', 'S', 'T', 'I'];

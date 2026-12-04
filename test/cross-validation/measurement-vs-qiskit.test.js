@@ -2,7 +2,7 @@
 // -----------------------------------------------------------------------------
 // M1.5 — Measurement Born rule & histogram vs Qiskit counts.
 //
-// Compares src/measurement/measurement.js (collapse + sampleHistogram) against
+// Compares src/measurement/_measurement.js (collapse + sampleHistogram) against
 // Qiskit measurement outcome probabilities:
 //
 //   - Always-run analytical/Born-rule tests (no Qiskit needed):
@@ -27,13 +27,13 @@ import { strictEqual, ok } from 'assert';
 import { spawnSync } from 'child_process';
 import { resolvePythonEnv } from './pythonEnv.js';
 import { StateVector } from '../../src/core/StateVector.js';
-import { collapse, sampleHistogram } from '../../src/measurement/measurement.js';
+import { collapse, sampleHistogram } from '../../src/measurement/_measurement.js';
 import { fromJson } from '../../src/circuit/Serializer.js';
 import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
-import { evaluate } from '../../src/sim/Evaluator.js';
+import { evaluate } from '../../src/sim/_Evaluator.js';
 
 // Seed the GateRegistry so evaluate() can resolve gate IDs.
-import '../../src/main.js';
+import '../../src/_main.js';
 import { mulberry32 } from '../helpers/mulberry32.js';
 
 const QISKIT_SCRIPT = new URL('./qiskit-differential.py', import.meta.url)

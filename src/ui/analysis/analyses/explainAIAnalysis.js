@@ -8,7 +8,7 @@
 // =============================================================================
 
 import { flattenCircuit } from '../../../circuit/Flatten.js';
-import { columnGroups, scopedGroups, stateAfter } from '../analysisSupport.js';
+import { columnGroups, scopedGroups, stateAfter } from '../_analysisSupport.js';
 
 export const explainAIAnalysis = Object.freeze({
   id: 'explainAI',

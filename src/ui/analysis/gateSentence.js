@@ -7,7 +7,7 @@
 
 const q = (row) => `q${row}`;
 
-export function controlText(controls) {
+function controlText(controls) {
   return (controls ?? []).map((c) => `${q(c.row)} is ${c.on === false ? 0 : 1}`).join(' and ');
 }
 

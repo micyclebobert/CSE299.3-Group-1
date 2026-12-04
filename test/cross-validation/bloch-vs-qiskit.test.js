@@ -32,10 +32,10 @@ import { StateVector } from '../../src/core/StateVector.js';
 import { Bloch } from '../../src/inspector/Bloch.js';
 import { fromJson } from '../../src/circuit/Serializer.js';
 import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
-import { evaluate } from '../../src/sim/Evaluator.js';
+import { evaluate } from '../../src/sim/_Evaluator.js';
 
 // Seed the GateRegistry so evaluate() can resolve gate IDs.
-import '../../src/main.js';
+import '../../src/_main.js';
 
 const BLOCH_SCRIPT = new URL('./bloch_ref.py', import.meta.url).pathname;
 const TOL = 1e-9;

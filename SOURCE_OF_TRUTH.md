@@ -22,8 +22,8 @@ SimQC executes in modern browsers and in **bare Node.js** with **strictly zero e
 
 ### 1.3 Three Primary Design Drivers
 1. **High Discard Probability for Optional Leaf Features:**
-   * Optional features (`debugger/`, `inspector/`, `ai/`) must be isolated leaves imported **only** by `main.js`.
-   * Deleting any optional feature folder must require at most a 2-line diff in `main.js`, with zero inter-feature dependencies.
+   * Optional features (`debugger/`, `inspector/`, `ai/`) must be isolated leaves imported **only** by `_main.js`.
+   * Deleting any optional feature folder must require at most a 2-line diff in `_main.js`, with zero inter-feature dependencies.
 2. **High-Leverage, Low-Line-Count V8 Optimizations:**
    * No GPU/WebGL shaders and no $\mathcal{O}(4^n)$ dense matrices in the execution loop.
    * **Human-Readable `Matrix` Authoring $\to$ Flat TypedArray Execution:** Gates are defined using `Complex` and `Matrix` classes once for readability and unitarity validation, then flattened at definition time into contiguous 8-number tuples (`number[8]` / `Float64Array(8)`). State vectors use split `Float64Array` buffers (`re[]`, `im[]`), eliminating heap allocations and pointer chasing ($\approx 80\%\text{--}100\%$ reduction in GC pressure; $3\times\text{--}8\times$ speedup).
@@ -62,14 +62,14 @@ Derived from a line-by-line audit of `Strilanc/Quirk` (`src/`, $106$ files / $27
 | **Circuit "Wires" Metaphor** | **Qubit Rows ($q \in \{0, \dots, n-1\}$)** | Each new qubit is simply a horizontal row in the editor grid; eliminates wire-routing abstractions. |
 | **Compact 2D-Array JSON for Everything** (`Serializer.js:486`) | **Two-Tier Serialization:** Verbose Canonical v1 JSON + Ephemeral `deflate-raw` Base64-URL Codec | Preserves explicit `"bitOrder": "little-endian"` and radian keys for CLI/AI while compressing URLs to $< 150$ chars. |
 | **Time Parameter `t` Threaded Everywhere** (`CircuitStats.js:229`) | **Completely Removed** | Eliminates continuous time-threading across `Gate`, `Evaluator`, and `StepTrace`. |
-| **Inline Display Gates on Canvas** (`gates/*Display*.js`) | **Canvas Readout Overlays + VS Code-Style Dockable Bottom Panel Tabs** | Readouts are never gates and never enter `circuit/`: per-row P(1) bars, mini Bloch discs and entanglement badges are drawn as canvas overlays fed by a provider (`inspector/StepReadouts.js`, reached through `Inspector.readouts`) that `main.js` injects; deleting `inspector/` makes the overlays disappear while `inspector/` stays deletable. |
+| **Inline Display Gates on Canvas** (`gates/*Display*.js`) | **Canvas Readout Overlays + VS Code-Style Dockable Bottom Panel Tabs** | Readouts are never gates and never enter `circuit/`: per-row P(1) bars, mini Bloch discs and entanglement badges are drawn as canvas overlays fed by a provider (`inspector/StepReadouts.js`, reached through `Inspector.readouts`) that `_main.js` injects; deleting `inspector/` makes the overlays disappear while `inspector/` stays deletable. |
 | **Missing / Deferred Per-Qubit Bloch Readout** | **Bottom Panel Bloch Sphere Tab with Per-Qubit Subtabs** | Directly reuses the exact $2 \times 2$ reduced density matrix $\rho_q$ computed for entanglement highlighting. |
 | **Closure JSDoc (`!number`) & License Headers** | **Plain ESM + Flat Array Contracts; No Headers** | Avoids JSDoc friction on flat numeric tuples and removes boilerplate noise. |
 
 ### 2.3 Rejected Quirk Subsystems & Structural Defects Prevented
 * **WebGL GPU Pipeline Rejected ($\sim 6,600$ of $27,401$ LOC):** `webgl/` ($13$ files, $\sim 2,400$ LOC), `CircuitEvalContext.js:30,33,71` (`WglTexture`, `WglTextureTrader`), `circuit/{GateShaders,CircuitShaders,KetShaderUtil,KetTextureUtil}.js` ($\sim 600$ LOC), and `knownEffectToShader` across `gates/` ($\sim 3,600$ LOC). GPU texture state requires expensive GPU-to-CPU readbacks on every column step, which is incompatible with a mid-circuit stepwise debugger.
 * **God Classes Stripped & Split ($400$ LOC Hard Ceiling):**
-  * `ui/DisplayedCircuit.js` ($1,678$ LOC, $57$ methods) $\to$ split into `Layout.js`, `Renderer.js`, and `Interaction.js`.
+  * `ui/DisplayedCircuit.js` ($1,678$ LOC, $57$ methods) $\to$ split into `_Layout.js`, `Renderer.js`, and `Interaction.js`.
   * `math/Matrix.js` ($1,456$ LOC) $\to$ stripped to definition-time unitarity checks and $N \times N$ Kronecker products for $n \le 6$ differential tests.
   * `base/Seq.js` ($1,172$ LOC) $\to$ replaced by standard JS array methods (`map`, `filter`, `reduce`).
   * `circuit/Gate.js` ($1,062$ LOC with `GateBuilder`, drawers, tooltips, click handlers) $\to$ stripped to a passive value object.
@@ -86,7 +86,7 @@ Derived from a line-by-line audit of `Strilanc/Quirk` (`src/`, $106$ files / $27
 ### 3.1 Dependency Graph & Shared Trace Ownership
 ```
                        ┌────────────────────────────────────────────────────┐
-                       │                      main.js                       │
+                       │                      _main.js                       │
                        │ (SOLE importer of gates/ and discardable features) │
                        └──────┬──────────────────┬───────────────────┬──────┘
                               │                  │                   │
@@ -119,13 +119,13 @@ Derived from a line-by-line audit of `Strilanc/Quirk` (`src/`, $106$ files / $27
   * `.tmp/` — Ephemeral scratch files and folders; may disappear at any time.
   * `.dump/` — Semi-permanent artifacts, benchmark logs, and differential test dumps.
 * **Source Tree Layout:** the folder hierarchy is settled and documented in `FOLDER_STRUCTURE.md`; the layer responsibilities are:
-  * **`main.js`:** Application bootstrap and dependency wiring. The **only** file permitted to import `gates/` or discardable feature modules. It registers and seals the gate table, loads each leaf through a guarded dynamic import, and exports `browserDeps()`. `index.html` passes that bag to `browserApp(deps)` in `ui/shell/browserApp.js`.
+  * **`_main.js`:** Application bootstrap and dependency wiring. The **only** file permitted to import `gates/` or discardable feature modules. It registers and seals the gate table, loads each leaf through a guarded dynamic import, and exports `browserDeps()`. `index.html` passes that bag to `browserApp(deps)` in `ui/shell/browserApp.js`.
   * **`core/` (L1 — Pure Math & State Memory):** `Complex.js`, `Matrix.js`, `StateVector.js`. Zero DOM, zero upward imports.
-  * **`circuit/` (L2 — Passive Data Model & Serialization):** `Circuit.js`, `GateColumn.js`, `GateRegistry.js`, `Flatten.js`, `Serializer.js`, `URLCodec.js`, `circuitEdits.js`, `circuitGroup.js`. Imports `core/` only; **never** imports `gates/`.
-  * **`gates/` (Gate Definitions):** `basis.js` (fixed gates), `param.js` (rotations and `Cu1`), `gateInfo.js` (descriptions). Imported by `main.js` **only**.
-  * **`sim/` & `measurement/` (L3 — Execution Engine):** `kernel.js` (bare-function hot-path operations), `Evaluator.js`, `StepTrace.js` (with `stepTraceApply.js` and `stepTraceCompare.js`), `analytic.js`, `limits.js`, and `measurement/measurement.js` (single-shot collapse and repeated-shot sampling).
+  * **`circuit/` (L2 — Passive Data Model & Serialization):** `Circuit.js`, `GateColumn.js`, `_GateRegistry.js`, `Flatten.js`, `Serializer.js`, `URLCodec.js`, `_circuitEdits.js`, `_circuitGroup.js`. Imports `core/` only; **never** imports `gates/`.
+  * **`gates/` (Gate Definitions):** `_basis.js` (fixed gates), `_param.js` (rotations and `Cu1`), `gateInfo.js` (descriptions). Imported by `_main.js` **only**.
+  * **`sim/` & `measurement/` (L3 — Execution Engine):** `_kernel.js` (bare-function hot-path operations), `_Evaluator.js`, `StepTrace.js` (with `_stepTraceApply.js` and `_stepTraceCompare.js`), `analytic.js`, `_limits.js`, and `measurement/measurement.js` (single-shot collapse and repeated-shot sampling).
   * **`algorithms/` (Canonical Quantum Algorithms):** Verified circuit builders and runners for Deutsch–Jozsa (and Bernstein–Vazirani), Grover, QFT, and Shor.
-  * **`editor/` (pure editor logic) and `canvas/` (pure painting items):** `editor/` holds `Interaction.js` (drag-and-drop state machine), `Layout.js` and `gridGeometry.js` (cell coordinate math), `Selection.js`, `hitTest.js`, `gatePalette.js`, and related helpers. `canvas/` holds `Renderer.js` and draw-item builders (ruler, ribbon, playhead, selection, cursor, readouts). Both are DOM-free and Node-testable.
+  * **`editor/` (pure editor logic) and `canvas/` (pure painting items):** `editor/` holds `Interaction.js` (drag-and-drop state machine), `_Layout.js` and `gridGeometry.js` (cell coordinate math), `Selection.js`, `hitTest.js`, `gateCatalog.js`, and related helpers. `canvas/` holds `Renderer.js` and draw-item builders (ruler, ribbon, playhead, selection, cursor, readouts). Both are DOM-free and Node-testable.
   * **`ui/` (L4 — DOM shell):** `shell/` (layout, tabs, status bar, storage, `browserApp.js`), `commands/` (every action is a registered command), `controller/` (`AppController` mixins), `canvas/` (DOM grid painters), `details/` (right-panel cards), `analysis/` (Insights models), `panel/` (bottom-panel views), `sidebar/` (Gates, Library, Run & Debug, Examples), `learn/` (Welcome, walkthroughs, glossary, shortcut sheet) and `style/` (`tokens.css`, `theme.js`, etc.). Never imports leaves or `algorithms/`.
   * **`debugger/` (Discardable Leaf):** Step controls, breakpoint manager, and the active virtual-column pointer, reading `StepTrace`.
   * **`inspector/` (Discardable Leaf):** Amplitude and probability data, shot histograms, per-qubit Bloch vectors, and the single-qubit purity ($\text{Tr}(\rho_q^2)$) calculator, reading `StepTrace`. Row-end readout items on the canvas are only drawn when this provider is injected.
@@ -138,8 +138,8 @@ Derived from a line-by-line audit of `Strilanc/Quirk` (`src/`, $106$ files / $27
 | # | Architectural Rule | Mechanical Enforcement |
 |---|---|---|
 | 1 | **Zero DOM in Engine:** `core/`, `circuit/`, `sim/`, `measurement/` must never reference `window`, `document`, or DOM globals. | ESLint `no-restricted-globals` + bare Node CLI execution |
-| 2 | **Gate Isolation:** `gates/` is imported by `main.js` and **nothing else**. | ESLint `no-restricted-imports` |
-| 3 | **Feature Leaf Isolation:** Nothing outside `main.js` may import `debugger/`, `inspector/`, or `ai/`. | ESLint `no-restricted-imports` |
+| 2 | **Gate Isolation:** `gates/` is imported by `_main.js` and **nothing else**. | ESLint `no-restricted-imports` |
+| 3 | **Feature Leaf Isolation:** Nothing outside `_main.js` may import `debugger/`, `inspector/`, or `ai/`. | ESLint `no-restricted-imports` |
 | 4 | **Zero Inter-Feature Edges:** No imports between `debugger/`, `inspector/`, and `ai/`. | ESLint `no-restricted-imports` + CI discardability test |
 | 5 | **Shared Trace Ownership:** `StepTrace` is produced by `sim/` and owned by no feature. | Code review + Rule 4 |
 | 6 | **No Barrel Files:** Import concrete module files directly with explicit `.js` extensions (`import * as Kernel from './kernel.js'`). | ESLint `no-restricted-imports` |
@@ -212,7 +212,7 @@ export class StateVector {
 | **$15 \le n \le 20$** | $512\text{ KB} \to 16.8\text{ MB}$ | Permitted with **UI Advisory Warning** | **Ephemeral Replay Mode** (single mutable buffer pair; fast-forward replay on backward seek) | On-demand click only |
 | **$n > 20$** *(Hard Cap $n = 24$)* | $33.5\text{ MB} \to 268.4\text{ MB}$ | **Hard Refusal on Browser Main Thread** (reserved for bare Node CLI) | Disabled in browser UI | Disabled in browser UI |
 
-### 4.4 Hot-Path Kernel Rules (`kernel.js`)
+### 4.4 Hot-Path Kernel Rules (`_kernel.js`)
 Every function mutating state-vector buffers must obey these six rules:
 1. **Bare Module Functions + ESM Namespace Import:** Export as bare functions (`export function applySingleQubitGate(...)`) and import via `import * as Kernel from './kernel.js'`. Never wrap kernels in static class methods.
 2. **Zero Heap Allocation:** No `Complex`, no `Matrix`, no objects, no closures, and no array literals inside loops. Use the canonical unrolled $2 \times 2$ scalar complex update over flat 8-number tuples `g = [g00re, g00im, g01re, g01im, g10re, g10im, g11re, g11im]`:
@@ -354,7 +354,7 @@ Every function mutating state-vector buffers must obey these six rules:
 2. **Layer 2 — Schedule Projection (`scheduleColumns(instructions) -> ExecutionColumn[]`):**
    * Lightweight, zero-copy grouper that buckets adjacent instructions sharing the same `virtualColumn` into 2D `ExecutionColumn[]` slices so `Evaluator` and `StepTrace` step strictly across physical column boundaries without exposing non-physical intra-column states.
 
-### 6.3 `Evaluator.js` & Tiered Adaptive `StepTrace`
+### 6.3 `_Evaluator.js` & Tiered Adaptive `StepTrace`
 * **`evaluate(schedule, numQubits) -> StateVector`:** Fast single-buffer execution from virtual column $0$ to end with zero intermediate allocations.
 * **`createStepTrace(schedule, numQubits) -> StepTrace`:** Dynamically selects its internal storage strategy based on qubit count $n$:
   * **Dense Mode ($n \le 12$):** Allocates persistent working buffers (`re[]`, `im[]`) plus a `snapshots` array sized to the schedule length. Lazily clones buffers strictly at virtual column boundaries ($\approx 1.3\text{ MB}$ for $20$ columns at $n = 12$) for instantaneous $O(1)$ timeline scrubbing.
@@ -468,7 +468,7 @@ SimQC adapts pretrained open-weights instruct models via a three-layer local sta
 | **3** | `circuit/Serializer.js` (v1 JSON + URL codec) + `GateRegistry` injection | Property test: `fromJson(toJson(c)).isEqualTo(c)` across generated circuits | **Completed** |
 | **4** | `circuit/Flatten.js` (`flattenCircuit` + `scheduleColumns`) + `sim/Evaluator.js` + Tiered `StepTrace` + `measurement/` | Flatten 3-qubit circuit, evaluate & step in both Dense and Ephemeral modes, verify Born probabilities sum to $1 \pm 10^{-12}$ | **Completed** |
 | **5** | `sim/analytic.js` + `algorithms/` ($\ge 3$ of DJ, Grover, QFT, Shor) | Curated closed-form expectations and theoretical algorithm distributions verified | **Completed** |
-| **6** | `editor/` (`Layout.js`, `Interaction.js`) + `canvas/` (`Renderer.js`, pure, Node-testable) + `ui/` panels | `Layout.js` unit-tested in bare Node without DOM; interactive drag-and-drop verified | **Completed** |
+| **6** | `editor/` (`_Layout.js`, `Interaction.js`) + `canvas/` (`Renderer.js`, pure, Node-testable) + `ui/` panels | `_Layout.js` unit-tested in bare Node without DOM; interactive drag-and-drop verified | **Completed** |
 | **7** | Engine Breakpoints (`StepTrace.findStepWhere`) | `findStepWhere` returns exact virtual column index on known multi-qubit circuits | **Completed** |
 | **8** | `state/History.js` | Undo/redo round-trip over $100$ random circuit operations using `Circuit.isEqualTo` | **Completed** |
 | **9** | `inspector/` (Amplitudes, Shot Histogram, Purity $\gamma_q$ Row Glow, Per-Qubit Bloch Sphere Subtabs) | Reads `StepTrace` only; Bell/GHZ states shrink Bloch vectors to $0$ and glow rows at $S_L = 0.5$ | **Completed** |

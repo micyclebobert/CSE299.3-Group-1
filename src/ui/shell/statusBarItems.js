@@ -6,7 +6,7 @@
 // info.size ({ label, detail } from sim/limits sizeAdvisory) adds a warning item above 12 qubits.
 // =============================================================================
 
-import { MAX_DENSE_QUBITS } from '../../sim/limits.js';
+import { MAX_DENSE_QUBITS } from '../../sim/_limits.js';
 
 export function traceModeLabel(numQubits) {
   return numQubits <= MAX_DENSE_QUBITS ? 'Dense' : 'Ephemeral';

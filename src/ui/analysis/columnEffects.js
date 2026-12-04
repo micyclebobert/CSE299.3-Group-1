@@ -11,7 +11,7 @@
 import { ketLabel } from '../details/ketLabel.js';
 import { formatPhase } from '../details/formatComplex.js';
 import { entanglementClass } from '../details/purityWords.js';
-import { rowLinearEntropy } from './rowEntropy.js';
+import { rowLinearEntropy } from './_rowEntropy.js';
 
 const PROB_EPS = 1e-9;
 const PHASE_EPS = 1e-6;

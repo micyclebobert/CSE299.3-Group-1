@@ -7,9 +7,9 @@
 // |<psi|phi>|^2, why it differs and the rows that differ (highlighted).
 // =============================================================================
 
-import { buffers, stateAfter } from '../analysisSupport.js';
+import { buffers, stateAfter } from '../_analysisSupport.js';
 import { verifyCandidates } from '../verifyCandidates.js';
-import { explainDifference, expectedState } from '../verifyDifference.js';
+import { explainDifference, expectedState } from '../_verifyDifference.js';
 
 const MATCH = 1 - 1e-9;
 const NEAR = 0.5;

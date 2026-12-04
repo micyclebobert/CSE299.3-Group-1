@@ -11,7 +11,7 @@
 import { Circuit } from '../circuit/Circuit.js';
 import { GateColumn } from '../circuit/GateColumn.js';
 import { fromJson, toJson } from '../circuit/Serializer.js';
-import { CATEGORY_SUBCIRCUITS } from './gatePalette.js';
+import { CATEGORY_SUBCIRCUITS } from './gateCatalog.js';
 
 export const USER_ENTRY_PREFIX = 'user:';
 const LIBRARY_FORMAT = 'simqc-subcircuit-library';

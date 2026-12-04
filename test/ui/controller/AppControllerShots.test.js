@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
 import { AppController } from '../../../src/ui/controller/AppController.js';
 import { History } from '../../../src/state/History.js';
-import { gateCatalog } from '../../../src/editor/gatePalette.js';
+import { gateCatalog } from '../../../src/editor/gateCatalog.js';
 import { Interaction } from '../../../src/editor/Interaction.js';
 
-import '../../../src/main.js';
+import '../../../src/_main.js';
 
 function makeElement() {
   const el = {

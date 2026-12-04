@@ -6,7 +6,7 @@
 // Primary export: `registry` (matches base filename registry.js -> registry).
 // Provides lazy get(name), list(), and has(name) accessors over AI leaf
 // modules. Loads leaves via dynamic import so deleting any ai/ module does not
-// crash main.js. Does NOT re-export concrete modules (preserves leaf
+// crash _main.js. Does NOT re-export concrete modules (preserves leaf
 // deletability; zero inter-leaf edges). DOM-free; runs in bare Node.js.
 // =============================================================================
 
@@ -39,7 +39,7 @@ export const registry = {
       const mod = await importer(name);
       return mod[name];
     } catch (err) {
-      // Never throw: main.js awaits these at top level, so a rejection would stop the whole app.
+      // Never throw: _main.js awaits these at top level, so a rejection would stop the whole app.
       if (!isMissingModule(err)) {
         console.warn(`ai/${name}.js failed to load: ${err && err.message}`);
       }

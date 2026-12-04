@@ -1,6 +1,6 @@
-import { columnX, rowY } from '../editor/Layout.js';
+import { columnX, rowY } from '../editor/_Layout.js';
 import { gridGeometry } from '../editor/gridGeometry.js';
-import { hasSpecialSymbol } from './gateSymbols.js';
+import { hasSpecialSymbol } from './_gateSymbols.js';
 import { gateFamilyColor } from './gateFamily.js';
 import { rulerItems, emptyHintItem } from './rulerItems.js';
 import { readoutItems } from './readoutItems.js';

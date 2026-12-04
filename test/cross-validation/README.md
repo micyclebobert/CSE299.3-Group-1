@@ -264,16 +264,16 @@ Add the new library to the "Modules Cross-Validated" table below.
 | SimQC module | Reference library | Test file | What is compared |
 |--------------|-------------------|-----------|------------------|
 | `src/core/StateVector.js` | Qiskit Statevector | `qiskit-vs-simqc.test.js` | Final state-vector amplitudes |
-| `src/sim/kernel.js` | Qiskit Statevector | `qiskit-vs-simqc.test.js` | Per-gate unitary application |
-| `src/sim/Evaluator.js` | Qiskit Statevector | `qiskit-vs-simqc.test.js` | Full circuit evaluation |
+| `src/sim/_kernel.js` | Qiskit Statevector | `qiskit-vs-simqc.test.js` | Per-gate unitary application |
+| `src/sim/_Evaluator.js` | Qiskit Statevector | `qiskit-vs-simqc.test.js` | Full circuit evaluation |
 | `src/sim/StepTrace.js` | Qiskit Statevector (prefix circuits) | `qiskit-steptrace.test.js` | Intermediate states at each column boundary |
 | `src/core/SparseSummary.js` | Qiskit partial_trace | `qiskit-marginals.test.js` | Per-qubit reduced density matrix (rho00, S_L, gamma) |
 | `src/circuit/Serializer.js` | N/A (self-consistency) | `serializer-roundtrip.test.js` | JSON round-trip `isEqualTo`, key order, no unexpected fields |
-| `src/gates/basis.js` | Qiskit gate library | `qiskit-gate-matrix.test.js` | I, X, Y, Z, H, S, T on \|0⟩ and \|1⟩ |
-| `src/gates/param.js` | Qiskit RX/RY/RZ/CU1 | `qiskit-gate-matrix.test.js` | Rx, Ry, Rz, Cu1 with matching radian angles |
-| `src/circuit/GateRegistry.js` | Qiskit gate library | `qiskit-gate-matrix.test.js` | CNOT (both directions), CZ, SWAP, Toffoli |
+| `src/gates/_basis.js` | Qiskit gate library | `qiskit-gate-matrix.test.js` | I, X, Y, Z, H, S, T on \|0⟩ and \|1⟩ |
+| `src/gates/_param.js` | Qiskit RX/RY/RZ/CU1 | `qiskit-gate-matrix.test.js` | Rx, Ry, Rz, Cu1 with matching radian angles |
+| `src/circuit/_GateRegistry.js` | Qiskit gate library | `qiskit-gate-matrix.test.js` | CNOT (both directions), CZ, SWAP, Toffoli |
 | `src/algorithms/qft.js` | Qiskit QFT | `qiskit-vs-simqc.test.js` | QFT(n) for n=1..4 |
-| `src/algorithms/dj.js` | Qiskit (custom oracles) | `qiskit-vs-simqc.test.js` | Deutsch–Jozsa constant/balanced, n=1..3 |
+| `src/algorithms/_dj.js` | Qiskit (custom oracles) | `qiskit-vs-simqc.test.js` | Deutsch–Jozsa constant/balanced, n=1..3 |
 | `src/algorithms/grover.js` | Qiskit GroverOperator | `qiskit-vs-simqc.test.js` | Grover n=2, peak amplification |
 | `src/algorithms/shor.js` | Qiskit (order-finding) | `qiskit-vs-simqc.test.js` | Shor (15,7), (21,2), (35,2) |
 

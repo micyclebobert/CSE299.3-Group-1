@@ -7,7 +7,7 @@
 // null when the leaf is not installed. The model choice persists in storage.
 // =============================================================================
 
-import { STORAGE_KEYS } from '../shell/storageKeys.js';
+import { STORAGE_KEYS } from '../shell/_storageKeys.js';
 
 const STORAGE_KEY = STORAGE_KEYS.aiModel;
 const FALLBACK_MODEL = 'qwen2.5:3b';

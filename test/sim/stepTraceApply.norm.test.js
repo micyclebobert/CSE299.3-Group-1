@@ -1,15 +1,15 @@
 // =============================================================================
 // test/sim/stepTraceApply.norm.test.js
-// Debug-mode per-gate normalization check. Does not import main.js so test
+// Debug-mode per-gate normalization check. Does not import _main.js so test
 // gates can be registered in an unsealed registry.
 // =============================================================================
 
 import { test } from 'node:test';
 import { ok, strictEqual, throws } from 'assert';
-import { applyColumn } from '../../src/sim/stepTraceApply.js';
-import { evaluate } from '../../src/sim/Evaluator.js';
+import { applyColumn } from '../../src/sim/_stepTraceApply.js';
+import { evaluate } from '../../src/sim/_Evaluator.js';
 import { StepTrace } from '../../src/sim/StepTrace.js';
-import { registerFixedGate } from '../../src/circuit/GateRegistry.js';
+import { registerFixedGate } from '../../src/circuit/_GateRegistry.js';
 
 const S = Math.SQRT1_2;
 registerFixedGate('H', [S, 0, S, 0, S, 0, -S, 0]);

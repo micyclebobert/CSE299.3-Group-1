@@ -11,14 +11,14 @@ import { test } from 'node:test';
 import { ok, strictEqual, throws } from 'assert';
 import { qft } from '../../src/algorithms/qft.js';
 import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
-import { evaluate } from '../../src/sim/Evaluator.js';
+import { evaluate } from '../../src/sim/_Evaluator.js';
 import { StepTrace } from '../../src/sim/StepTrace.js';
 import { qftState } from '../../src/sim/analytic.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
 
 // Seed the GateRegistry so evaluate() can resolve 'Cu1' and 'SWAP'.
-import '../../src/main.js';
+import '../../src/_main.js';
 import { mulberry32 } from '../helpers/mulberry32.js';
 
 const TOL = 1e-12;

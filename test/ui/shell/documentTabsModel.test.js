@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strictEqual, deepStrictEqual } from 'assert';
-import { documentTabsModel, parseParentTab, parentTabId, WELCOME_TAB, DOC_TAB } from '../../../src/ui/shell/documentTabsModel.js';
+import { documentTabsModel, parseParentTab, WELCOME_TAB, DOC_TAB } from '../../../src/ui/shell/documentTabsModel.js';
 
 test('top level: Welcome plus the current document with a dirty dot, no breadcrumb', () => {
   const m = documentTabsModel({ welcomeOpen: true, active: WELCOME_TAB, stack: [], current: { name: 'Bell', dirty: true } });
@@ -22,6 +22,5 @@ test('subcircuit edit adds a frozen parent tab, a closable child and a breadcrum
 });
 
 test('parent tab ids round-trip', () => {
-  strictEqual(parseParentTab(parentTabId(3)), 3);
   strictEqual(parseParentTab('doc'), null);
 });

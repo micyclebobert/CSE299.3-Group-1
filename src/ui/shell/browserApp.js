@@ -1,18 +1,18 @@
 import { AppController } from '../controller/AppController.js';
 import { layout } from './layout.js';
 import { canvasRenderer } from '../canvas/canvasRenderer.js';
-import { initInspectorTabsView } from '../panel/inspectorTabsView.js';
-import { initInspectorStateView } from '../panel/inspectorStateView.js';
+import { initInspectorTabsView } from '../panel/_inspectorTabsView.js';
+import { initInspectorStateView } from '../panel/_inspectorStateView.js';
 import { blochGridView } from '../panel/blochGridView.js';
 import { measureOnceView } from '../panel/measureOnceView.js';
 import { codeEditorView } from '../panel/codeEditorView.js';
-import { initInspectorHistogramView } from '../panel/inspectorHistogramView.js';
-import { initPlacementView } from '../canvas/placementView.js';
+import { initInspectorHistogramView } from '../panel/_inspectorHistogramView.js';
+import { initPlacementView } from '../canvas/_placementView.js';
 import { panelView } from './panelView.js';
 import { Tabs } from './Tabs.js';
 import { ActivityBar } from './ActivityBar.js';
 import { StatusBar } from './StatusBar.js';
-import { restoreLayout, createLayoutAutosave } from './layoutStore.js';
+import { restoreLayout, createLayoutAutosave } from './_layoutStore.js';
 import { SidebarViews } from '../sidebar/SidebarViews.js';
 import { debugSetup } from './debugSetup.js';
 import { OutputLog } from '../panel/OutputLog.js';
@@ -27,25 +27,25 @@ import { themeToggle } from './themeToggle.js';
 import { ribbonStore as createRibbonStore } from './ribbonStore.js';
 import { CommandRegistry } from '../commands/CommandRegistry.js';
 import { CommandPalette } from '../commands/CommandPalette.js';
-import { createKeyDispatcher } from '../commands/keybindings.js';
+import { createKeyDispatcher } from '../commands/_keybindings.js';
 import { registerAppCommands } from '../commands/registerAppCommands.js';
 import { contextMenuItems } from '../commands/contextMenuItems.js';
 import { ContextMenu } from './ContextMenu.js';
-import { toolbarOverflow } from './ToolbarOverflow.js';
-import { bindCommandButtons, bindCommandAttributes } from '../commands/commandButtons.js';
+import { toolbarOverflow } from './_ToolbarOverflow.js';
+import { bindCommandButtons, bindCommandAttributes } from '../commands/_commandButtons.js';
 import { GateHoverCard } from '../canvas/GateHoverCard.js';
 import { AppControllerShots } from '../controller/AppControllerShots.js';
 import { learnSetup } from '../learn/learnSetup.js';
 import { helpSetup } from '../learn/helpSetup.js';
 import { safeStorage } from './safeStorage.js';
-import { migrateStorage } from './storageKeys.js';
-import { describeCell } from '../canvas/cellDescription.js';
+import { migrateStorage } from './_storageKeys.js';
+import { describeCell } from '../canvas/_cellDescription.js';
 import { LibraryView } from '../sidebar/LibraryView.js';
 
 // ---------------------------------------------------------------------------
 // browserApp — slim DOM orchestrator for the SimQC browser shell.
 // Creates the AppController and wires the split UI modules together.
-// DOM-only; single named export. main.js assembles the injected dependencies
+// DOM-only; single named export. _main.js assembles the injected dependencies
 // (leaves, gates, examples) and index.html passes them to browserApp(deps).
 // ---------------------------------------------------------------------------
 

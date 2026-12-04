@@ -5,9 +5,9 @@
 // =============================================================================
 
 import { Serializer } from '../../circuit/Serializer.js';
-import { assertRegisteredGates } from '../../circuit/GateRegistry.js';
+import { assertRegisteredGates } from '../../circuit/_GateRegistry.js';
 import { Gate, GateColumn } from '../../circuit/GateColumn.js';
-import { findGate, isParameterized, gateParameterBounds } from '../../editor/gatePalette.js';
+import { findGate, isParameterized, gateParameterBounds } from '../../editor/gateCatalog.js';
 
 export const AppControllerGates = {
   applyCircuit(circuit) {

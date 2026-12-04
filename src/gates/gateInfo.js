@@ -4,7 +4,7 @@
 // Frozen display metadata for every registered gate: names, plain-language
 // descriptions, effect on |0> and |1>, Bloch action and matrix data. Pure data
 // derived from basis.js / param.js; no formatting (the UI formats), no DOM.
-// Injected into the UI and ai/ leaves exclusively through main.js.
+// Injected into the UI and ai/ leaves exclusively through _main.js.
 //
 // matrix kinds:
 //   { kind: 'fixed', entries }   2x2 [[{re,im},{re,im}],[...]] from the flat tuple
@@ -14,11 +14,11 @@
 // or null for gates acting on several qubits.
 // =============================================================================
 
-import { I, X, Y, Z, H, S, T } from './basis.js';
-import { Cu1, Rx, Ry, Rz } from './param.js';
+import { I, X, Y, Z, H, S, T } from './_basis.js';
+import { Cu1, Rx, Ry, Rz } from './_param.js';
 
 // Flat 8-tuple [re00, im00, re01, im01, re10, im10, re11, im11] -> 2x2 {re, im} entries.
-export function tupleToEntries(tuple) {
+function tupleToEntries(tuple) {
   const at = (k) => ({ re: tuple[2 * k], im: tuple[2 * k + 1] });
   return [[at(0), at(1)], [at(2), at(3)]];
 }

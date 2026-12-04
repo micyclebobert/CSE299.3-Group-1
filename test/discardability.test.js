@@ -35,17 +35,17 @@ function diffLineCount(a, b) {
 }
 
 for (const [leaf, symbols] of Object.entries(LEAVES)) {
-  test(`deleting ${leaf}/ needs <= ${MAX_DIFF_LINES} lines changed in main.js and the CLI still runs`, async () => {
+  test(`deleting ${leaf}/ needs <= ${MAX_DIFF_LINES} lines changed in _main.js and the CLI still runs`, async () => {
     const dir = copyWithoutLeaf(leaf);
     try {
       ok(!fs.existsSync(path.join(dir, 'src', leaf)), 'leaf deleted');
 
       // The loadLeaf mechanism degrades missing leaves to undefined; no edit is required.
-      const original = fs.readFileSync(path.join(ROOT, 'src/main.js'), 'utf8');
-      const copied = fs.readFileSync(path.join(dir, 'src/main.js'), 'utf8');
-      ok(diffLineCount(original, copied) <= MAX_DIFF_LINES, 'main.js diff within budget');
+      const original = fs.readFileSync(path.join(ROOT, 'src/_main.js'), 'utf8');
+      const copied = fs.readFileSync(path.join(dir, 'src/_main.js'), 'utf8');
+      ok(diffLineCount(original, copied) <= MAX_DIFF_LINES, '_main.js diff within budget');
 
-      const main = await import(pathToFileURL(path.join(dir, 'src/main.js')).href);
+      const main = await import(pathToFileURL(path.join(dir, 'src/_main.js')).href);
       for (const name of symbols) strictEqual(main[name], undefined, `${name} absent without ${leaf}/`);
       for (const name of ['registerFixedGate', 'seal', 'createShell', 'URLCodec', 'theme']) {
         ok(main[name] !== undefined, `${name} still exported`);
@@ -64,8 +64,8 @@ for (const [leaf, symbols] of Object.entries(LEAVES)) {
   });
 }
 
-test('with every leaf present, main.js exports all leaf symbols', async () => {
-  const main = await import(pathToFileURL(path.join(ROOT, 'src/main.js')).href);
+test('with every leaf present, _main.js exports all leaf symbols', async () => {
+  const main = await import(pathToFileURL(path.join(ROOT, 'src/_main.js')).href);
   for (const symbols of Object.values(LEAVES)) {
     for (const name of symbols) ok(main[name] !== undefined, `${name} defined`);
   }

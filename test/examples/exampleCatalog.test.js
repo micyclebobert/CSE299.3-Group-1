@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import { ok, strictEqual, deepStrictEqual } from 'assert';
-import '../../src/main.js';
+import '../../src/_main.js';
 import { exampleCatalog } from '../../src/examples/exampleCatalog.js';
 import { Serializer } from '../../src/circuit/Serializer.js';
 import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
-import { evaluate } from '../../src/sim/Evaluator.js';
+import { evaluate } from '../../src/sim/_Evaluator.js';
 
 const run = (circuit) => evaluate(scheduleColumns(flattenCircuit(circuit)), circuit.numQubits);
 const examples = exampleCatalog();

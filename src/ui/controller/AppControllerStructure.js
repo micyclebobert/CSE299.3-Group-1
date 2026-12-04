@@ -6,10 +6,10 @@
 
 import { Circuit } from '../../circuit/Circuit.js';
 import { flattenCircuit, scheduleColumns } from '../../circuit/Flatten.js';
-import { makeStepColumnMap } from './stepColumnMap.js';
+import { makeStepColumnMap } from './_stepColumnMap.js';
 import { StepTrace } from '../../sim/StepTrace.js';
 import { Gate, GateColumn } from '../../circuit/GateColumn.js';
-import { sizeTier, MAX_DENSE_QUBITS } from '../../sim/limits.js';
+import { sizeTier, MAX_DENSE_QUBITS } from '../../sim/_limits.js';
 
 export const AppControllerStructure = {
   resetCircuit(numQubits = 2) {

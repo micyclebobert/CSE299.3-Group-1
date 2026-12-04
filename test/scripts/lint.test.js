@@ -50,10 +50,10 @@ test('engine DOM globals are flagged, property access and comments are not', () 
   deepStrictEqual(rulesFor({ 'src/ui/a.js': 'export const a = window;\n' }), []);
 });
 
-test('gates/ imported outside main.js is flagged, main.js is allowed', () => {
+test('gates/ imported outside _main.js is flagged, _main.js is allowed', () => {
   const gate = { 'src/gates/g.js': 'export const g = 1;\n' };
   deepStrictEqual(rulesFor({ ...gate, 'src/ui/u.js': "import { g } from '../gates/g.js';\nexport const u = g;\n" }), ['leaf-import']);
-  deepStrictEqual(rulesFor({ ...gate, 'src/main.js': "import { g } from './gates/g.js';\nexport const m = g;\n" }), []);
+  deepStrictEqual(rulesFor({ ...gate, 'src/_main.js': "import { g } from './gates/g.js';\nexport const m = g;\n" }), []);
 });
 
 test('inter-leaf imports are flagged for static, export-from and dynamic forms', () => {
@@ -123,9 +123,9 @@ test('stripCode keeps line structure', () => {
   ok(!out.includes('str'));
 });
 
-test('ui layers may not import main.js, algorithms/ or examples/', () => {
-  const targets = { 'src/main.js': 'export const m = 1;\n', 'src/algorithms/a.js': 'export const a = 1;\n', 'src/examples/e.js': 'export const e = 1;\n' };
-  const rels = { 'src/main.js': '../../main.js', 'src/algorithms/a.js': '../../algorithms/a.js', 'src/examples/e.js': '../../examples/e.js' };
+test('ui layers may not import _main.js, algorithms/ or examples/', () => {
+  const targets = { 'src/_main.js': 'export const m = 1;\n', 'src/algorithms/a.js': 'export const a = 1;\n', 'src/examples/e.js': 'export const e = 1;\n' };
+  const rels = { 'src/_main.js': '../../_main.js', 'src/algorithms/a.js': '../../algorithms/a.js', 'src/examples/e.js': '../../examples/e.js' };
   for (const dir of ['ui/x', 'canvas', 'editor', 'state']) {
     for (const [file, spec] of Object.entries(rels)) {
       const importer = dir.includes('/') ? spec : spec.replace('../../', '../');
@@ -133,11 +133,11 @@ test('ui layers may not import main.js, algorithms/ or examples/', () => {
       deepStrictEqual(rulesFor({ [file]: targets[file], [`src/${dir}/u.js`]: `import { ${name[0]} } from '${importer}';\nexport const u = ${name[0]};\n` }), ['ui-layering'], `${dir} -> ${file}`);
     }
   }
-  deepStrictEqual(rulesFor({ 'src/examples/e.js': 'export const e = 1;\n', 'src/main.js': "import { e } from './examples/e.js';\nexport const m = e;\n" }), []);
+  deepStrictEqual(rulesFor({ 'src/examples/e.js': 'export const e = 1;\n', 'src/_main.js': "import { e } from './examples/e.js';\nexport const m = e;\n" }), []);
   deepStrictEqual(rulesFor({ 'src/algorithms/a.js': 'export const a = 1;\n', 'src/examples/e.js': "import { a } from '../algorithms/a.js';\nexport const e = a;\n" }), []);
 });
 
-test('examples/ may only be imported by main.js (and itself)', () => {
+test('examples/ may only be imported by _main.js (and itself)', () => {
   const e = { 'src/examples/e.js': 'export const e = 1;\n' };
   deepStrictEqual(rulesFor({ ...e, 'src/sim/s.js': "import { e } from '../examples/e.js';\nexport const s = e;\n" }).includes('ui-layering'), true);
 });

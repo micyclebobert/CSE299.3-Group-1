@@ -6,7 +6,7 @@
 // the global key dispatcher never sees them. Document is injected for testing.
 // =============================================================================
 
-import { trapFocus } from '../shell/focusTrap.js';
+import { trapFocus } from '../shell/_focusTrap.js';
 
 export class CommandPalette {
   constructor(registry, getContext = () => ({}), doc = document) {

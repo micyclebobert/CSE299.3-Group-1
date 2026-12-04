@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { strictEqual, deepStrictEqual } from 'assert';
 import { circuitStore, parseCircuits, withRenamedCircuit } from '../../../src/ui/shell/circuitStore.js';
-import { STORAGE_KEYS } from '../../../src/ui/shell/storageKeys.js';
+import { STORAGE_KEYS } from '../../../src/ui/shell/_storageKeys.js';
 
 const memory = () => { const m = new Map(); return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); } }; };
 

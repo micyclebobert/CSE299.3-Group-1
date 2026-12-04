@@ -1,0 +1,4 @@
+Title: Trim test-only exports, rename gatePalette to gateCatalog, tidy imports
+
+Summary:
+Renamed `src/editor/gatePalette.js` -> `gateCatalog.js` (and its test) so the file matches its primary export; importers and canonical docs updated. `GateRegistry.js`, `Layout.js`, `kernel.js` are toolbox modules with no single main export and stay as documented exceptions (allowlisted in the scratch auditor). Triaged the 90 test-only exports with three Haiku subagents: kept exports whose tests exercise real behaviour, dropped 12 trivial ones (playheadLabel, columnPitch/rowPitch, tupleToEntries, teleportationResource, controlText, HOVER_DELAY_MS, formatTime, hasHighlights, BLOCH_LEGEND, parentTabId, themes) with their shallow assertions. Removed the unused `PHASE_*`/`snapCell` re-export from `main.js`. Folded the duplicate named+namespace import in `test/gates/basis.test.js` into `Basis.*`. `npm run lint` and `npm test` pass.

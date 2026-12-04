@@ -8,7 +8,7 @@
 // =============================================================================
 
 import { flattenCircuit } from '../../../circuit/Flatten.js';
-import { touchedRows } from '../analysisSupport.js';
+import { touchedRows } from '../_analysisSupport.js';
 
 export function propagate(instructions, inputRows) {
   const influenced = new Set(inputRows);

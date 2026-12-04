@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import { ok } from 'assert';
 import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
-import { evaluate } from '../../src/sim/Evaluator.js';
+import { evaluate } from '../../src/sim/_Evaluator.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
 import { Bloch } from '../../src/inspector/Bloch.js';
@@ -17,7 +17,7 @@ import { Purity } from '../../src/inspector/Purity.js';
 import { mulberry32 } from '../helpers/mulberry32.js';
 
 // Seed the GateRegistry so evaluate() can resolve gate IDs.
-import '../../src/main.js';
+import '../../src/_main.js';
 
 const TOL = 1e-12;
 

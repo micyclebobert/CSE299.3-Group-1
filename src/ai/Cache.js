@@ -4,7 +4,7 @@
 // Discardable feature leaf: content-addressed explanation cache keyed by
 // SHA-256(canonicalJson + "|" + schemaVersion + "|" + promptVersion).
 // Pure JS SHA-256 (no Node crypto) so it runs in bare Node.js and browsers.
-// Imported exclusively by main.js via the ai/ leaf.
+// Imported exclusively by _main.js via the ai/ leaf.
 // =============================================================================
 
 const SCHEMA_VERSION = '1';

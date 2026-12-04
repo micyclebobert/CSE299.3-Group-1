@@ -1,7 +1,7 @@
 // Row-end readout draw items: P(1) bar with percentage, mini Bloch disc and entanglement badge.
-// Pure geometry; values come from a provider injected by main.js (inspector/StepReadouts).
+// Pure geometry; values come from a provider injected by _main.js (inspector/StepReadouts).
 
-import { rowY } from '../editor/Layout.js';
+import { rowY } from '../editor/_Layout.js';
 
 const BAR_W = 44;
 const BAR_H = 8;

@@ -4,13 +4,13 @@
 // Discardable feature leaf: stretch / non-guaranteed capability. Translates a
 // natural-language prompt into canonical v1 JSON, validated via
 // Serializer.fromJson(json), and returns a Circuit. Never injects raw
-// matrices; only registered gate string IDs. Imported exclusively by main.js
+// matrices; only registered gate string IDs. Imported exclusively by _main.js
 // via the ai/ leaf. DOM-free; runs in bare Node.js.
 // =============================================================================
 
 import { Serializer } from '../circuit/Serializer.js';
-import { HARD_CLI_CAP } from '../sim/limits.js';
-import { DEFAULT_MODEL, FALLBACK_MODEL, checkOllamaHealth, callOllami } from './ollama.js';
+import { HARD_CLI_CAP } from '../sim/_limits.js';
+import { DEFAULT_MODEL, FALLBACK_MODEL, checkOllamaHealth, callOllami } from './_ollama.js';
 
 const DEFAULT_RETRIES = 3;
 

@@ -3,7 +3,7 @@
 // -----------------------------------------------------------------------------
 // Member 4 — Differential verification harness.
 //
-// Compares Member 1's O(2^n) pairwise kernel (via src/sim/Evaluator.js) against
+// Compares Member 1's O(2^n) pairwise kernel (via src/sim/_Evaluator.js) against
 // Sprint 1's O(4^n) naive Matrix.tensorProduct path for random circuits up to
 // n = 6, tolerance 1e-12. Tests across all 6 amplitude profiles per
 // SOURCE_OF_TRUTH §9.2 Layer 6:
@@ -18,16 +18,16 @@ import { ok, strictEqual } from 'assert';
 import { Complex } from '../src/core/Complex.js';
 import { Matrix } from '../src/core/Matrix.js';
 import { StateVector } from '../src/core/StateVector.js';
-import * as Kernel from '../src/sim/kernel.js';
-import { getGate } from '../src/circuit/GateRegistry.js';
-import { applyColumn } from '../src/sim/stepTraceApply.js';
+import * as Kernel from '../src/sim/_kernel.js';
+import { getGate } from '../src/circuit/_GateRegistry.js';
+import { applyColumn } from '../src/sim/_stepTraceApply.js';
 import { Gate, GateColumn } from '../src/circuit/GateColumn.js';
 import { Circuit } from '../src/circuit/Circuit.js';
 import { flattenCircuit, scheduleColumns } from '../src/circuit/Flatten.js';
 
-// Seed the GateRegistry (main.js is the sole importer of gates/; import it
+// Seed the GateRegistry (_main.js is the sole importer of gates/; import it
 // here so evaluate() can resolve gate IDs in tests).
-import '../src/main.js';
+import '../src/_main.js';
 
 const TOL = 1e-12; // n <= 8 per CONVENTIONS.md #226
 const NORM_TOL = 1e-9;

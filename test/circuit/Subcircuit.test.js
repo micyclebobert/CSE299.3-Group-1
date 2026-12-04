@@ -10,8 +10,8 @@ import { Circuit } from '../../src/circuit/Circuit.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
 import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
 import { toJson, fromJson, SerializerError } from '../../src/circuit/Serializer.js';
-import { evaluate } from '../../src/sim/Evaluator.js';
-import '../../src/main.js';
+import { evaluate } from '../../src/sim/_Evaluator.js';
+import '../../src/_main.js';
 
 const col = (...gates) => new GateColumn({ gates });
 const H = (t) => new Gate({ name: 'H', target: t });

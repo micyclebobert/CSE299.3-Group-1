@@ -12,7 +12,7 @@ import { gridGeometry } from '../editor/gridGeometry.js';
 
 const SHADE_ALPHA = 0.45;
 
-export function playheadLabel(boundary) {
+function playheadLabel(boundary) {
   return boundary <= 0 ? 'start' : `after col ${boundary}`;
 }
 

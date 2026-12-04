@@ -3,12 +3,12 @@ import { strictEqual, deepStrictEqual, ok } from 'assert';
 import { AppController } from '../../../src/ui/controller/AppController.js';
 import { History } from '../../../src/state/History.js';
 import { Interaction } from '../../../src/editor/Interaction.js';
-import { gateCatalog } from '../../../src/editor/gatePalette.js';
+import { gateCatalog } from '../../../src/editor/gateCatalog.js';
 import { Inspector } from '../../../src/inspector/Inspector.js';
 import { Renderer } from '../../../src/canvas/Renderer.js';
 import { getActiveTheme } from '../../../src/ui/style/theme.js';
 import { gateInfo, gateDescriptions } from '../../../src/gates/gateInfo.js';
-import '../../../src/main.js';
+import '../../../src/_main.js';
 
 const makeElement = () => ({ textContent: '', className: '', style: {}, dataset: {}, appendChild: (c) => c, addEventListener() {}, removeEventListener() {}, closest: () => null, getContext: () => ({}) });
 globalThis.window = { addEventListener() {} };

@@ -20,7 +20,7 @@ import { flattenCircuit } from '../../src/circuit/Flatten.js';
 import { simulateReference } from '../../test/helpers/naiveReference.js';
 // Seed the GateRegistry (cli/cli.js is the sole importer of gates/; the
 // spawned CLI seeds it itself, but evaluate() here needs it too).
-import '../../src/main.js';
+import '../../src/_main.js';
 
 const realFetch = globalThis.fetch;
 

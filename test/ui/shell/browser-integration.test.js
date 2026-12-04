@@ -3,7 +3,7 @@ import { strictEqual, ok, deepStrictEqual } from 'assert';
 import { AppController } from '../../../src/ui/controller/AppController.js';
 import { History } from '../../../src/state/History.js';
 import { Interaction } from '../../../src/editor/Interaction.js';
-import { gateCatalog } from '../../../src/editor/gatePalette.js';
+import { gateCatalog } from '../../../src/editor/gateCatalog.js';
 import { Debugger } from '../../../src/debugger/Debugger.js';
 import { DebuggerUI } from '../../../src/debugger/DebuggerUI.js';
 import { Serializer } from '../../../src/circuit/Serializer.js';
@@ -14,8 +14,8 @@ import {
   PANEL_MAIN,
   PANEL_RIGHT,
   PANEL_BOTTOM,
-} from '../../../src/ui/shell/panels.js';
-import '../../../src/main.js';
+} from '../../../src/ui/shell/_panels.js';
+import '../../../src/_main.js';
 const GEOMETRY = { colPitch: 80, rowPitch: 48, colOffset: 80, rowOffset: 20 };
 function makeElement() {
   const listeners = new Map();

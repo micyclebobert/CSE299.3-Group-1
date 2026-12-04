@@ -394,7 +394,7 @@ The UI is a dockable, VS Code-style workspace in dark or light theme (toggle in 
 
 **Analyses (Insights tab).** *Explain* (plain-language description of a scope, built from the circuit and state, no model needed), *Influence*, *Find step* (first step where a structured condition holds), *Verify* (does the circuit do what you claim, checked on the actual state) and *Generate* (candidate circuits that satisfy a condition, verified before they are shown).
 
-**Examples.** Superposition, Bell pair, GHZ, phase kickback, teleportation, superdense coding, Deutsch-Jozsa (constant and balanced), Bernstein-Vazirani, Shor order finding (N = 15, a = 7), and Grover search and the QFT with a selectable size (2 to 5 qubits), each with a short note on what to look for. Examples are listed in the Examples side-bar view and the palette. The catalog is built from the `algorithms/` builders and injected by `main.js`.
+**Examples.** Superposition, Bell pair, GHZ, phase kickback, teleportation, superdense coding, Deutsch-Jozsa (constant and balanced), Bernstein-Vazirani, Shor order finding (N = 15, a = 7), and Grover search and the QFT with a selectable size (2 to 5 qubits), each with a short note on what to look for. Examples are listed in the Examples side-bar view and the palette. The catalog is built from the `algorithms/` builders and injected by `_main.js`.
 
 **Walkthroughs.** Four guided lessons (Superposition, Entanglement, Interference, Phase kickback), listed on the Welcome tab and under *Help: Start Walkthrough...* in the palette. A small card points at the part of the UI to use, checks your circuit and the resulting state after every change, advances itself when the goal is met, and has Back, Next and Skip. Progress is saved in `localStorage`.
 
@@ -408,13 +408,13 @@ The UI is a dockable, VS Code-style workspace in dark or light theme (toggle in 
 
 ## 📁 Repository structure
 
-The full folder map, with the role of each folder and the injection flow from `main.js` to the browser shell, is in [`FOLDER_STRUCTURE.md`](FOLDER_STRUCTURE.md). In short:
+The full folder map, with the role of each folder and the injection flow from `_main.js` to the browser shell, is in [`FOLDER_STRUCTURE.md`](FOLDER_STRUCTURE.md). In short:
 
 ```
 .
 ├── index.html               # browser entry: browserApp(browserDeps())
 ├── src/
-│   ├── main.js              # bootstrap: gate registry, leaf loading, dependency bag
+│   ├── _main.js              # bootstrap: gate registry, leaf loading, dependency bag
 │   ├── core/ circuit/ sim/  # headless engine (zero DOM)
 │   ├── measurement/ state/  # shot sampling; undo/redo history
 │   ├── gates/ algorithms/   # gate catalog; canonical circuit builders

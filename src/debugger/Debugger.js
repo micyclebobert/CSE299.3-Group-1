@@ -4,9 +4,9 @@
 // Discardable feature leaf: core Debugger class (constructor, state queries,
 // callbacks, static facade) wired to BreakpointManager and Timeline.
 // Playback controls and breakpoint management are mixed in from
-// DebuggerPlayback.js and DebuggerBreakpoints.js (imported by main.js).
-// Imported exclusively by main.js. Deleting this folder requires at most a
-// 2-line diff in main.js.
+// _DebuggerPlayback.js and _DebuggerBreakpoints.js (imported by _main.js).
+// Imported exclusively by _main.js. Deleting this folder requires at most a
+// 2-line diff in _main.js.
 // =============================================================================
 
 import { BreakpointManager } from './BreakpointManager.js';
@@ -20,9 +20,9 @@ import { StepTrace } from '../sim/StepTrace.js';
  * - Static facade (fromCircuit)
  *
  * Playback controls (reset, next, seek, runToBreakpoint, runToPreviousBreakpoint,
- * scrub, scrubToStart, scrubToEnd) are mixed in from DebuggerPlayback.js.
+ * scrub, scrubToStart, scrubToEnd) are mixed in from _DebuggerPlayback.js.
  * Breakpoint management (getBreakpointManager, column/predicate breakpoints,
- * clearAllBreakpoints) is mixed in from DebuggerBreakpoints.js.
+ * clearAllBreakpoints) is mixed in from _DebuggerBreakpoints.js.
  * All operations read from StepTrace; no mutations of simulation state.
  */
 export class Debugger {

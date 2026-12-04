@@ -5,7 +5,7 @@
 // =============================================================================
 
 import { StateVector } from '../../core/StateVector.js';
-import { sampleHistogram, collapse } from '../../measurement/measurement.js';
+import { sampleHistogram, collapse } from '../../measurement/_measurement.js';
 import { ketLabel } from '../details/ketLabel.js';
 
 const MEASURE_LOG_MAX = 10;

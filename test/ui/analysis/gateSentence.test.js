@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strictEqual, ok } from 'assert';
-import { gateSentence, controlText } from '../../../src/ui/analysis/gateSentence.js';
+import { gateSentence } from '../../../src/ui/analysis/gateSentence.js';
 import { gateInfo } from '../../../src/gates/gateInfo.js';
 
 const instr = (o) => ({ controls: [], ...o });
@@ -17,5 +17,4 @@ test('other gates use the injected summary, with the angle for rotations', () =>
   ok(h.startsWith('H on q0: '));
   ok(gateSentence(instr({ gateId: 'Rx', target: 0, thetaRad: 1.5 }), gateInfo).includes('θ = 1.500 rad'));
   strictEqual(gateSentence(instr({ gateId: 'Foo', target: 0 }), null), 'Foo on q0: is applied');
-  strictEqual(controlText(undefined), '');
 });

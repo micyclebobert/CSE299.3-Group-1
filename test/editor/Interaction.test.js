@@ -11,7 +11,7 @@ import {
 } from '../../src/editor/Interaction.js';
 import { Circuit, Circuit as BoxCircuit } from '../../src/circuit/Circuit.js';
 import { Gate, GateColumn, Gate as BoxGate, GateColumn as BoxColumn } from '../../src/circuit/GateColumn.js';
-import { gateCatalog, subcircuitDefinition } from '../../src/editor/gatePalette.js';
+import { gateCatalog, subcircuitDefinition } from '../../src/editor/gateCatalog.js';
 
 const H_ENTRY = gateCatalog().find((e) => e.name === 'H');
 const X_ENTRY = gateCatalog().find((e) => e.name === 'X');

@@ -8,7 +8,7 @@
 // edits to one document are replaced rather than accumulated.
 // =============================================================================
 
-import { circuitKey, createBreakpointStore } from './breakpointStore.js';
+import { circuitKey, createBreakpointStore } from './_breakpointStore.js';
 
 export function breakpointPersistence(app, storage) {
   const store = createBreakpointStore(storage);

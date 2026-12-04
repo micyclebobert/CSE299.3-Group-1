@@ -9,7 +9,7 @@
 
 import { Circuit } from '../circuit/Circuit.js';
 import { Gate, GateColumn } from '../circuit/GateColumn.js';
-import { nearestFreeRows } from './freeRows.js';
+import { nearestFreeRows } from './_freeRows.js';
 import { rewireGate } from './rewireGate.js';
 
 export const PHASE_IDLE = 'idle';

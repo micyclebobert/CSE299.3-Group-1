@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { strictEqual, deepStrictEqual, ok } from 'assert';
 import { registerEditCommands } from '../../../src/ui/commands/registerEditCommands.js';
 import { CommandRegistry } from '../../../src/ui/commands/CommandRegistry.js';
-import { createKeyDispatcher } from '../../../src/ui/commands/keybindings.js';
+import { createKeyDispatcher } from '../../../src/ui/commands/_keybindings.js';
 import { Selection } from '../../../src/editor/Selection.js';
 
 function setup(over = {}) {
