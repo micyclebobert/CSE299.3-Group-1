@@ -1,0 +1,4 @@
+Title: Commit fern-trampoline worktree and merge into main
+
+Summary:
+Committed the uncommitted work from the fern-trampoline git worktree into a single commit (d50ac17: "AI explainer warmCache batch, sparse cache-key and CLI path fix (fern-trampoline)"), covering src/ai/AIExplainer.js (new static warmCache batch method + sparse k/probThreshold cache-key inputs), test/ai/AIExplainer.test.js, test/cross-validation/harnessHelpers.js (CLI path via fileURLToPath), and two new files (docs/AGENT_LOGS entry, test/cross-validation/ai-builder-differential.test.js). Fast-forward merged fern-trampoline into main, then removed the .kilo/worktrees/fern-trampoline worktree. Working tree is clean; main is ahead of origin/main by 1 commit. npm test shows no new failures vs the base commit (the Qiskit cross-validation and aiExplainerView gate-description failures are pre-existing/environmental, confirmed on base b54b48d).
