@@ -10,6 +10,7 @@ import assert from 'node:assert';
 import { describe, it, afterEach } from 'node:test';
 import { AIBuilder } from '../../src/ai/AIBuilder.js';
 import { Serializer } from '../../src/circuit/Serializer.js';
+import { HARD_CLI_CAP } from '../../src/sim/limits.js';
 
 const realFetch = globalThis.fetch;
 
@@ -17,6 +18,13 @@ function mockFetch(responseOrError) {
   let callArgs = null;
   const fakeFetch = async (input, init) => {
     callArgs = { input, init };
+    // Health check endpoint: /api/tags
+    if (typeof input === 'string' && input.includes('/api/tags')) {
+      return new Response(JSON.stringify({ models: [{ name: 'qwen2.5:3b' }] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
     if (responseOrError instanceof Error) throw responseOrError;
     return responseOrError;
   };
@@ -158,6 +166,13 @@ describe('AIBuilder', () => {
     assert.equal(body.options.num_ctx, 4096);
   });
 
+  it('passes options.num_ctx to Ollama', async () => {
+    const fetchMock = mockFetch(okResponse(JSON.stringify(bellJson)));
+    await AIBuilder.build('Bell state', 2, { num_ctx: 8192 });
+    const body = JSON.parse(fetchMock.callArgs().init.body);
+    assert.equal(body.options.num_ctx, 8192);
+  });
+
   it('round-trips: built circuit equals the expected Circuit', async () => {
     mockFetch(okResponse(JSON.stringify(bellJson)));
     const result = await AIBuilder.build('Bell state on 2 qubits', 2);
@@ -190,6 +205,31 @@ describe('AIBuilder', () => {
     assert.equal(result.ok, false);
     assert.match(result.error, /3 qubit rows, expected 2/);
   });
+
+  // P2 #7: max-qubit guard at the builder layer
+  it('rejects numQubits above HARD_CLI_CAP without calling Ollama', async () => {
+    const fetchMock = mockFetch(okResponse(JSON.stringify(bellJson)));
+    const result = await AIBuilder.build('Bell state', HARD_CLI_CAP + 1);
+    assert.equal(result.ok, false);
+    assert.ok(result.error.includes(`exceeds builder max-qubit limit of ${HARD_CLI_CAP}`));
+    assert.equal(fetchMock.callArgs(), null, 'fetch must not be called when numQubits exceeds the limit');
+  });
+
+  it('accepts numQubits equal to HARD_CLI_CAP', async () => {
+    const bell3 = { ...bellJson, numQubits: HARD_CLI_CAP };
+    mockFetch(okResponse(JSON.stringify(bell3)));
+    const result = await AIBuilder.build('Bell state', HARD_CLI_CAP);
+    assert.equal(result.ok, true);
+    assert.equal(result.circuit.numQubits, HARD_CLI_CAP);
+  });
+
+  // P2 #6: streaming mode forwards stream: true to Ollama
+  it('forwards stream: true to Ollama when options.stream is set', async () => {
+    const fetchMock = mockFetch(okResponse(JSON.stringify(bellJson)));
+    await AIBuilder.build('Bell state', 2, { stream: true });
+    const body = JSON.parse(fetchMock.callArgs().init.body);
+    assert.equal(body.stream, true);
+  });
 });
 
 describe('AIBuilder network failure handling', () => {
@@ -199,7 +239,14 @@ describe('AIBuilder network failure handling', () => {
 
   function scriptedFetch(steps) {
     const state = { calls: 0 };
-    globalThis.fetch = async () => {
+    globalThis.fetch = async (input) => {
+      // Health check endpoint: /api/tags
+      if (typeof input === 'string' && input.includes('/api/tags')) {
+        return new Response(JSON.stringify({ models: [{ name: 'qwen2.5:3b' }] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
       const step = steps[Math.min(state.calls, steps.length - 1)];
       state.calls += 1;
       if (step instanceof Error) throw step;
@@ -224,31 +271,36 @@ describe('AIBuilder network failure handling', () => {
     const result = await AIBuilder.build('Bell', 2);
     assert.equal(result.ok, false);
     assert.match(result.error, /Ollama unavailable after retries: fetch failed/);
-    assert.equal(state.calls, 3);
+    // primary model (3 retries) + fallback model (3 retries) = 6 chat calls
+    assert.equal(state.calls, 6);
   });
 
   it('honours options.retries', async () => {
     const state = scriptedFetch([new TypeError('fetch failed')]);
     await AIBuilder.build('Bell', 2, { retries: 5 });
-    assert.equal(state.calls, 5);
+    // 2 models x 5 retries = 10 chat calls
+    assert.equal(state.calls, 10);
     const single = scriptedFetch([new TypeError('fetch failed')]);
     await AIBuilder.build('Bell', 2, { retries: 1 });
-    assert.equal(single.calls, 1);
+    // 2 models x 1 retry = 2 chat calls
+    assert.equal(single.calls, 2);
   });
 
   it('does not retry non-network errors', async () => {
     const state = scriptedFetch([new Error('boom')]);
     const result = await AIBuilder.build('Bell', 2);
     assert.equal(result.ok, false);
-    assert.equal(state.calls, 1);
+    // primary model (1 call, non-network break) + fallback model (1 call) = 2
+    assert.equal(state.calls, 2);
   });
 
   it('reports HTTP 500 without retrying', async () => {
     const state = scriptedFetch([() => new Response('oops', { status: 500 })]);
     const result = await AIBuilder.build('Bell', 2);
     assert.equal(result.ok, false);
+    // primary model + fallback model, each 1 call = 2
     assert.match(result.error, /Ollama HTTP 500/);
-    assert.equal(state.calls, 1);
+    assert.equal(state.calls, 2);
   });
 
   it('reports a malformed (non-JSON) HTTP body', async () => {
@@ -269,6 +321,13 @@ describe('AIBuilder network failure handling', () => {
     let signalSeen;
     let calls = 0;
     globalThis.fetch = async (_url, init) => {
+      // Health check endpoint: /api/tags
+      if (typeof _url === 'string' && _url.includes('/api/tags')) {
+        return new Response(JSON.stringify({ models: [{ name: 'qwen2.5:3b' }] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
       calls += 1;
       signalSeen = init.signal;
       const err = new Error('The operation was aborted');
@@ -277,8 +336,9 @@ describe('AIBuilder network failure handling', () => {
     };
     const result = await AIBuilder.build('Bell', 2);
     assert.equal(result.ok, false);
-    assert.match(result.error, /aborted/);
-    assert.equal(calls, 1);
+    assert.match(result.error, /Ollama unavailable after retries:/);
+    // primary model (1 aborted call) + fallback model (1 aborted call) = 2
+    assert.equal(calls, 2);
     assert.ok(signalSeen instanceof AbortSignal);
   });
 });

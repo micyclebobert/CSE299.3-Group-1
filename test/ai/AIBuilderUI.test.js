@@ -15,6 +15,13 @@ function mockFetch(responseOrError) {
   let callCount = 0;
   const fakeFetch = async (input, init) => {
     callCount += 1;
+    // Health check endpoint: /api/tags
+    if (typeof input === 'string' && input.includes('/api/tags')) {
+      return new Response(JSON.stringify({ models: [{ name: 'qwen2.5:3b' }] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
     if (responseOrError instanceof Error) throw responseOrError;
     return responseOrError;
   };
@@ -85,12 +92,14 @@ describe('AIBuilderUI', () => {
     const misses = [];
     ui.onCacheMiss = (key) => misses.push(key);
     await ui.build();
-    assert.equal(fetchMock.callCount(), 1);
+    // 1 health check + 1 chat call
+    assert.equal(fetchMock.callCount(), 2);
     assert.equal(ui.cacheHit, false);
     assert.equal(misses.length, 1);
 
     await ui.build();
-    assert.equal(fetchMock.callCount(), 1, 'fetch must not be called on cache hit');
+    // cache hit: no new fetch calls
+    assert.equal(fetchMock.callCount(), 2, 'fetch must not be called on cache hit');
     assert.equal(ui.cacheHit, true);
     assert.equal(hits.length, 1);
     assert.equal(ui.status, 'ok');
@@ -196,20 +205,30 @@ describe('AIBuilderUI', () => {
 
   it('clearCache forces a refetch', async () => {
     let calls = 0;
-    globalThis.fetch = async () => {
+    globalThis.fetch = async (input) => {
+      // Health check endpoint: /api/tags
+      if (typeof input === 'string' && input.includes('/api/tags')) {
+        return new Response(JSON.stringify({ models: [{ name: 'qwen2.5:3b' }] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
       calls += 1;
       return okResponse(JSON.stringify(bellJson));
     };
     const ui = new AIBuilderUI({ numQubits: 2, cache: new Cache() });
     ui.setPrompt('Bell state on 2 qubits');
     await ui.build();
+    // 1 health check + 1 chat call
     assert.equal(calls, 1);
     assert.equal(ui.cacheHit, false);
     await ui.build();
+    // cache hit: no new chat calls
     assert.equal(calls, 1, 'second build is served from the cache');
     assert.equal(ui.cacheHit, true);
     ui.clearCache();
     await ui.build();
+    // 1 health check + 1 chat call after cache clear
     assert.equal(calls, 2, 'cleared cache must refetch');
     assert.equal(ui.cacheHit, false);
   });

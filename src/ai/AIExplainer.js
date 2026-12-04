@@ -6,12 +6,16 @@
 // Built strictly last (SOURCE_OF_TRUTH §8.1). DOM-free; runs in bare Node.js.
 // =============================================================================
 
-const DEFAULT_MODEL = 'qwen2.5:3b';
-const DEFAULT_NUM_CTX = 4096;
-const OLLAMA_BASE = 'http://localhost:11434';
-const OLLAMA_CHAT_ENDPOINT = `${OLLAMA_BASE}/api/chat`;
-
 import { Cache } from './Cache.js';
+import {
+  DEFAULT_MODEL,
+  FALLBACK_MODEL,
+  DEFAULT_NUM_CTX,
+  checkOllamaHealth,
+  callOllami,
+} from './ollama.js';
+
+const PROMPT_VERSION = '1';
 
 // Minimal standalone fallback; main.js injects the full descriptions map (options.gateDescriptions).
 const FALLBACK_DESCRIPTIONS = {
@@ -29,7 +33,7 @@ const FALLBACK_DESCRIPTIONS = {
  * @param {number} numQubits
  * @returns {string}
  */
-function buildPrompt(instructions, summaries, numQubits) {
+function buildPrompt(instructions, summaries, numQubits, options = {}) {
   const lines = [];
   lines.push(
     'You are a quantum computing tutor. Explain the following quantum circuit '
@@ -37,10 +41,22 @@ function buildPrompt(instructions, summaries, numQubits) {
   );
   lines.push(`The circuit acts on ${numQubits} qubit row(s) (little-endian indexing: row 0 is the least-significant bit).`);
   lines.push(`It contains ${instructions.length} gate instruction(s) across virtual columns.`);
+
+  const stateBoundary = options.stateBoundary || 'final';
+  const selectedStep = options.selectedStep;
+
+  let activeInstructions = instructions;
+  if (stateBoundary === 'step' && Number.isInteger(selectedStep)) {
+    activeInstructions = instructions.filter((instr) => instr.virtualColumn <= selectedStep);
+    lines.push(`Explaining up to virtual column ${selectedStep} (inclusive; boundary mode: step).`);
+  } else {
+    lines.push('Explaining the full circuit (boundary mode: final).');
+  }
   lines.push('');
+
   lines.push('Circuit instructions (applied left to right, virtual column by virtual column):');
 
-  for (const instr of instructions) {
+  for (const instr of activeInstructions) {
     const ctrl = (instr.controls || [])
       .map((c) => `${c.on ? '' : 'anti-'}${c.row}`)
       .join(', ');
@@ -55,7 +71,7 @@ function buildPrompt(instructions, summaries, numQubits) {
   lines.push('');
   lines.push('Sparse state summaries (top-k basis states by probability at key columns):');
   const seen = new Set();
-  for (const instr of instructions) {
+  for (const instr of activeInstructions) {
     const vc = instr.virtualColumn;
     if (seen.has(vc)) continue;
     seen.add(vc);
@@ -82,40 +98,6 @@ function buildPrompt(instructions, summaries, numQubits) {
   return lines.join('\n');
 }
 
-const OLLAMA_TIMEOUT_MS = 120000;
-
-/**
- * Call Ollama chat API and return the assistant's message content.
- * Throws on network or parse failure so the caller can fall back.
- *
- * @param {string} prompt
- * @param {object} [options]
- * @param {string} [options.model]
- * @returns {Promise<string>}
- */
-async function callOllama(prompt, options = {}) {
-  const model = options.model || DEFAULT_MODEL;
-  const res = await fetch(OLLAMA_CHAT_ENDPOINT, {
-    method: 'POST',
-    signal: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(OLLAMA_TIMEOUT_MS) : undefined,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model,
-      messages: [{ role: 'user', content: prompt }],
-      stream: false,
-      options: { num_ctx: DEFAULT_NUM_CTX },
-    }),
-  });
-  if (!res.ok) {
-    throw new Error(`Ollama HTTP ${res.status}`);
-  }
-  const body = await res.json();
-  if (!body || !body.message || typeof body.message.content !== 'string') {
-    throw new Error('Ollama returned malformed response');
-  }
-  return body.message.content;
-}
-
 /**
  * Explain a raw prompt string via Ollama, with the composed prompt itself as
  * the deterministic fallback when Ollama is unreachable. Optionally consults
@@ -127,33 +109,51 @@ async function callOllama(prompt, options = {}) {
  * @param {string} [options.model]
  * @param {Cache} [options.cache]
  * @param {string} [options.canonicalJson]
+ * @param {boolean} [options.healthCheck=true] - probe Ollama before calling
+ * @param {boolean} [options.stream=false] - stream chunks from Ollama
+ * @param {function} [options.onChunk] - called per streaming content chunk
  * @returns {Promise<string>} explanation text
  */
 async function explainPrompt(prompt, options = {}) {
   const cache = options.cache;
   const canonicalJson = options.canonicalJson;
   const model = options.model || DEFAULT_MODEL;
-  const cacheKeyInput = canonicalJson ? `${canonicalJson}|${model}` : null;
+  const promptVersion = options.promptVersion || PROMPT_VERSION;
+  const cacheKeyInput = canonicalJson ? `${canonicalJson}|${promptVersion}|${model}` : null;
   const cacheKey = cache && cacheKeyInput !== null ? Cache.computeKey(cacheKeyInput) : null;
 
   if (cacheKey !== null && cache.has(cacheKey)) {
     return cache.get(cacheKey);
   }
 
-  try {
-    const result = await callOllama(prompt, { model, ...options });
-    if (cacheKey !== null) {
-      cache.set(cacheKey, result);
+  const healthCheck = options.healthCheck !== false;
+  let lastErr;
+  const models = [model, FALLBACK_MODEL];
+  for (const m of models) {
+    try {
+      if (healthCheck) {
+        const healthy = await checkOllamaHealth({ timeoutMs: 5000 });
+        if (!healthy) {
+          const err = new Error('Ollama unavailable: health check failed. Is Ollama running on localhost:11434?');
+          err.code = 'OLLAMA_UNREACHABLE';
+          throw err;
+        }
+      }
+      const result = await callOllami(prompt, { model: m, ...options });
+      if (cacheKey !== null) {
+        cache.set(cacheKey, result);
+      }
+      return result;
+    } catch (err) {
+      lastErr = err;
     }
-    return result;
-  } catch (err) {
-    if (typeof console !== 'undefined') {
-      console.error(
-        `[AIExplainer] Ollama call failed, returning deterministic prompt: ${err.message}`
-      );
-    }
-    return prompt;
   }
+  if (typeof console !== 'undefined') {
+    console.error(
+      `[AIExplainer] Ollama call failed, returning deterministic prompt: ${lastErr && lastErr.message}`
+    );
+  }
+  return prompt;
 }
 
 /**
@@ -212,6 +212,8 @@ export class AIExplainer {
    * @param {string} [options.canonicalJson]
    * @param {boolean} [options.strict] - rethrow Ollama failures instead of returning the template
    * @param {object} [options.gateDescriptions] - gate name -> blurb map injected via main.js
+   * @param {boolean} [options.stream=false] - stream chunks from Ollama
+   * @param {function} [options.onChunk] - called per streaming content chunk
    * @returns {Promise<string>} explanation text
    */
   async explain(instructions, summaries, numQubits, options = {}) {
@@ -227,11 +229,17 @@ export class AIExplainer {
     const cache = options.cache;
     const canonicalJson = options.canonicalJson;
     const stateIdentity = options.stateIdentity;
+    const stateBoundary = options.stateBoundary || 'final';
+    const selectedStep = options.selectedStep;
     const model = options.model || DEFAULT_MODEL;
+    const promptVersion = options.promptVersion || PROMPT_VERSION;
+    const k = options.k;
+    const probThreshold = options.probThreshold;
+    const sparseIdentity = `${numQubits}|${k === undefined ? '' : k}|${probThreshold === undefined ? '' : probThreshold}`;
     const cacheKeyInput =
       stateIdentity !== undefined && canonicalJson
-        ? `${canonicalJson}|${stateIdentity}|${model}`
-        : `${canonicalJson}|${model}`;
+        ? `${canonicalJson}|${stateIdentity}|${stateBoundary}|${selectedStep === undefined ? '' : selectedStep}|${promptVersion}|${model}|${sparseIdentity}`
+        : `${canonicalJson}|${stateBoundary}|${promptVersion}|${model}|${sparseIdentity}`;
     const cacheKey =
       cache && canonicalJson ? Cache.computeKey(cacheKeyInput) : null;
 
@@ -239,24 +247,43 @@ export class AIExplainer {
       return cache.get(cacheKey);
     }
 
-    const prompt = buildPrompt(instructions, summaries, numQubits);
+    const prompt = buildPrompt(instructions, summaries, numQubits, {
+      stateBoundary,
+      selectedStep,
+    });
 
+    const healthCheck = options.healthCheck !== false;
+    let lastErr;
+    const models = [model, FALLBACK_MODEL];
     try {
-      const result = await callOllama(prompt, options);
-      if (cacheKey !== null) {
-        cache.set(cacheKey, result);
+      if (healthCheck) {
+        const healthy = await checkOllamaHealth({ timeoutMs: 5000 });
+        if (!healthy) {
+          throw new Error('Ollama unavailable: health check failed. Is Ollama running on localhost:11434?');
+        }
       }
-      return result;
+      for (const m of models) {
+        try {
+          const result = await callOllami(prompt, { model: m, num_ctx: options.num_ctx, stream: options.stream, onChunk: options.onChunk });
+          if (cacheKey !== null) {
+            cache.set(cacheKey, result);
+          }
+          return result;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
     } catch (err) {
-      // strict callers (the Insights panel) report the failure instead of showing a template.
-      if (options.strict === true) throw err;
-      if (typeof console !== 'undefined') {
-        console.error(
-          `[AIExplainer] Ollama call failed, using template fallback: ${err.message}`
-        );
-      }
-      return templateFallback(instructions, options.gateDescriptions);
+      lastErr = err;
     }
+    // strict callers (the Insights panel) report the failure instead of showing a template.
+    if (options.strict === true) throw lastErr;
+    if (typeof console !== 'undefined') {
+      console.error(
+        `[AIExplainer] Ollama call failed, using template fallback: ${lastErr && lastErr.message}`
+      );
+    }
+    return templateFallback(instructions, options.gateDescriptions);
   }
 
   /**
@@ -270,9 +297,64 @@ export class AIExplainer {
    * @param {string} [options.model]
    * @param {Cache} [options.cache]
    * @param {string} [options.canonicalJson]
+   * @param {boolean} [options.stream=false] - stream chunks from Ollama
+   * @param {function} [options.onChunk] - called per streaming content chunk
    * @returns {Promise<string>} explanation text
    */
   async explainPrompt(prompt, options = {}) {
     return explainPrompt(prompt, options);
+  }
+
+  /**
+   * Pre-compute (warm) explanations for multiple circuit inputs, populating
+   * the content-addressed cache so subsequent on-demand `explain()` calls hit
+   * the cache and skip the LLM.
+   *
+   * Each job mirrors `explain()`'s input: { instructions, summaries, numQubits,
+   *   ...explainOptions } where explainOptions may include cache, model,
+   *   canonicalJson, k, probThreshold, stateBoundary, selectedStep, etc.
+   * Defaults from `options` are merged into every job (per-job values win).
+   *
+   * Only successful Ollama responses are cached; template fallbacks and errors
+   * are not. Per-job results report success or failure without aborting the
+   * whole batch.
+   *
+   * @param {Array} jobs - warming jobs
+   * @param {object} [options] - default explain options applied to every job
+   * @returns {Promise<Array<{index:number, ok:true, explanation:string}|{index:number, ok:false, error:string}>>}
+   */
+  static async warmCache(jobs, options = {}) {
+    if (!Array.isArray(jobs)) {
+      throw new TypeError(
+        `AIExplainer.warmCache expects a jobs array, got: ${typeof jobs}`,
+      );
+    }
+    const explainer = new AIExplainer();
+    const results = [];
+    for (let i = 0; i < jobs.length; i += 1) {
+      const job = jobs[i];
+      if (!job || typeof job !== 'object' || Array.isArray(job)) {
+        results.push({ index: i, ok: false, error: 'job must be a non-null object' });
+        continue;
+      }
+      const merged = { ...options, ...job };
+      const { instructions, summaries, numQubits } = merged;
+      const explainOptions = { ...merged };
+      delete explainOptions.instructions;
+      delete explainOptions.summaries;
+      delete explainOptions.numQubits;
+      try {
+        const explanation = await explainer.explain(
+          instructions,
+          summaries,
+          numQubits,
+          explainOptions,
+        );
+        results.push({ index: i, ok: true, explanation });
+      } catch (err) {
+        results.push({ index: i, ok: false, error: err && err.message });
+      }
+    }
+    return results;
   }
 }

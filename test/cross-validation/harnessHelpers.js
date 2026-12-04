@@ -12,8 +12,9 @@
 
 import { strictEqual, ok } from 'assert';
 import { spawn } from 'child_process';
+import { fileURLToPath } from 'url';
 
-const CLI_PATH = new URL('../../cli/cli.js', import.meta.url).pathname;
+const CLI_PATH = fileURLToPath(new URL('../../cli/cli.js', import.meta.url));
 
 /**
  * Spawn the headless CLI, feed canonical v1 circuit JSON on stdin, and return

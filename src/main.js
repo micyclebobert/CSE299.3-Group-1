@@ -90,7 +90,7 @@ export function createShell() {
     history: new History(),
     interaction: new Interaction(),
     catalog: gateCatalog(),
-    cache: Cache ? new Cache() : null,
+    cache: Cache ? new Cache({ storage: aiCacheStorage }) : null,
   };
 }
 
@@ -112,6 +112,22 @@ async function loadLeaf(path) {
     return {};
   }
 }
+
+// Persistent cache storage adapter for Node.js (browsers stay in-memory only).
+// Loaded via loadLeaf so deleting ai/ only requires a ~2-line diff in this file.
+const aiCacheStorage = (async () => {
+  if (typeof process === 'undefined' || !process.versions?.node) return null;
+  try {
+    const fs = await import('node:fs');
+    const cacheMod = await loadLeaf('./ai/Cache.js');
+    if (cacheMod.FileSystemStorage) {
+      return new cacheMod.FileSystemStorage('.dump/ai-cache', fs);
+    }
+  } catch {
+    // Cache stays in-memory only.
+  }
+  return null;
+})();
 
 const dbgMod = await loadLeaf('./debugger/Debugger.js');
 const { Debugger } = dbgMod;

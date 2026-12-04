@@ -9,12 +9,9 @@
 // =============================================================================
 
 import { Serializer } from '../circuit/Serializer.js';
+import { HARD_CLI_CAP } from '../sim/limits.js';
+import { DEFAULT_MODEL, FALLBACK_MODEL, checkOllamaHealth, callOllami } from './ollama.js';
 
-const DEFAULT_MODEL = 'qwen2.5:3b';
-const DEFAULT_NUM_CTX = 4096;
-const OLLAMA_CHAT_ENDPOINT = 'http://localhost:11434/api/chat';
-
-const OLLAMA_TIMEOUT_MS = 120000;
 const DEFAULT_RETRIES = 3;
 
 // Gate string IDs the model may emit (the AI never injects raw matrices).
@@ -44,38 +41,6 @@ function checkGateEntries(parsed, numQubits) {
 }
 
 /**
- * Call Ollama chat API and return the assistant's message content.
- * Throws on network or parse failure.
- *
- * @param {string} prompt
- * @param {object} [options]
- * @param {string} [options.model]
- * @returns {Promise<string>}
- */
-async function callOllama(prompt, options = {}) {
-  const model = options.model || DEFAULT_MODEL;
-  const res = await fetch(OLLAMA_CHAT_ENDPOINT, {
-    method: 'POST',
-    signal: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(OLLAMA_TIMEOUT_MS) : undefined,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model,
-      messages: [{ role: 'user', content: prompt }],
-      stream: false,
-      options: { num_ctx: DEFAULT_NUM_CTX },
-    }),
-  });
-  if (!res.ok) {
-    throw new Error(`Ollama HTTP ${res.status}`);
-  }
-  const body = await res.json();
-  if (!body || !body.message || typeof body.message.content !== 'string') {
-    throw new Error('Ollama returned malformed response');
-  }
-  return body.message.content;
-}
-
-/**
  * Call Ollama with retries on transient failure.
  * @param {string} prompt
  * @param {object} [options]
@@ -86,7 +51,7 @@ async function callOllamaWithRetry(prompt, options = {}, retries = DEFAULT_RETRI
   let lastErr;
   for (let attempt = 0; attempt < retries; attempt += 1) {
     try {
-      return await callOllama(prompt, options);
+      return await callOllami(prompt, options);
     } catch (err) {
       lastErr = err;
       // Only retry on network errors (fetch throws TypeError).
@@ -120,42 +85,55 @@ function extractJson(text) {
     if (genericFence) candidate = genericFence[1];
   }
 
-  const start = candidate.indexOf('{');
-  if (start === -1) {
-    throw new SyntaxError('no JSON object found in model output');
-  }
-
-  let depth = 0;
-  let inString = false;
-  let escape = false;
-  for (let i = start; i < candidate.length; i += 1) {
-    const ch = candidate[i];
-    if (escape) {
-      escape = false;
-      continue;
+  let searchFrom = 0;
+  while (true) {
+    const openIdx = candidate.indexOf('{', searchFrom);
+    if (openIdx === -1) {
+      throw new SyntaxError('no JSON object found in model output');
     }
-    if (inString) {
-      if (ch === '\\') {
-        escape = true;
-      } else if (ch === '"') {
-        inString = false;
+    let depth = 0;
+    let inString = false;
+    let escape = false;
+    let endIdx = -1;
+    for (let i = openIdx; i < candidate.length; i += 1) {
+      const ch = candidate[i];
+      if (escape) {
+        escape = false;
+        continue;
       }
-      continue;
-    }
-    if (ch === '"') {
-      inString = true;
-      continue;
-    }
-    if (ch === '{') {
-      depth += 1;
-      continue;
-    }
-    if (ch === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        return JSON.parse(candidate.slice(start, i + 1));
+      if (inString) {
+        if (ch === '\\') {
+          escape = true;
+        } else if (ch === '"') {
+          inString = false;
+        }
+        continue;
+      }
+      if (ch === '"') {
+        inString = true;
+        continue;
+      }
+      if (ch === '{') {
+        depth += 1;
+        continue;
+      }
+      if (ch === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          endIdx = i;
+          break;
+        }
       }
     }
+    if (endIdx !== -1) {
+      try {
+        return JSON.parse(candidate.slice(openIdx, endIdx + 1));
+      } catch {
+        searchFrom = openIdx + 1;
+        continue;
+      }
+    }
+    break;
   }
   throw new SyntaxError('unbalanced braces in model output');
 }
@@ -202,6 +180,8 @@ function buildBuildPrompt(prompt, numQubits) {
  * @param {object} [options]
  * @param {string} [options.model]
  * @param {number} [options.retries=3]
+ * @param {boolean} [options.stream=false] - stream chunks from Ollama
+ * @param {function} [options.onChunk] - called per streaming content chunk
  * @returns {Promise<{ok: true, circuit, json, model} | {ok: false, error, json?, model?}>}
  */
 async function build(prompt, numQubits, options = {}) {
@@ -211,15 +191,52 @@ async function build(prompt, numQubits, options = {}) {
   if (!Number.isInteger(numQubits) || numQubits < 1) {
     return { ok: false, error: 'numQubits must be a positive integer', model: options.model || DEFAULT_MODEL };
   }
+  // P2 #7: enforce a max-qubit guard at the builder layer so no circuit
+  // exceeding the hard CLI cap can be requested through the builder.
+  if (numQubits > HARD_CLI_CAP) {
+    return {
+      ok: false,
+      error: `numQubits ${numQubits} exceeds builder max-qubit limit of ${HARD_CLI_CAP}`,
+      model: options.model || DEFAULT_MODEL,
+    };
+  }
 
   const jsonPrompt = buildBuildPrompt(prompt, numQubits);
   const model = options.model || DEFAULT_MODEL;
+  const healthCheck = options.healthCheck !== false;
 
+  // P1 #1: probe Ollama once before attempting any chat call. On failure,
+  // surface an actionable error instead of silently falling to template.
+  if (healthCheck) {
+    const healthy = await checkOllamaHealth({ timeoutMs: 5000 });
+    if (!healthy) {
+      return {
+        ok: false,
+        error: 'Ollama unavailable: health check failed. Is Ollama running on localhost:11434?',
+        model,
+      };
+    }
+  }
+
+  // P1 #2: try primary model, then fallback model on failure.
   let raw;
-  try {
-    raw = await callOllamaWithRetry(jsonPrompt, { model }, Number.isInteger(options.retries) && options.retries >= 1 ? options.retries : DEFAULT_RETRIES);
-  } catch (err) {
-    return { ok: false, error: `Ollama unavailable after retries: ${err.message}`, model };
+  let lastErr;
+  const models = [model, FALLBACK_MODEL];
+  for (const m of models) {
+    try {
+      raw = await callOllamaWithRetry(
+        jsonPrompt,
+        { model: m, num_ctx: options.num_ctx, stream: options.stream, onChunk: options.onChunk },
+        Number.isInteger(options.retries) && options.retries >= 1 ? options.retries : DEFAULT_RETRIES
+      );
+      lastErr = null;
+      break;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  if (lastErr) {
+    return { ok: false, error: `Ollama unavailable after retries: ${lastErr.message}`, model };
   }
 
   let parsed;
@@ -260,6 +277,8 @@ export class AIBuilder {
    * @param {object} [options]
    * @param {string} [options.model]
    * @param {number} [options.retries=3]
+   * @param {boolean} [options.stream=false] - stream chunks from Ollama
+   * @param {function} [options.onChunk] - called per streaming content chunk
    * @returns {Promise<{ok: true, circuit, json, model} | {ok: false, error, json?, model?}>}
    */
   static build(prompt, numQubits, options = {}) {
