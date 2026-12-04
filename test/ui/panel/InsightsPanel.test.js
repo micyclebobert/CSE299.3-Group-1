@@ -24,7 +24,7 @@ function setup({ online = false, installed = true, analyses } = {}) {
     { id: 'ai', title: 'AI one', needsAI: true, run: async () => ({ source: 'ai', summary: 'ai done' }) },
     { id: 'rowsOnly', title: 'Rows only', applicable: (s) => s.rows.length < s.numQubits, run: async () => ({ summary: 'rows' }) },
   ]) registry.register(a);
-  const aiStatus = new AIStatus(installed ? { probe: async () => ({ online, models: online ? ['m:1', 'm:2'] : [] }) } : null);
+  const aiStatus = new AIStatus(installed ? { probe: async () => ({ online, models: online ? ['m:1', 'm:2'] : [] }), DEFAULT_MODEL: 'm:1' } : null);
   const rootEl = doc.createElement('div');
   const panel = InsightsPanel(rootEl, { registry, ctx, app, aiStatus, doc, copy: (t) => { log.copied.push(t); return Promise.resolve(); } });
   return { panel, log, aiStatus, setSelection: (s) => { selection = s; }, rootEl };
@@ -48,6 +48,7 @@ test('toolbar shows only applicable analyses; AI ones are disabled while offline
   panel.refresh();
   deepStrictEqual(buttons(panel), ['local', 'ai', 'rowsOnly']);
   aiStatus._state = 'online';
+  aiStatus._models = ['m:1'];
   panel.refresh();
   strictEqual(panel.actions.children[1].disabled, false);
   strictEqual(panel.refresh(), false, 'nothing changed, nothing rebuilt');
@@ -128,17 +129,20 @@ test('askPrompt needs text; askCondition resolves with the condition or null', a
   strictEqual(await fourth, null);
 });
 
-test('AI chip, model list and prompt row follow the ai status', async () => {
+test('AI chip, provider and model selects follow the ai status', async () => {
   const on = setup({ online: true });
   strictEqual(on.panel.aiChip.textContent, 'AI: not checked');
+  strictEqual(on.panel.modelSelect.disabled, true);
   await on.aiStatus.refresh();
   on.panel.refresh();
-  strictEqual(on.panel.aiChip.textContent, 'AI: online (m:1)');
-  deepStrictEqual(on.panel.modelSelect.children.map((o) => o.value), ['m:1', 'm:2']);
+  strictEqual(on.panel.aiChip.textContent, `AI: online (${on.aiStatus.getModel()})`);
+  deepStrictEqual(on.panel.modelSelect.children.map((o) => o.value), on.aiStatus.models);
   strictEqual(on.panel.modelSelect.disabled, false);
-  on.panel.modelSelect.value = 'm:2';
+  deepStrictEqual(on.panel.providerSelect.children.map((o) => o.value), on.aiStatus.providers.map((p) => p.id));
+  const other = on.aiStatus.models[1];
+  on.panel.modelSelect.value = other;
   on.panel.modelSelect.fire('change');
-  strictEqual(on.aiStatus.getModel(), 'm:2');
+  strictEqual(on.aiStatus.getModel(), other);
   on.panel.aiChip.fire('click');
   strictEqual(on.aiStatus.state, 'checking');
   const none = setup({ installed: false });
@@ -146,9 +150,82 @@ test('AI chip, model list and prompt row follow the ai status', async () => {
   strictEqual(none.panel.aiChip.parent.style.display, 'none');
 });
 
-test('the prompt row appears only when Generate circuit applies', () => {
+test('the model select says "Nothing found" and is disabled when no models are available', async () => {
+  const off = setup({ online: false });
+  await off.aiStatus.refresh();
+  off.panel.refresh();
+  const options = off.panel.modelSelect.children;
+  strictEqual(options.length, 1);
+  strictEqual(options[0].textContent, 'Nothing found');
+  strictEqual(off.panel.modelSelect.disabled, true);
+  off.aiStatus.setProvider = off.aiStatus.setProvider.bind(off.aiStatus);
+  off.aiStatus.refresh();
+  off.panel.refresh();
+  strictEqual(off.panel.modelSelect.children[0].textContent, 'Checking…');
+});
+
+test('the provider select switches provider; adding a provider through the manager selects it', async () => {
+  const { panel, aiStatus } = setup({ online: true });
+  const { manager } = panel;
+  strictEqual(manager.isOpen(), false);
+  panel.manageButton.fire('click');
+  strictEqual(manager.isOpen(), true);
+  manager.nameInput.value = 'Mine';
+  manager.urlInput.value = 'https://example.test/v1/';
+  manager.addButton.fire('click');
+  strictEqual(aiStatus.provider.name, 'Mine');
+  panel.refresh();
+  strictEqual(panel.providerSelect.value, aiStatus.provider.id);
+  strictEqual(manager.list.children.length, 1);
+  panel.providerSelect.value = 'ollama';
+  panel.providerSelect.fire('change');
+  strictEqual(aiStatus.provider.id, 'ollama');
+  panel.manageButton.fire('click');
+  strictEqual(manager.isOpen(), false);
+});
+
+test('Generate lives in its own pane: not an Analyze button, own results, ready-gated', async () => {
+  const analyses = [
+    { id: 'local', title: 'Local one', run: async () => ({ summary: 'done' }) },
+    { id: 'generate', title: 'Generate circuit', needsAI: true, run: async () => ({ source: 'ai', summary: 'made' }) },
+  ];
+  const { panel, aiStatus } = setup({ online: true, analyses });
+  deepStrictEqual(buttons(panel), ['local']);
+  strictEqual(panel.generatePane.style.display, '');
+  strictEqual(panel.generateButton.disabled, true);
+  ok(panel.generateButton.title.includes('No model available'));
+  await aiStatus.refresh();
+  panel.refresh();
+  strictEqual(panel.generateButton.disabled, false);
+  strictEqual(byClass(panel.generateResults, 'insights-empty').length, 1);
+  panel.generateButton.fire('click');
+  await tick();
+  strictEqual(byClass(panel.generateResults, 'result-card').length, 1);
+  strictEqual(byClass(panel.results, 'result-card').length, 0);
+  await panel.run('local');
+  strictEqual(byClass(panel.results, 'result-card').length, 1);
+  strictEqual(byClass(panel.generateResults, 'result-card').length, 1);
+  strictEqual(byClass(panel.generateResults, 'insights-empty').length, 0);
+});
+
+test('Ctrl/Cmd+Enter in the prompt generates; plain Enter does not', async () => {
+  let runs = 0;
+  const analyses = [{ id: 'generate', title: 'Generate circuit', needsAI: true, run: async () => { runs += 1; return null; } }];
+  const { panel, aiStatus } = setup({ online: true, analyses });
+  await aiStatus.refresh();
+  panel.refresh();
+  panel.prompt.value = 'x';
+  const key = (e) => panel.prompt.handlers.keydown.forEach((h) => h({ preventDefault() {}, ...e }));
+  key({ key: 'Enter' });
+  key({ key: 'Enter', ctrlKey: true });
+  key({ key: 'Enter', metaKey: true });
+  await tick();
+  strictEqual(runs, 2);
+});
+
+test('the generate pane appears only when Generate circuit applies', () => {
   const withGen = setup({ analyses: [{ id: 'generate', title: 'Generate circuit', needsAI: true, run: async () => null }] });
-  strictEqual(withGen.panel.prompt.parent.style.display, '');
+  strictEqual(withGen.panel.generatePane.style.display, '');
   const without = setup();
-  strictEqual(without.panel.prompt.parent.style.display, 'none');
+  strictEqual(without.panel.generatePane.style.display, 'none');
 });

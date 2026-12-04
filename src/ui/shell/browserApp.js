@@ -50,7 +50,7 @@ import { LibraryView } from '../sidebar/LibraryView.js';
 // ---------------------------------------------------------------------------
 
 export function browserApp(deps) {
-  const { theme, gateInfo, createShell, Inspector, Debugger, DebuggerUI, AIBuilderUI, IOAnalyzerUI, AIExplainer, AIBuilder, IOAnalyzer, SparseSummary, OllamaStatus, analytic, examples } = deps;
+  const { theme, gateInfo, createShell, Inspector, Debugger, DebuggerUI, AIBuilderUI, IOAnalyzerUI, AIExplainer, AIBuilder, IOAnalyzer, SparseSummary, ProviderStatus, analytic, examples } = deps;
   const store = safeStorage(window);
   migrateStorage(store); // one-time move from the pre-consolidation keys, before anything reads storage
   const { panelModel, history, interaction, catalog, cache } = createShell();
@@ -223,7 +223,7 @@ export function browserApp(deps) {
   const ai = AIExplainer || IOAnalyzer || AIBuilder ? { Explainer: AIExplainer, SparseSummary, IOAnalyzer, AIBuilder } : null;
   let statusBar = null;
   const insights = insightsSetup(app, {
-    commands: registry, rootEl: document.getElementById('insights-root'), doc: document, ai, ollama: OllamaStatus, analytic,
+    commands: registry, rootEl: document.getElementById('insights-root'), doc: document, ai, providerStatus: ProviderStatus, analytic,
     storage: store, refresh,
     showTab: () => { showPanel('bottom'); document.querySelector('#tabbtn-insights')?.click(); },
     onStatusChange: () => { if (statusBar) statusBar.update(); },

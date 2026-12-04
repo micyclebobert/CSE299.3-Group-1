@@ -1,11 +1,13 @@
 // =============================================================================
 // src/ui/panel/InsightsPanel.js
 // -----------------------------------------------------------------------------
-// The unified Insights tab: a toolbar (scope chip, one button per applicable
-// analysis, prompt box for "Generate circuit", AI status chip and model picker)
-// above a newest-first list of ResultCards. Analyses come from the injected
-// AnalysisRegistry; the scope is the canvas selection ("Whole circuit" when
-// empty). Hovering a card asks the controller to highlight its rows/columns.
+// The unified Insights tab. Top: the AI connection bar (provider, model,
+// status chip, Providers… manager). Below, two panes side by side: "Analyze"
+// (scope chip, one button per applicable analysis, Find step form, result
+// cards) and "Generate circuit" (prompt, Generate button, its own cards).
+// Analyses come from the injected AnalysisRegistry; the scope is the canvas
+// selection ("Whole circuit" when empty). Hovering a card asks the controller
+// to highlight its rows/columns.
 // =============================================================================
 
 import { Scope } from '../analysis/Scope.js';
@@ -13,44 +15,33 @@ import { Result } from '../analysis/Result.js';
 import { resultText } from '../analysis/resultText.js';
 import { ResultCard } from './ResultCard.js';
 import { ConditionBuilder } from './ConditionBuilder.js';
+import { AIConnectionBar } from './AIConnectionBar.js';
+import { ProviderManager } from './ProviderManager.js';
+import { GeneratePane, NO_MODEL_HINT } from './GeneratePane.js';
+import { elementFactory, paneShell } from './_domHelpers.js';
 
 const MAX_RESULTS = 20;
+const GENERATE_ID = 'generate';
 
 export function InsightsPanel(rootEl, { registry, ctx, app, aiStatus, doc = document, copy = null }) {
-  const make = (tag, className, text) => {
-    const e = doc.createElement(tag);
-    if (className) e.className = className;
-    if (text !== undefined) e.textContent = text;
-    return e;
-  };
-  const toolbar = make('div', 'insights-toolbar');
+  const make = elementFactory(doc);
+  const manager = ProviderManager({ doc, aiStatus });
+  const bar = AIConnectionBar({ doc, aiStatus, onManage: () => { manager.toggle(); } });
+  const analyzePane = paneShell(make, 'Analyze', 'insights-analyze-pane');
   const scopeChip = make('span', 'chip insights-scope');
   scopeChip.setAttribute('aria-live', 'polite');
   const actions = make('div', 'insights-actions');
-  const promptRow = make('div', 'insights-prompt-row');
-  const prompt = make('input', 'insights-prompt');
-  prompt.id = 'insights-prompt';
-  prompt.type = 'text';
-  prompt.placeholder = 'Describe a circuit, e.g. Bell state on 2 qubits';
-  prompt.setAttribute('aria-label', 'Describe the circuit to generate');
-  promptRow.appendChild(prompt);
-  const aiRow = make('div', 'insights-ai');
-  const aiChip = make('button', 'chip insights-ai-chip');
-  aiChip.type = 'button';
-  aiChip.id = 'insights-ai-chip';
-  aiChip.addEventListener('click', () => { aiStatus.refresh(); });
-  const modelSelect = make('select', 'insights-model');
-  modelSelect.id = 'insights-model';
-  modelSelect.setAttribute('aria-label', 'AI model');
-  modelSelect.addEventListener('change', () => { aiStatus.setModel(modelSelect.value); });
-  aiRow.appendChild(aiChip);
-  aiRow.appendChild(modelSelect);
   const conditionHost = make('div', 'insights-condition');
   conditionHost.style.display = 'none';
   const results = make('div', 'insights-results');
   results.setAttribute('aria-live', 'polite');
-  for (const e of [scopeChip, actions, promptRow, aiRow]) toolbar.appendChild(e);
-  for (const e of [toolbar, conditionHost, results]) rootEl.appendChild(e);
+  for (const e of [scopeChip, actions, conditionHost, results]) analyzePane.body.appendChild(e);
+  const generate = GeneratePane({ doc, onGenerate: () => { run(GENERATE_ID); } });
+  const panes = make('div', 'insights-panes');
+  panes.appendChild(analyzePane.el);
+  panes.appendChild(generate.el);
+  const { prompt } = generate;
+  for (const e of [bar.el, manager.el, panes]) rootEl.appendChild(e);
 
   const entries = [];
   let signature = '';
@@ -63,8 +54,13 @@ export function InsightsPanel(rootEl, { registry, ctx, app, aiStatus, doc = docu
 
   function paintResults() {
     results.textContent = '';
-    if (!entries.length) { results.appendChild(make('p', 'insights-empty muted', 'Choose an analysis above. Results appear here.')); return; }
-    for (const e of entries) results.appendChild(e.card.el);
+    generate.results.textContent = '';
+    const mine = entries.filter((e) => e.id !== GENERATE_ID);
+    const generated = entries.filter((e) => e.id === GENERATE_ID);
+    if (!mine.length) results.appendChild(make('p', 'insights-empty muted', 'Choose an analysis above. Results appear here.'));
+    if (!generated.length) generate.results.appendChild(make('p', 'insights-empty muted', 'Describe a circuit and press Generate. The preview appears here.'));
+    for (const e of mine) results.appendChild(e.card.el);
+    for (const e of generated) generate.results.appendChild(e.card.el);
   }
 
   function remove(entry) {
@@ -139,36 +135,35 @@ export function InsightsPanel(rootEl, { registry, ctx, app, aiStatus, doc = docu
     const scope = currentScope();
     const empty = app.getSelection().isEmpty();
     const applicable = registry.applicableFor(scope, ctx);
-    const online = aiStatus.online;
-    const models = aiStatus.models;
-    const chosen = aiStatus.getModel();
-    const next = JSON.stringify([empty, Scope.describe(scope), applicable.map((a) => a.id), online, aiStatus.label(), models, chosen, applicable.some((a) => a.id === 'generate')]);
+    const canGenerate = applicable.some((a) => a.id === GENERATE_ID);
+    const ready = aiStatus.ready;
+    const next = JSON.stringify([empty, Scope.describe(scope), applicable.map((a) => a.id), ready, aiStatus.signature()]);
     if (next === signature) return false;
     signature = next;
     scopeChip.textContent = Scope.describe(scope);
     actions.textContent = '';
     for (const a of applicable) {
+      if (a.id === GENERATE_ID) continue;
       const b = make('button', `insights-run${a.needsAI ? ' insights-run-ai' : ''}`, a.title);
       b.type = 'button';
       b.dataset.analysis = a.id;
-      b.disabled = a.needsAI && !online;
-      if (b.disabled) b.title = 'Needs Ollama: click the AI chip to check the connection';
+      b.disabled = a.needsAI && !ready;
+      if (b.disabled) b.title = NO_MODEL_HINT;
       b.addEventListener('click', () => { run(a.id); });
       actions.appendChild(b);
     }
-    promptRow.style.display = applicable.some((a) => a.id === 'generate') ? '' : 'none';
-    aiRow.style.display = aiStatus.installed ? '' : 'none';
-    aiChip.textContent = aiStatus.label();
-    aiChip.title = aiStatus.title();
-    aiChip.dataset.state = aiStatus.state;
-    modelSelect.textContent = '';
-    for (const m of models.length ? models : [chosen]) { const o = make('option', '', m); o.value = m; modelSelect.appendChild(o); }
-    modelSelect.value = chosen;
-    modelSelect.disabled = !online;
+    generate.update({ visible: canGenerate, ready });
+    bar.update();
+    manager.update();
+    if (!aiStatus.installed) manager.close();
     return true;
   }
 
   paintResults();
   refresh();
-  return { refresh, run, askCondition, askPrompt, remove, entries, scopeChip, actions, results, prompt, aiChip, modelSelect, conditionHost, currentScope };
+  return {
+    refresh, run, askCondition, askPrompt, remove, entries, scopeChip, actions, results, conditionHost, currentScope,
+    prompt, generateButton: generate.button, generateResults: generate.results, generatePane: generate.el,
+    aiChip: bar.chip, modelSelect: bar.modelSelect, providerSelect: bar.providerSelect, manageButton: bar.manageButton, bar, manager,
+  };
 }

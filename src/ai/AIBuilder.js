@@ -10,7 +10,8 @@
 
 import { Serializer } from '../circuit/Serializer.js';
 import { HARD_CLI_CAP } from '../sim/_limits.js';
-import { DEFAULT_MODEL, FALLBACK_MODEL, checkOllamaHealth, callOllami } from './_ollama.js';
+import { DEFAULT_MODEL, checkProviderHealth, callProvider, healthErrorMessage, modelCandidates } from './_providerClient.js';
+import { isOpenAI } from './_provider.js';
 
 const DEFAULT_RETRIES = 3;
 
@@ -41,17 +42,17 @@ function checkGateEntries(parsed, numQubits) {
 }
 
 /**
- * Call Ollama with retries on transient failure.
+ * Call the AI provider with retries on transient failure.
  * @param {string} prompt
  * @param {object} [options]
  * @param {number} [retries=3]
  * @returns {Promise<string>}
  */
-async function callOllamaWithRetry(prompt, options = {}, retries = DEFAULT_RETRIES) {
+async function callProviderWithRetry(prompt, options = {}, retries = DEFAULT_RETRIES) {
   let lastErr;
   for (let attempt = 0; attempt < retries; attempt += 1) {
     try {
-      return await callOllami(prompt, options);
+      return await callProvider(prompt, options);
     } catch (err) {
       lastErr = err;
       // Only retry on network errors (fetch throws TypeError).
@@ -139,7 +140,7 @@ function extractJson(text) {
 }
 
 /**
- * Build a prompt asking Ollama to emit canonical v1 JSON for a circuit.
+ * Build a prompt asking the model to emit canonical v1 JSON for a circuit.
  *
  * @param {string} prompt - natural-language request
  * @param {number} numQubits
@@ -173,14 +174,15 @@ function buildBuildPrompt(prompt, numQubits) {
 }
 
 /**
- * Build a Circuit from a natural-language prompt via Ollama.
+ * Build a Circuit from a natural-language prompt via Ollama or an OpenAI-compatible provider.
  *
  * @param {string} prompt - natural-language request
  * @param {number} numQubits
  * @param {object} [options]
+ * @param {object} [options.provider] - { kind: 'ollama'|'openai', baseUrl, apiKey? }; default local Ollama
  * @param {string} [options.model]
  * @param {number} [options.retries=3]
- * @param {boolean} [options.stream=false] - stream chunks from Ollama
+ * @param {boolean} [options.stream=false] - stream chunks from the provider
  * @param {function} [options.onChunk] - called per streaming content chunk
  * @returns {Promise<{ok: true, circuit, json, model} | {ok: false, error, json?, model?}>}
  */
@@ -205,14 +207,14 @@ async function build(prompt, numQubits, options = {}) {
   const model = options.model || DEFAULT_MODEL;
   const healthCheck = options.healthCheck !== false;
 
-  // P1 #1: probe Ollama once before attempting any chat call. On failure,
+  // P1 #1: probe the provider once before attempting any chat call. On failure,
   // surface an actionable error instead of silently falling to template.
   if (healthCheck) {
-    const healthy = await checkOllamaHealth({ timeoutMs: 5000 });
+    const healthy = await checkProviderHealth({ provider: options.provider, timeoutMs: 5000 });
     if (!healthy) {
       return {
         ok: false,
-        error: 'Ollama unavailable: health check failed. Is Ollama running on localhost:11434?',
+        error: healthErrorMessage(options.provider),
         model,
       };
     }
@@ -221,12 +223,12 @@ async function build(prompt, numQubits, options = {}) {
   // P1 #2: try primary model, then fallback model on failure.
   let raw;
   let lastErr;
-  const models = [model, FALLBACK_MODEL];
+  const models = modelCandidates(options.provider, model);
   for (const m of models) {
     try {
-      raw = await callOllamaWithRetry(
+      raw = await callProviderWithRetry(
         jsonPrompt,
-        { model: m, num_ctx: options.num_ctx, stream: options.stream, onChunk: options.onChunk },
+        { provider: options.provider, model: m, num_ctx: options.num_ctx, stream: options.stream, onChunk: options.onChunk },
         Number.isInteger(options.retries) && options.retries >= 1 ? options.retries : DEFAULT_RETRIES
       );
       lastErr = null;
@@ -236,7 +238,7 @@ async function build(prompt, numQubits, options = {}) {
     }
   }
   if (lastErr) {
-    return { ok: false, error: `Ollama unavailable after retries: ${lastErr.message}`, model };
+    return { ok: false, error: `${isOpenAI(options.provider) ? 'AI provider' : 'Ollama'} unavailable after retries: ${lastErr.message}`, model };
   }
 
   let parsed;
@@ -271,13 +273,15 @@ async function build(prompt, numQubits, options = {}) {
  */
 export class AIBuilder {
   /**
-   * Build a Circuit from a natural-language prompt via Ollama.
+   * Build a Circuit from a natural-language prompt via Ollama or an OpenAI-compatible provider.
    * @param {string} prompt
    * @param {number} numQubits
    * @param {object} [options]
-   * @param {string} [options.model]
+   * @param {object} [options.provider] - { kind: 'ollama'|'openai', baseUrl, apiKey? }; default local Ollama
+   * @param {object} [options.provider] - { kind: 'ollama'|'openai', baseUrl, apiKey? }; default local Ollama
+ * @param {string} [options.model]
    * @param {number} [options.retries=3]
-   * @param {boolean} [options.stream=false] - stream chunks from Ollama
+   * @param {boolean} [options.stream=false] - stream chunks from the provider
    * @param {function} [options.onChunk] - called per streaming content chunk
    * @returns {Promise<{ok: true, circuit, json, model} | {ok: false, error, json?, model?}>}
    */

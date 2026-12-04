@@ -27,8 +27,10 @@ export const explainAIAnalysis = Object.freeze({
     }
     const explainer = new ai.Explainer();
     const model = ctx.getModel?.();
+    const provider = ctx.getProvider?.();
     const prompt = typeof ai.Explainer.buildPrompt === 'function' ? ai.Explainer.buildPrompt(instructions, summaries, app.numQubits) : '';
     const text = await explainer.explain(instructions, summaries, app.numQubits, {
+      provider,
       model,
       strict: true,
       cache: app.cache ?? undefined,

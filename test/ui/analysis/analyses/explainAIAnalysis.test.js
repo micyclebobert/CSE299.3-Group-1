@@ -19,13 +19,14 @@ function fakeAI(calls, { fail = false } = {}) {
 test('sends one summary per column, each from its own step, and hides the prompt', async () => {
   const calls = [];
   const app = bellApp();
-  const r = await explainAIAnalysis.run(wholeScope(app.currentCircuit), { app, ai: fakeAI(calls), getModel: () => 'm:1' });
+  const r = await explainAIAnalysis.run(wholeScope(app.currentCircuit), { app, ai: fakeAI(calls), getModel: () => 'm:1', getProvider: () => ({ kind: 'ollama', baseUrl: 'http://h' }) });
   const { summaries, options, instructions } = calls[0];
   strictEqual(instructions.length, 2);
   strictEqual(summaries[0].tag.toFixed(3), '0.500', 'column 0 summary is the state after step 1');
   strictEqual(summaries[1].tag.toFixed(3), '0.500');
   ok(summaries[0] !== summaries[1]);
   strictEqual(options.model, 'm:1');
+  deepStrictEqual(options.provider, { kind: 'ollama', baseUrl: 'http://h' });
   strictEqual(options.strict, true);
   strictEqual(r.source, 'ai');
   strictEqual(r.sections[0].text, '**ok**');

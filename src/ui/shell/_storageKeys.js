@@ -20,6 +20,9 @@ export const STORAGE_KEYS = Object.freeze({
   welcome: 'simqc.welcome.startup.v1',
   walkthroughPrefix: 'simqc.walkthrough.v1.',
   aiModel: 'simqc.ai.model.v1',
+  aiProviders: 'simqc.ai.providers.v1',
+  aiProvider: 'simqc.ai.provider.v1',
+  aiModels: 'simqc.ai.models.v1',
   migrated: 'simqc.migrated.v1',
 });
 

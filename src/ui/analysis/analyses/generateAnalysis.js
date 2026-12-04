@@ -27,8 +27,9 @@ export const generateAnalysis = Object.freeze({
     const prompt = (await ctx.askPrompt())?.trim();
     if (!prompt) return null;
     const model = ctx.getModel?.();
+    const provider = ctx.getProvider?.();
     const epoch = app.documentEpoch;
-    const result = await ai.AIBuilder.build(prompt, app.numQubits, { model });
+    const result = await ai.AIBuilder.build(prompt, app.numQubits, { provider, model });
     if (!result.ok) return { source: 'ai', status: 'error', summary: `Could not build a circuit: ${result.error}` };
     const limit = app.getQubitLimitStatus(result.circuit.numQubits);
     if (!limit.allowed) return { source: 'ai', status: 'error', summary: `That circuit needs ${result.circuit.numQubits} rows; the browser limit is ${limit.maxQubits}.` };

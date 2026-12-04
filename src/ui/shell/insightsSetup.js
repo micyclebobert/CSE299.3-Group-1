@@ -3,7 +3,7 @@
 // -----------------------------------------------------------------------------
 // Wires the Insights tab: builds the analysis context from injected objects
 // (controller, ai bundle, analytic table), registers the analyses (each also
-// becomes an "Analyze: ..." command) and the AI status command, and creates
+// becomes an "Analyze: ..." command) and the AI commands, and creates
 // the panel. `ai` is null when the ai/ leaf is absent: AI analyses then do not
 // apply and the status reads "AI: not installed".
 // =============================================================================
@@ -21,14 +21,15 @@ import { InsightsPanel } from '../panel/InsightsPanel.js';
 
 const ANALYSES = [explainAnalysis, explainAIAnalysis, influenceAnalysis, findStepAnalysis, verifyAnalysis, generateAnalysis];
 
-export function insightsSetup(app, { commands, rootEl, doc = document, ai = null, ollama = null, analytic = null, storage = null, showTab = () => {}, refresh = () => {}, onStatusChange = () => {} }) {
-  const aiStatus = new AIStatus(ai ? ollama : null, { storage, onChange: () => { panel?.refresh(); onStatusChange(); } });
+export function insightsSetup(app, { commands, rootEl, doc = document, ai = null, providerStatus = null, analytic = null, storage = null, showTab = () => {}, refresh = () => {}, onStatusChange = () => {} }) {
+  const aiStatus = new AIStatus(ai ? providerStatus : null, { storage, onChange: () => { panel?.refresh(); onStatusChange(); } });
   const registry = new AnalysisRegistry(commands);
   const ctx = {
     app,
     ai: ai && aiStatus.installed ? ai : null,
     analytic,
     getModel: () => aiStatus.getModel(),
+    getProvider: () => { const { kind, baseUrl, apiKey } = aiStatus.provider; return { kind, baseUrl, apiKey }; },
     getScope: () => Scope.fromSelection(app.getSelection(), app.currentCircuit, app.getCurrentStep(), app.getTotalSteps?.(), app.describeStep?.() ?? null),
     askCondition: (scope) => panel.askCondition(scope),
     askPrompt: () => panel.askPrompt(),
@@ -50,6 +51,11 @@ export function insightsSetup(app, { commands, rootEl, doc = document, ai = null
       const select = rootEl?.querySelector?.('.insights-model');
       if (select && typeof select.focus === 'function') select.focus();
     },
+  });
+  commands.register({
+    id: 'ai.manageProviders', title: 'Manage Providers…', category: 'AI',
+    when: () => aiStatus.installed,
+    run: () => { showTab(); panel?.manager.open(); },
   });
   const panel = rootEl ? InsightsPanel(rootEl, { registry, ctx, app, aiStatus, doc }) : null;
   if (panel) app.onRender(() => { panel.refresh(); });

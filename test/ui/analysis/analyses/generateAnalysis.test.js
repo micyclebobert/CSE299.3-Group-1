@@ -16,9 +16,9 @@ test('success returns a preview with Apply and Discard; nothing is applied befor
   const seen = [];
   const circuit = bellCircuit();
   const app = bellApp();
-  const ctx = { app, ai: { AIBuilder: builder({ ok: true, circuit, json: '{"x":1}' }, seen) }, askPrompt: async () => ' Bell state ', getModel: () => 'm:1', applyCircuit: (c) => applied.push(c) };
+  const ctx = { app, ai: { AIBuilder: builder({ ok: true, circuit, json: '{"x":1}' }, seen) }, askPrompt: async () => ' Bell state ', getModel: () => 'm:1', getProvider: () => ({ kind: 'openai', baseUrl: 'https://x.test', apiKey: 'k' }), applyCircuit: (c) => applied.push(c) };
   const r = await generateAnalysis.run(wholeScope(app.currentCircuit), ctx);
-  deepStrictEqual(seen[0], ['Bell state', 2, { model: 'm:1' }]);
+  deepStrictEqual(seen[0], ['Bell state', 2, { provider: { kind: 'openai', baseUrl: 'https://x.test', apiKey: 'k' }, model: 'm:1' }]);
   strictEqual(r.source, 'ai');
   strictEqual(r.sections[0].heading, 'Preview');
   strictEqual(r.sections[1].collapsed, true);

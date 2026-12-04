@@ -341,4 +341,38 @@ describe('AIBuilder network failure handling', () => {
     assert.equal(calls, 2);
     assert.ok(signalSeen instanceof AbortSignal);
   });
+
+  const openaiProvider = { kind: 'openai', baseUrl: 'https://api.example.com/v1/', apiKey: 'sk-test' };
+  function mockOpenAI(contentFor) {
+    const urls = [];
+    let chatCalls = 0;
+    const calls = [];
+    globalThis.fetch = async (input, init) => {
+      urls.push(input);
+      if (input.endsWith('/models')) return new Response(JSON.stringify({ data: [{ id: 'gpt-a' }] }), { status: 200 });
+      chatCalls += 1;
+      calls.push({ input, init });
+      return contentFor();
+    };
+    return { urls, chatCalls: () => chatCalls, calls };
+  }
+  it('builds via an openai provider and skips the fallback model', async () => {
+    const m = mockOpenAI(() => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(bellJson) } }] }), { status: 200 }));
+    const result = await AIBuilder.build('bell', 2, { provider: openaiProvider, model: 'gpt-a' });
+    assert.equal(result.ok, true);
+    assert.equal(m.calls[0].input, 'https://api.example.com/v1/chat/completions');
+    assert.equal(m.calls[0].init.headers.Authorization, 'Bearer sk-test');
+  });
+  it('openai chat failure tries only the requested model', async () => {
+    const m = mockOpenAI(() => new Response('', { status: 500 }));
+    const result = await AIBuilder.build('bell', 2, { provider: openaiProvider, model: 'gpt-a', retries: 1 });
+    assert.equal(result.ok, false);
+    assert.equal(m.chatCalls(), 1);
+  });
+  it('openai health failure names the base URL', async () => {
+    globalThis.fetch = async () => { throw new Error('refused'); };
+    const result = await AIBuilder.build('bell', 2, { provider: openaiProvider });
+    assert.equal(result.ok, false);
+    assert.match(result.error, /Is https:\/\/api\.example\.com\/v1 reachable\?/);
+  });
 });

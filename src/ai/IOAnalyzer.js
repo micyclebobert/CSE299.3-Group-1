@@ -2,7 +2,7 @@
 // src/ai/IOAnalyzer.js
 // -----------------------------------------------------------------------------
 // Discardable feature leaf: causal input/output analysis over a flattened
-// schedule using StepTrace. Pure analysis mode works without Ollama; optional
+// schedule using StepTrace. Pure analysis mode works without an AI provider; optional
 // LLM enrichment via AIExplainer. Reads StepTrace only; never imports
 // debugger/ or inspector/. DOM-free; runs in bare Node.js.
 // =============================================================================
@@ -163,7 +163,7 @@ function analyzeIO(instructions, inputRows, outputRows, stepTrace) {
  * @param {number} numQubits
  * @returns {Promise<string>}
  */
-async function enrichWithLLM(explainer, instructions, analysis, summaries, numQubits) {
+async function enrichWithLLM(explainer, instructions, analysis, summaries, numQubits, options = {}) {
   const lines = [];
   lines.push('Explain the causal input/output flow of this quantum circuit:');
   lines.push(analysis.summary);
@@ -172,7 +172,7 @@ async function enrichWithLLM(explainer, instructions, analysis, summaries, numQu
     lines.push(`- ${step}`);
   }
   const prompt = lines.join('\n');
-  return explainer.explainPrompt(prompt, { summaries, numQubits });
+  return explainer.explainPrompt(prompt, { summaries, numQubits, provider: options.provider });
 }
 
 /**
@@ -199,7 +199,7 @@ export class IOAnalyzer {
    * @param {number} numQubits
    * @returns {Promise<string>}
    */
-  static enrichWithLLM(explainer, instructions, analysis, summaries, numQubits) {
-    return enrichWithLLM(explainer, instructions, analysis, summaries, numQubits);
+  static enrichWithLLM(explainer, instructions, analysis, summaries, numQubits, options = {}) {
+    return enrichWithLLM(explainer, instructions, analysis, summaries, numQubits, options);
   }
 }

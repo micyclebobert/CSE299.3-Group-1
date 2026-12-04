@@ -19,7 +19,7 @@ const AI_MODULES = [
   'AIBuilderUI',
   'IOAnalyzerUI',
   'Cache',
-  'OllamaStatus',
+  'ProviderStatus',
 ];
 
 test('registry is defined and is an object', () => {

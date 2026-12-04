@@ -168,7 +168,7 @@ const SparseSummary = registry ? await registry.get('SparseSummary') : undefined
 const AIBuilderUI = registry ? await registry.get('AIBuilderUI') : undefined;
 const IOAnalyzerUI = registry ? await registry.get('IOAnalyzerUI') : undefined;
 const Cache = registry ? await registry.get('Cache') : undefined;
-const OllamaStatus = registry ? await registry.get('OllamaStatus') : undefined;
+const ProviderStatus = registry ? await registry.get('ProviderStatus') : undefined;
 
 // Example circuits (algorithm builders live behind this catalog); empty when examples/ is deleted.
 const exampleMod = await loadLeaf('./examples/exampleCatalog.js');
@@ -179,7 +179,7 @@ export function browserDeps() {
   return {
     theme, gateInfo, createShell, analytic, examples,
     Inspector, Debugger, DebuggerUI,
-    AIBuilderUI, IOAnalyzerUI, AIExplainer, AIBuilder, IOAnalyzer, SparseSummary, OllamaStatus,
+    AIBuilderUI, IOAnalyzerUI, AIExplainer, AIBuilder, IOAnalyzer, SparseSummary, ProviderStatus,
   };
 }
 
@@ -203,4 +203,4 @@ export { gateArity, gateControlCount, gateNeedsTarget2 };
 // ---------------------------------------------------------------------------
 
 export { DebuggerUI, Debugger, InspectorUI, Inspector };
-export { AIExplainer, IOAnalyzer, AIBuilder, AIBuilderUI, IOAnalyzerUI, Cache, SparseSummary, OllamaStatus };
+export { AIExplainer, IOAnalyzer, AIBuilder, AIBuilderUI, IOAnalyzerUI, Cache, SparseSummary, ProviderStatus };

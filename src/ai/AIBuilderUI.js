@@ -209,6 +209,7 @@ export class AIBuilderUI {
     try {
       result = await AIBuilder.build(this.#prompt, this.#numQubits, {
         model,
+        provider: options.provider,
         retries: options.retries,
       });
     } catch (err) {

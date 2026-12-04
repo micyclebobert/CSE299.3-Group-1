@@ -296,7 +296,7 @@ Files: `Inspector.js`, `InspectorUI.js`, `Bloch.js`, `Histogram.js`, `Purity.js`
 
 ### M11 — `src/ai/` — explainers & builder (discardable leaf, built last)
 
-Files: `AIExplainer.js`, `AIBuilder.js`, `AIBuilderUI.js`, `IOAnalyzer.js`, `IOAnalyzerUI.js`, `Cache.js`, `SparseSummary.js`, `OllamaStatus.js`, `_ollama.js` (local Ollama client), `registry.js`.
+Files: `AIExplainer.js`, `AIBuilder.js`, `AIBuilderUI.js`, `IOAnalyzer.js`, `IOAnalyzerUI.js`, `Cache.js`, `SparseSummary.js`, `ProviderStatus.js`, `_providerClient.js` (AI client: local Ollama or an OpenAI-compatible provider), `registry.js`.
 
 **What it is:** Circuit explainer (the *Explain with AI* analysis in the Insights tab), causal I/O analyzer, natural-language→JSON builder, SHA-256 content-addressed cache. The AI features need a local Ollama server (`http://localhost:11434`); when it is unreachable they are shown as unavailable and the deterministic analyses in `ui/analysis/` still work. Built strictly after `Serializer.js` and `Flatten.js` are frozen.
 

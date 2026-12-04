@@ -9,10 +9,11 @@
 import { Cache } from './Cache.js';
 import {
   DEFAULT_MODEL,
-  FALLBACK_MODEL,
-  checkOllamaHealth,
-  callOllami,
-} from './_ollama.js';
+  checkProviderHealth,
+  callProvider,
+  healthErrorMessage,
+  modelCandidates,
+} from './_providerClient.js';
 
 const PROMPT_VERSION = '1';
 
@@ -98,18 +99,19 @@ function buildPrompt(instructions, summaries, numQubits, options = {}) {
 }
 
 /**
- * Explain a raw prompt string via Ollama, with the composed prompt itself as
- * the deterministic fallback when Ollama is unreachable. Optionally consults
+ * Explain a raw prompt string via Ollama or an OpenAI-compatible provider, with the composed prompt itself as
+ * the deterministic fallback when the provider is unreachable. Optionally consults
  * the content-addressed Cache (options.cache) keyed on options.canonicalJson
  * so repeated explanations skip the LLM.
  *
  * @param {string} prompt - fully composed explanation prompt
  * @param {object} [options]
+ * @param {object} [options.provider] - { kind: 'ollama'|'openai', baseUrl, apiKey? }; default local Ollama
  * @param {string} [options.model]
  * @param {Cache} [options.cache]
  * @param {string} [options.canonicalJson]
- * @param {boolean} [options.healthCheck=true] - probe Ollama before calling
- * @param {boolean} [options.stream=false] - stream chunks from Ollama
+ * @param {boolean} [options.healthCheck=true] - probe the provider before calling
+ * @param {boolean} [options.stream=false] - stream chunks from the provider
  * @param {function} [options.onChunk] - called per streaming content chunk
  * @returns {Promise<string>} explanation text
  */
@@ -127,18 +129,18 @@ async function explainPrompt(prompt, options = {}) {
 
   const healthCheck = options.healthCheck !== false;
   let lastErr;
-  const models = [model, FALLBACK_MODEL];
+  const models = modelCandidates(options.provider, model);
   for (const m of models) {
     try {
       if (healthCheck) {
-        const healthy = await checkOllamaHealth({ timeoutMs: 5000 });
+        const healthy = await checkProviderHealth({ provider: options.provider, timeoutMs: 5000 });
         if (!healthy) {
-          const err = new Error('Ollama unavailable: health check failed. Is Ollama running on localhost:11434?');
-          err.code = 'OLLAMA_UNREACHABLE';
+          const err = new Error(healthErrorMessage(options.provider));
+          err.code = 'PROVIDER_UNREACHABLE';
           throw err;
         }
       }
-      const result = await callOllami(prompt, { model: m, ...options });
+      const result = await callProvider(prompt, { model: m, ...options });
       if (cacheKey !== null) {
         cache.set(cacheKey, result);
       }
@@ -149,7 +151,7 @@ async function explainPrompt(prompt, options = {}) {
   }
   if (typeof console !== 'undefined') {
     console.error(
-      `[AIExplainer] Ollama call failed, returning deterministic prompt: ${lastErr && lastErr.message}`
+      `[AIExplainer] AI provider call failed, returning deterministic prompt: ${lastErr && lastErr.message}`
     );
   }
   return prompt;
@@ -157,7 +159,7 @@ async function explainPrompt(prompt, options = {}) {
 
 /**
  * Deterministic template fallback explanation (no LLM required).
- * Describes each gate in order so the explainer flow never depends on Ollama.
+ * Describes each gate in order so the explainer flow never depends on an AI provider.
  *
  * @param {Array} instructions
  * @returns {string}
@@ -195,23 +197,25 @@ export class AIExplainer {
   }
 
   /**
-   * Explain a flattened circuit using Ollama, with a deterministic template
-   * fallback when Ollama is unreachable or errors. Optionally consults a
+   * Explain a flattened circuit using the AI provider, with a deterministic template
+   * fallback when the provider is unreachable or errors. Optionally consults a
    * content-addressed Cache (passed via options.cache) keyed on the canonical
    * circuit JSON (options.canonicalJson) so repeated explanations skip the LLM.
    *
-   * Only successful Ollama responses are cached; template fallbacks are not.
+   * Only successful provider responses are cached; template fallbacks are not.
    *
    * @param {Array} instructions - flattened Instruction[] from Flatten.js
    * @param {Array} summaries - sparse state summaries (one per virtual column)
    * @param {number} numQubits
    * @param {object} [options]
-   * @param {string} [options.model]
+   * @param {object} [options.provider] - { kind: 'ollama'|'openai', baseUrl, apiKey? }; default local Ollama
+   * @param {object} [options.provider] - { kind: 'ollama'|'openai', baseUrl, apiKey? }; default local Ollama
+ * @param {string} [options.model]
    * @param {Cache} [options.cache]
    * @param {string} [options.canonicalJson]
-   * @param {boolean} [options.strict] - rethrow Ollama failures instead of returning the template
+   * @param {boolean} [options.strict] - rethrow provider failures instead of returning the template
    * @param {object} [options.gateDescriptions] - gate name -> blurb map injected via _main.js
-   * @param {boolean} [options.stream=false] - stream chunks from Ollama
+   * @param {boolean} [options.stream=false] - stream chunks from the provider
    * @param {function} [options.onChunk] - called per streaming content chunk
    * @returns {Promise<string>} explanation text
    */
@@ -253,17 +257,17 @@ export class AIExplainer {
 
     const healthCheck = options.healthCheck !== false;
     let lastErr;
-    const models = [model, FALLBACK_MODEL];
+    const models = modelCandidates(options.provider, model);
     try {
       if (healthCheck) {
-        const healthy = await checkOllamaHealth({ timeoutMs: 5000 });
+        const healthy = await checkProviderHealth({ provider: options.provider, timeoutMs: 5000 });
         if (!healthy) {
-          throw new Error('Ollama unavailable: health check failed. Is Ollama running on localhost:11434?');
+          throw new Error(healthErrorMessage(options.provider));
         }
       }
       for (const m of models) {
         try {
-          const result = await callOllami(prompt, { model: m, num_ctx: options.num_ctx, stream: options.stream, onChunk: options.onChunk });
+          const result = await callProvider(prompt, { provider: options.provider, model: m, num_ctx: options.num_ctx, stream: options.stream, onChunk: options.onChunk });
           if (cacheKey !== null) {
             cache.set(cacheKey, result);
           }
@@ -279,24 +283,26 @@ export class AIExplainer {
     if (options.strict === true) throw lastErr;
     if (typeof console !== 'undefined') {
       console.error(
-        `[AIExplainer] Ollama call failed, using template fallback: ${lastErr && lastErr.message}`
+        `[AIExplainer] AI provider call failed, using template fallback: ${lastErr && lastErr.message}`
       );
     }
     return templateFallback(instructions, options.gateDescriptions);
   }
 
   /**
-   * Explain a raw prompt string via Ollama (delegates to the module-level
+   * Explain a raw prompt string via Ollama or an OpenAI-compatible provider (delegates to the module-level
    * `explainPrompt`). Useful for callers that compose their own prompt, e.g.
    * the I/O Analyzer enrichment path which must feed the computed causal
    * chain back to the LLM.
    *
    * @param {string} prompt - fully composed explanation prompt
    * @param {object} [options]
-   * @param {string} [options.model]
+   * @param {object} [options.provider] - { kind: 'ollama'|'openai', baseUrl, apiKey? }; default local Ollama
+   * @param {object} [options.provider] - { kind: 'ollama'|'openai', baseUrl, apiKey? }; default local Ollama
+ * @param {string} [options.model]
    * @param {Cache} [options.cache]
    * @param {string} [options.canonicalJson]
-   * @param {boolean} [options.stream=false] - stream chunks from Ollama
+   * @param {boolean} [options.stream=false] - stream chunks from the provider
    * @param {function} [options.onChunk] - called per streaming content chunk
    * @returns {Promise<string>} explanation text
    */
@@ -314,7 +320,7 @@ export class AIExplainer {
    *   canonicalJson, k, probThreshold, stateBoundary, selectedStep, etc.
    * Defaults from `options` are merged into every job (per-job values win).
    *
-   * Only successful Ollama responses are cached; template fallbacks and errors
+   * Only successful provider responses are cached; template fallbacks and errors
    * are not. Per-job results report success or failure without aborting the
    * whole batch.
    *
