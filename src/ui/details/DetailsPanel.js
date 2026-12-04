@@ -16,12 +16,16 @@ import { basisCardModel } from './_basisCard.js';
 import { renderBasisCard } from './_basisCardView.js';
 import { renderGateCard } from './_gateCardView.js';
 import { renderColumnCard, renderRowCard, renderSummaryCard } from './_infoCardsView.js';
+import { blochMotion } from '../panel/blochMotion.js';
+import { prefersReducedMotion } from '../panel/_blochAnimator.js';
 import { gateParameterBounds } from '../../editor/gateCatalog.js';
 
-export function DetailsPanel(root, app, { doc = document, timers, getNote = () => '' } = {}) {
+export function DetailsPanel(root, app, { doc = document, timers, getNote = () => '', raf, now, reducedMotion } = {}) {
   const view = { unit: 'rad', setUnit: (u) => { view.unit = u; } };
   let lastKey = null;
   let lastCircuit = null;
+  let lastRow = null;
+  let cancelAnim = null;
 
   const gateAt = (column, row) => {
     const columnObj = app.currentCircuit.columns[column];
@@ -45,7 +49,7 @@ export function DetailsPanel(root, app, { doc = document, timers, getNote = () =
     };
   }
 
-  function build(kind) {
+  function build(kind, prev) {
     const circuit = app.currentCircuit;
     if (kind.kind === 'gate') {
       const { columnObj, gate } = gateAt(kind.column, kind.row);
@@ -73,7 +77,13 @@ export function DetailsPanel(root, app, { doc = document, timers, getNote = () =
     }
     if (kind.kind === 'row' && kind.row < circuit.numQubits) {
       const trail = app.hasInspector() && typeof app.blochTrail === 'function' ? app.blochTrail(kind.row) : [];
-      renderRowCard(root, rowCardModel(kind.row, app.hasInspector() ? app.readoutsAt() : null, trail), { doc });
+      const step = app.getCurrentStep();
+      const reduced = typeof reducedMotion === 'boolean' ? reducedMotion : prefersReducedMotion();
+      const same = prev && prev.circuit === circuit && prev.row === kind.row && prev.step !== step;
+      const motion = same && !reduced && app.hasInspector() && typeof app.blochTrail === 'function'
+        ? blochMotion({ fromStep: prev.step, toStep: step, trailAt: (s) => app.blochTrail(kind.row, s) }) : null;
+      lastRow = { circuit, row: kind.row, step };
+      cancelAnim = renderRowCard(root, rowCardModel(kind.row, app.hasInspector() ? app.readoutsAt() : null, trail), { doc, motion, raf, now });
       return;
     }
     const basis = app.getHighlightBasis ? app.getHighlightBasis() : null;
@@ -97,8 +107,12 @@ export function DetailsPanel(root, app, { doc = document, timers, getNote = () =
     if (!force && key === lastKey && app.currentCircuit === lastCircuit) return;
     lastKey = key;
     lastCircuit = app.currentCircuit;
+    if (cancelAnim) cancelAnim();
+    cancelAnim = null;
+    const prev = lastRow;
+    lastRow = null;
     root.textContent = '';
-    build(kind);
+    build(kind, prev);
   }
 
   // Moves keyboard focus into the card (first control, else the panel itself).

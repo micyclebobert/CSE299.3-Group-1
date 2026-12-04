@@ -111,3 +111,42 @@ test('a picked basis state shows its card until it is cleared', () => {
   app.setHighlightBasis(null);
   ok(textOf(root).includes('Circuit summary'));
 });
+
+function rowAnimApp(reducedMotion = false) {
+  const { history, interaction, catalog, cache } = createShell();
+  const app = new AppController({
+    history, interaction, catalog, theme: null, cache, gateInfo, Inspector, Debugger, DebuggerUI,
+    canvasEl: makeEl('canvas'), paletteEl: makeEl('div'), inspectorEl: makeEl('div'), codeEl: makeEl('textarea'), statusEl: makeEl('div'),
+  });
+  app.resetCircuit(2);
+  app.placeGateFromCell({ column: 0, row: 0 }, app.catalog.find((e) => e.name === 'X'));
+  const q = [];
+  const clock = { t: 0 };
+  const root = makeEl('div');
+  const doc = { createElement: (t) => Object.assign(makeEl(t), { getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) };
+  DetailsPanel(root, app, { doc, raf: (fn) => { q.push(fn); }, now: () => clock.t, reducedMotion, timers: { set: (fn) => { fn(); return 1; }, clear() {} } });
+  return { app, q };
+}
+
+test('a row card re-rendered at a new step of the same circuit animates', () => {
+  const { app, q } = rowAnimApp();
+  app.seek(0);
+  app.selectRow(0);
+  strictEqual(q.length, 0, 'first render of the row is static');
+  app.seek(1);
+  ok(q.length > 0, 'animation scheduled when the step changes');
+});
+
+test('no row-card animation when the circuit changes or motion is reduced', () => {
+  const a = rowAnimApp();
+  a.app.seek(0);
+  a.app.selectRow(0);
+  a.app.placeGateFromCell({ column: 1, row: 1 }, a.app.catalog.find((e) => e.name === 'X'));
+  a.app.seek(1);
+  strictEqual(a.q.length, 0);
+  const r = rowAnimApp(true);
+  r.app.seek(0);
+  r.app.selectRow(0);
+  r.app.seek(1);
+  strictEqual(r.q.length, 0);
+});

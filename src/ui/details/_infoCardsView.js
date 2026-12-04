@@ -8,6 +8,8 @@
 import { el, add, section, termLine } from './_detailsDom.js';
 import { percent } from './_columnCard.js';
 import { paintBlochSphere } from './_blochSpherePainter.js';
+import { animateBloch } from '../panel/_blochAnimator.js';
+import { motionFrame, motionDuration } from '../panel/blochMotion.js';
 import { purityFromLength } from './purityWords.js';
 
 const SPHERE_SIZE = 220;
@@ -39,11 +41,12 @@ export function renderColumnCard(root, model, { doc }) {
   add(root, diff);
 }
 
-export function renderRowCard(root, model, { doc }) {
+// Returns a cancel function for the arrow glide when `motion` is given and the sphere is shown.
+export function renderRowCard(root, model, { doc, motion = null, raf, now }) {
   add(root, el(doc, 'div', 'details-title', model.title));
   if (!model.available) {
     add(root, el(doc, 'div', 'small details-none', 'Qubit readouts are not available (no inspector, or not computed above 12 qubits \u2014 click the readout column beside a row on the canvas to compute).'));
-    return;
+    return null;
   }
   const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
   const canvas = el(doc, 'canvas', 'details-bloch');
@@ -54,7 +57,25 @@ export function renderRowCard(root, model, { doc }) {
   canvas.setAttribute('aria-label', `Bloch sphere for ${model.title}`);
   canvas.title = 'Bloch sphere: the arrow points up for |0⟩ and down for |1⟩; a short arrow means this row is entangled with others or mixed. The faded line is its path over recent steps';
   const ctx = canvas.getContext('2d');
-  if (ctx) { if (ctx.setTransform) ctx.setTransform(dpr, 0, 0, dpr, 0, 0); paintBlochSphere(ctx, { size: SPHERE_SIZE, vector: model.bloch, entropy: model.entropy, trail: model.trail ?? [] }); }
+  const paint = (vector, trail) => {
+    if (!ctx) return;
+    if (ctx.setTransform) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paintBlochSphere(ctx, { size: SPHERE_SIZE, vector, entropy: model.entropy, trail });
+  };
+  let cancel = null;
+  if (motion) {
+    const first = motionFrame(motion, 0);
+    paint(first.tip, first.trail);
+    cancel = animateBloch({
+      duration: motionDuration(motion), raf, now,
+      onFrame: (u) => {
+        if (canvas.isConnected === false) { if (cancel) cancel(); return; }
+        if (u >= 1) { paint(model.bloch, model.trail ?? []); return; }
+        const f = motionFrame(motion, u);
+        paint(f.tip, f.trail);
+      },
+    });
+  } else paint(model.bloch, model.trail ?? []);
   const odds = section(doc, 'Measurement odds', 'probability');
   add(odds, el(doc, 'div', 'details-mono', `P(0) = ${percent(model.p0)}    P(1) = ${percent(model.p1)}`),
     el(doc, 'div', 'small', `This qubit is ${model.purity}.`));
@@ -65,6 +86,7 @@ export function renderRowCard(root, model, { doc }) {
     termLine(doc, 'purity', 'purity \u03b3', purityFromLength(model.length).toFixed(3)),
     termLine(doc, 'linear-entropy', 'S_L', model.entropy.toFixed(3)));
   add(root, canvas, odds, purity);
+  return cancel;
 }
 
 export function renderSummaryCard(root, model, { doc }) {

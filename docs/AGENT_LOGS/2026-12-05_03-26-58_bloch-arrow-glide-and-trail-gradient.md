@@ -1,0 +1,8 @@
+Title: Bloch arrow glide between steps and gradient trail fade
+
+Summary:
+- Fade fix: the trail opacity was set once per step leg (0.75, 0.67, 0.59…) and was flat along each arc, so with only a few legs the fade could not be seen. Opacity now runs along the whole trail, from 0.05 at the oldest end to 0.9 at the arrow. blochTrail.js gained trailAlpha(t) and trailPosition(j, i, n, m), and every segment is tagged with its step. Both painters draw each pair of points as its own line, with round caps, so the gradient is smooth.
+- Glide animation: when the debugger step changes, the arrow glides from its old position to its new one along the trail path, using arcs for gate rotations and chords otherwise. Going forward the trail grows behind the arrow; going back it shrinks. A jump of several steps passes through every leg in between. The animation runs in the Bloch Spheres tab and on the right-panel row card. It does not run after circuit edits (the circuit object changes), when the user prefers reduced motion, or when there is no requestAnimationFrame. It lasts 320 ms for one leg, plus 160 ms per extra leg, up to 900 ms.
+- New: src/ui/panel/blochMotion.js (blochMotion, motionFrame, motionDuration; pure) and src/ui/panel/_blochAnimator.js (animateBloch with injectable raf and clock, prefersReducedMotion).
+- AppControllerInspector.blochTrail(q, step) now accepts an optional step. blochGridView and DetailsPanel/renderRowCard remember the last step they painted and run the glide. renderRowCard returns a cancel function.
+- Tests: new blochMotion.test.js and _blochAnimator.test.js, plus updated tests for the trail, painters, grid view, Details panel, info cards and controller.

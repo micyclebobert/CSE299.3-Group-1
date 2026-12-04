@@ -29,7 +29,25 @@ test('back-half segments are drawn fainter than front ones', () => {
 
 const VIEW0 = { yaw: 0, pitch: 0 };
 const alphaOf = (calls) => calls.filter((c) => c[0] === 'set' && c[1] === 'globalAlpha').map((c) => c[2]);
-const trailOf = (a, b, age) => ({ points: [a, b], age });
+const trailOf = (a, b) => ({ points: [a, b] });
+const near = (a, b) => Math.abs(a - b) < 1e-9;
+
+// Alpha in effect at each stroke, in call order.
+function strokeAlphas(calls) {
+  const out = [];
+  let alpha = 1;
+  for (const c of calls) {
+    if (c[0] === 'set' && c[1] === 'globalAlpha') alpha = c[2];
+    if (c[0] === 'stroke') out.push(alpha);
+  }
+  return out;
+}
+
+// Front-half points (y < 0 projects with positive depth at VIEW0).
+const F0 = { x: 1, y: -0.5, z: 0 };
+const F1 = { x: 0.8, y: -0.5, z: 0.6 };
+const F2 = { x: 0.6, y: -0.5, z: 0.8 };
+const F3 = { x: 0, y: -0.5, z: 1 };
 
 test('an empty or omitted trail leaves the call list unchanged', () => {
   const base = { size: 160, vector: { x: 0, y: 0, z: 1 }, entropy: 0.2, view: VIEW0 };
@@ -38,26 +56,44 @@ test('an empty or omitted trail leaves the call list unchanged', () => {
   strictEqual(JSON.stringify(b.calls), JSON.stringify(a.calls));
 });
 
-test('trail strokes precede the arrow, newer segments are more opaque, arrow tip stays the last arc', () => {
+test('trail strokes precede the arrow; the arrow is drawn at globalAlpha 1 after all trail strokes', () => {
   const ctx = recorder();
-  const trail = [
-    trailOf({ x: 1, y: 0, z: 0 }, { x: 0.8, y: 0, z: 0.6 }, 1),
-    trailOf({ x: 0.8, y: 0, z: 0.6 }, { x: 0, y: 0, z: 1 }, 0),
-  ];
+  const trail = [trailOf(F0, F1), trailOf(F1, F3)];
   paintBlochGrid(ctx, { size: 160, vector: { x: 0, y: 0, z: 1 }, view: VIEW0, trail });
-  const widthIdx = ctx.calls.reduce((n, c, i) => (c[0] === 'set' && c[1] === 'lineWidth' && c[2] === 3 ? i : n), -1);
+  const widthIdx = ctx.calls.findIndex((c) => c[0] === 'set' && c[1] === 'lineWidth' && c[2] === 3);
   const trailIdx = ctx.calls.findIndex((c) => c[0] === 'set' && c[1] === 'lineWidth' && c[2] === 2);
   ok(trailIdx > 0 && trailIdx < widthIdx);
-  const trailAlphas = alphaOf(ctx.calls.slice(trailIdx, widthIdx)).filter((x) => x < 1);
-  ok(trailAlphas.length >= 2);
-  ok(Math.abs(trailAlphas[0] - trailAlpha(1)) < 1e-9, 'older first');
-  ok(Math.abs(trailAlphas[trailAlphas.length - 1] - trailAlpha(0)) < 1e-9, 'newer last');
-  ok(trailAlphas[trailAlphas.length - 1] > trailAlphas[0]);
-  const before = alphaOf(ctx.calls.slice(0, widthIdx));
-  strictEqual(before[before.length - 1], 1, 'alpha reset before arrow');
+  const trailStrokes = strokeAlphas(ctx.calls.slice(trailIdx, widthIdx));
+  strictEqual(trailStrokes.length, 2, 'one stroke per consecutive point pair');
+  ok(near(trailStrokes[0], trailAlpha(0.5)), 'oldest pair sits at position 1/2 of two segments');
+  ok(near(trailStrokes[1], trailAlpha(1)), 'newest pair ends at the arrow tip');
+  const arrowStrokes = strokeAlphas(ctx.calls.slice(widthIdx));
+  ok(arrowStrokes.length >= 1 && arrowStrokes[0] === 1, 'arrow at globalAlpha 1');
   const last = ctx.calls.filter((c) => c[0] === 'arc').pop();
   const tip = rotateBloch({ x: 0, y: 0, z: 1 }, VIEW0);
   ok(Math.abs(last[1] - (80 + tip.sx * 54.4)) < 1e-9 && last[3] === 4);
+});
+
+test('a multi-point segment fades smoothly: pair alphas strictly increase along the arc', () => {
+  const ctx = recorder();
+  paintBlochGrid(ctx, { size: 160, vector: { x: 0, y: 0, z: 1 }, view: VIEW0, trail: [{ points: [F0, F1, F2, F3] }] });
+  const trailIdx = ctx.calls.findIndex((c) => c[0] === 'set' && c[1] === 'lineWidth' && c[2] === 2);
+  const widthIdx = ctx.calls.findIndex((c) => c[0] === 'set' && c[1] === 'lineWidth' && c[2] === 3);
+  const a = strokeAlphas(ctx.calls.slice(trailIdx, widthIdx));
+  strictEqual(a.length, 3);
+  ok(a[0] < a[1] && a[1] < a[2], `not strictly increasing: ${a}`);
+  ok(near(a[2], trailAlpha(1)), 'last pair reaches trailAlpha(1)');
+});
+
+test('oldest trail line is much fainter than the newest (ratio > 3)', () => {
+  const ctx = recorder();
+  const trail = [];
+  for (let k = 0; k < 8; k += 1) trail.push(trailOf(F0, F3));
+  paintBlochGrid(ctx, { size: 160, vector: { x: 0, y: 0, z: 1 }, view: VIEW0, trail });
+  const trailIdx = ctx.calls.findIndex((c) => c[0] === 'set' && c[1] === 'lineWidth' && c[2] === 2);
+  const widthIdx = ctx.calls.findIndex((c) => c[0] === 'set' && c[1] === 'lineWidth' && c[2] === 3);
+  const a = strokeAlphas(ctx.calls.slice(trailIdx, widthIdx));
+  ok(a[0] > 0 && a[a.length - 1] / a[0] > 3, `ratio ${a[a.length - 1] / a[0]}`);
 });
 
 test('trail pieces on the back half are dimmed', () => {
@@ -66,9 +102,9 @@ test('trail pieces on the back half are dimmed', () => {
   ok(rotateBloch(back, VIEW0).depth < 0 && rotateBloch(front, VIEW0).depth > 0);
   const run = (p, q) => {
     const ctx = recorder();
-    paintBlochGrid(ctx, { size: 160, vector: { x: 0, y: 0, z: 1 }, view: VIEW0, trail: [trailOf(p, q, 0)] });
+    paintBlochGrid(ctx, { size: 160, vector: { x: 0, y: 0, z: 1 }, view: VIEW0, trail: [trailOf(p, q)] });
     const i = ctx.calls.findIndex((c) => c[0] === 'set' && c[1] === 'lineWidth' && c[2] === 2);
-    return alphaOf(ctx.calls.slice(i))[0];
+    return strokeAlphas(ctx.calls.slice(i))[0];
   };
   const f = run(front, { x: 0, y: -0.9, z: 0.1 });
   const b = run(back, { x: 0, y: 0.9, z: 0.1 });

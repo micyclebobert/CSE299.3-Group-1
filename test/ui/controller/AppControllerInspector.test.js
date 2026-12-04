@@ -257,3 +257,15 @@ test('blochTrail: at step 0 there is no history yet', () => {
   app.seek(0);
   deepStrictEqual(app.blochTrail(0), []);
 });
+
+test('blochTrail: an explicit step builds the trail as of that step; bad steps give []', () => {
+  const { app } = buildApp();
+  app.placeGateAt(0, 0, 'X');
+  app.placeGateAt(1, 0, 'Y');
+  app.simulate();
+  strictEqual(app.blochTrail(0, 1).length, 1);
+  strictEqual(app.blochTrail(0, 2).length, 2);
+  deepStrictEqual(app.blochTrail(0, 0), []);
+  deepStrictEqual(app.blochTrail(0, 99), []);
+  deepStrictEqual(app.blochTrail(0, 1.5), []);
+});

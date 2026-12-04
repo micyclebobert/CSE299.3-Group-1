@@ -9,13 +9,15 @@
 import { paintBlochGrid } from './_blochGridPainter.js';
 import { purityCaption, PURITY_DEFINITIONS } from '../details/purityWords.js';
 import { DEFAULT_VIEW, dragView } from './_blochProjection.js';
+import { animateBloch, prefersReducedMotion } from './_blochAnimator.js';
+import { blochMotion, motionFrame, motionDuration } from './blochMotion.js';
 import { blochCellSize, BLOCH_SIZE_DEFAULT } from './blochCellSize.js';
 
 const HOST_PADDING = 12;
 const LEGEND_MARGIN = 8;
 const BLOCH_LEGEND = "Arrow = qubit's own state. On the surface: not entangled. Shorter arrow / dot at centre: entangled with other qubits. Faded line = its path over recent steps.";
 
-export function blochGridView(app, defaultEl, { doc = typeof document === 'undefined' ? null : document } = {}) {
+export function blochGridView(app, defaultEl, { doc = typeof document === 'undefined' ? null : document, raf, now, reducedMotion } = {}) {
   let view = { ...DEFAULT_VIEW };
   let cells = [];
   let gridEl = null;
@@ -23,6 +25,10 @@ export function blochGridView(app, defaultEl, { doc = typeof document === 'undef
   let hostEl = null;
   let drag = null;
   let size = BLOCH_SIZE_DEFAULT;
+  let last = null;
+  let cancelAnim = null;
+  let motions = null;
+  let progress = 0;
 
   const el = (tag, className, text) => {
     const node = doc.createElement(tag);
@@ -31,7 +37,14 @@ export function blochGridView(app, defaultEl, { doc = typeof document === 'undef
     return node;
   };
 
+  function stopAnim() {
+    if (cancelAnim) cancelAnim();
+    cancelAnim = null;
+    motions = null;
+  }
+
   function paintCell(cell, q) {
+    const frame = motions && motions[q] ? motionFrame(motions[q], progress) : null;
     const v = app.bloch(q);
     const r = Math.hypot(v.x, v.y, v.z);
     const ctx = cell.canvas.getContext('2d');
@@ -39,8 +52,8 @@ export function blochGridView(app, defaultEl, { doc = typeof document === 'undef
       const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
       if (ctx.setTransform) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       paintBlochGrid(ctx, {
-        size, vector: v, entropy: app.linearEntropy(q), view,
-        trail: typeof app.blochTrail === 'function' ? app.blochTrail(q) : [],
+        size, vector: frame ? frame.tip : v, entropy: app.linearEntropy(q), view,
+        trail: frame ? frame.trail : (typeof app.blochTrail === 'function' ? app.blochTrail(q) : []),
       });
     }
     cell.caption.textContent = purityCaption(q, r);
@@ -68,7 +81,23 @@ export function blochGridView(app, defaultEl, { doc = typeof document === 'undef
     canvas.addEventListener('pointercancel', end);
   }
 
+  // Glide the arrows of every row that moved between the last painted step and this one.
+  function startAnim(fromStep, toStep) {
+    const found = cells.map((_, q) => blochMotion({ fromStep, toStep, trailAt: (s) => app.blochTrail(q, s) }));
+    const moving = found.filter(Boolean);
+    if (moving.length === 0) return;
+    motions = found;
+    progress = 0;
+    const duration = Math.max(...moving.map(motionDuration));
+    cancelAnim = animateBloch({
+      duration, raf, now,
+      onFrame: (u) => { progress = u; repaint(); },
+      onDone: () => { stopAnim(); repaint(); },
+    });
+  }
+
   function build(n) {
+    stopAnim();
     gridEl.textContent = '';
     cells = [];
     const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
@@ -123,6 +152,8 @@ export function blochGridView(app, defaultEl, { doc = typeof document === 'undef
       watchHeight(hostEl);
     }
     if (typeof app.heavyReadoutsEnabled === 'function' && !app.heavyReadoutsEnabled()) {
+      stopAnim();
+      last = null;
       gridEl.textContent = '';
       cells = [];
       legendEl.hidden = true;
@@ -142,7 +173,17 @@ export function blochGridView(app, defaultEl, { doc = typeof document === 'undef
       gridEl.style.gridTemplateColumns = `repeat(auto-fill, minmax(${size + 8}px, 1fr))`;
       build(n);
     }
+    const circuit = app.currentCircuit;
+    const step = typeof app.getCurrentStep === 'function' ? app.getCurrentStep() : 0;
+    const reduced = typeof reducedMotion === 'boolean' ? reducedMotion : prefersReducedMotion();
+    const animate = last && last.circuit === circuit && last.step !== step && typeof app.blochTrail === 'function' && !reduced;
+    const fromStep = last ? last.step : step;
+    const fromSame = (c, st) => Boolean(last) && last.circuit === c && last.step === st;
+    const unchanged = fromSame(circuit, step);
+    last = { circuit, step };
+    if (!unchanged) stopAnim();
     repaint();
+    if (animate) startAnim(fromStep, step);
   }
 
   return { renderBloch, getView: () => ({ ...view }) };

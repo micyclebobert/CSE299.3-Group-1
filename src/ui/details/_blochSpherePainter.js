@@ -1,14 +1,15 @@
 // =============================================================================
 // src/ui/details/_blochSpherePainter.js
 // -----------------------------------------------------------------------------
-// Paints one labelled Bloch sphere (outline, equator, axes, recent-path trail, state arrow)
+// Paints one labelled Bloch sphere (outline, equator, axes, recent-path trail with a smooth
+// oldest-to-newest opacity ramp, state arrow)
 // on a 2D context, reusing the inspector view's projection and entropy colouring.
 // Colours come from the active theme. DOM-free: the context is injected.
 // =============================================================================
 
 import { getActiveTheme } from '../style/theme.js';
 import { entropyColor } from './entropyColor.js';
-import { trailAlpha } from '../panel/blochTrail.js';
+import { trailAlpha, trailPosition } from '../panel/blochTrail.js';
 
 const DEPTH = 0.35;
 
@@ -51,16 +52,20 @@ export function paintBlochSphere(ctx, { size, vector, entropy = 0, trail = [] })
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
   ctx.lineWidth = 2;
-  for (const { points, age } of trail) {
-    if (!points.length) continue;
-    const pts = points.map((p) => projectBloch(p, cx, cy, R));
-    ctx.globalAlpha = trailAlpha(age);
-    ctx.beginPath(); ctx.moveTo(pts[0].tx, pts[0].ty);
-    for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i].tx, pts[i].ty);
-    ctx.stroke();
+  ctx.lineCap = 'round';
+  const count = trail.length;
+  for (let j = 0; j < count; j += 1) {
+    const pts = trail[j].points.map((p) => projectBloch(p, cx, cy, R));
+    if (!pts.length) continue;
+    for (let i = 1; i < pts.length; i += 1) {
+      ctx.globalAlpha = trailAlpha(trailPosition(j, i, pts.length, count));
+      ctx.beginPath(); ctx.moveTo(pts[i - 1].tx, pts[i - 1].ty); ctx.lineTo(pts[i].tx, pts[i].ty); ctx.stroke();
+    }
+    ctx.globalAlpha = trailAlpha(trailPosition(j, 0, pts.length, count));
     ctx.beginPath(); ctx.arc(pts[0].tx, pts[0].ty, 2.5, 0, 2 * Math.PI); ctx.fill();
   }
   ctx.globalAlpha = 1;
+  ctx.lineCap = 'butt';
   ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tx, ty); ctx.stroke();
   ctx.beginPath(); ctx.arc(tx, ty, 4, 0, 2 * Math.PI); ctx.fill();

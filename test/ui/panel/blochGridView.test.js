@@ -107,3 +107,58 @@ test('each sphere asks the app for its row trail once per render, and the legend
   deepStrictEqual(calls, [0, 1, 2]);
   ok(textOf(host).includes('path'), 'legend mentions the path');
 });
+
+function motionApp(extra = {}) {
+  const trails = { 0: [], 1: [{ points: [{ x: 0, y: 0, z: 1 }, { x: 1, y: 0, z: 0 }], age: 0, step: 1 }] };
+  const calls = [];
+  const a = app(1, {
+    currentCircuit: {}, step: 0,
+    getCurrentStep() { return this.step; },
+    blochTrail(q, s = this.step) { calls.push([q, s]); return trails[s] ?? []; },
+    ...extra,
+  });
+  return { a, calls };
+}
+
+function fakeRaf() {
+  const q = [];
+  const clock = { t: 0 };
+  return { raf: (fn) => { q.push(fn); }, now: () => clock.t, q, run(dt) { clock.t += dt; const fn = q.shift(); if (fn) fn(); } };
+}
+
+test('a step change on the same circuit animates with explicit-step trails', () => {
+  const host = makeEl('div');
+  const { a, calls } = motionApp();
+  const f = fakeRaf();
+  const view = blochGridView(a, host, { doc: doc(), raf: f.raf, now: f.now, reducedMotion: false });
+  view.renderBloch(host);
+  strictEqual(f.q.length, 0);
+  a.step = 1;
+  view.renderBloch(host);
+  strictEqual(f.q.length, 1, 'animation scheduled');
+  ok(calls.some(([, s]) => s === 0) && calls.some(([, s]) => s === 1), 'trails fetched for explicit steps');
+  f.run(100);
+  ok(f.q.length === 1, 'still running');
+  f.run(2000);
+  strictEqual(f.q.length, 0, 'finished');
+});
+
+test('a changed circuit object or reduced motion does not animate', () => {
+  const host = makeEl('div');
+  const { a } = motionApp();
+  const f = fakeRaf();
+  const view = blochGridView(a, host, { doc: doc(), raf: f.raf, now: f.now, reducedMotion: false });
+  view.renderBloch(host);
+  a.step = 1;
+  a.currentCircuit = {};
+  view.renderBloch(host);
+  strictEqual(f.q.length, 0);
+  const host2 = makeEl('div');
+  const m2 = motionApp();
+  const f2 = fakeRaf();
+  const v2 = blochGridView(m2.a, host2, { doc: doc(), raf: f2.raf, now: f2.now, reducedMotion: true });
+  v2.renderBloch(host2);
+  m2.a.step = 1;
+  v2.renderBloch(host2);
+  strictEqual(f2.q.length, 0);
+});

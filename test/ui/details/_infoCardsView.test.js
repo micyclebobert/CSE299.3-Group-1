@@ -57,3 +57,20 @@ test('row card with a trail still renders its sphere', () => {
   renderRowCard(root, { title: 'q0', available: true, bloch: { x: 0, y: 0, z: 1 }, length: 1, p0: 1, p1: 0, entropy: 0, purity: 'pure', trail: [{ points: [{ x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: -1 }], age: 0 }] }, { doc: d });
   strictEqual(byClass(root, 'details-bloch').length, 1, 'sphere canvas rendered');
 });
+
+test('row card with a motion paints the first frame, animates, and stops when disconnected', () => {
+  const root = makeEl('div');
+  let canvas = null;
+  const d = { createElement: (t) => { const e = makeEl(t); if (t === 'canvas') { canvas = e; e.getContext = () => new Proxy({}, { get: () => () => {}, set: () => true }); } return e; } };
+  const q = [];
+  const clock = { t: 0 };
+  const motion = { base: [], forward: true, moving: [{ points: [{ x: 0, y: 0, z: 1 }, { x: 1, y: 0, z: 0 }], age: 0, step: 1 }] };
+  const cancel = renderRowCard(root, { title: 'q0', available: true, bloch: { x: 1, y: 0, z: 0 }, length: 1, p0: 0.5, p1: 0.5, entropy: 0, purity: 'pure' }, { doc: d, motion, raf: (fn) => { q.push(fn); }, now: () => clock.t });
+  strictEqual(typeof cancel, 'function');
+  strictEqual(q.length, 1);
+  canvas.isConnected = false;
+  clock.t = 50;
+  q.shift()();
+  while (q.length) q.shift()();
+  strictEqual(q.length, 0, 'the loop drains once the canvas is detached');
+});
