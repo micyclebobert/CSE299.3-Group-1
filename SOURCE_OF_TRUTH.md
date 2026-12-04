@@ -49,7 +49,6 @@ Derived from a line-by-line audit of `Strilanc/Quirk` (`src/`, $106$ files / $27
 |---|---|---|
 | **Immutable Value Objects** | `CircuitDefinition.js` ($55$ methods), `Gate.js`, `withX()`, `isEqualTo()` | Passive immutable `Circuit`, `GateColumn`, and `Gate` structures enable cheap undo/redo, structural diffing, and caching. |
 | **Column/Grid Circuit Model** | `CircuitDefinition.js:325`, `GateColumn.js` | Sequential column list maps naturally to virtual column steps and breakpoints. |
-| **ASCII Circuit Diagrams in Tests** | `CircuitDefinition.js:325` (`fromTextDiagram`, used $\sim 30\times$ in `test/`) | Ported to dependency-free `Ascii.js` ($\sim 40$ LOC) for rapid unit and analytic assertion authoring. |
 | **Named Exports & Explicit `.js`** | $106 / 106$ files in Quirk | Named exports only; explicit `.js` file extensions for native browser and bare Node ESM compatibility. |
 | **Minimal Observable Primitive** | `base/Obs.js:354` | Dependency-free $\sim 80$-line reactive observable for UI state notifications. |
 | **Explicit DI to Break Cycles** | `Serializer.js:48` (`initSerializer`) | Applied to `GateRegistry` injection so `circuit/` never imports `gates/`. |
@@ -101,7 +100,7 @@ Derived from a line-by-line audit of `Strilanc/Quirk` (`src/`, $106$ files / $27
               ▼                          ▼               ▼                           │
      ┌──────────────────────────────────────┐   ┌────────────────────────────────────┴────────┐
      │               circuit/               │   │                    sim/                     │
-     │ Gate · GateColumn · Circuit · Ascii  │──►│ Evaluator · StepTrace · kernel · Analytic   │
+     │ Gate · GateColumn · Circuit          │──►│ Evaluator · StepTrace · kernel · Analytic   │
      │ SubCircuit · GateRegistry · Flatten  │   │               measurement/                  │
      │            Serializer                │   └──────────────────────┬──────────────────────┘
      └──────────────────┬───────────────────┘                          │
@@ -122,7 +121,7 @@ Derived from a line-by-line audit of `Strilanc/Quirk` (`src/`, $106$ files / $27
 * **Source Tree Layout:** the folder hierarchy is settled and documented in `FOLDER_STRUCTURE.md`; the layer responsibilities are:
   * **`main.js`:** Application bootstrap and dependency wiring. The **only** file permitted to import `gates/` or discardable feature modules. It registers and seals the gate table, loads each leaf through a guarded dynamic import, and exports `browserDeps()`. `index.html` passes that bag to `browserApp(deps)` in `ui/shell/browserApp.js`.
   * **`core/` (L1 — Pure Math & State Memory):** `Complex.js`, `Matrix.js`, `StateVector.js`. Zero DOM, zero upward imports.
-  * **`circuit/` (L2 — Passive Data Model & Serialization):** `Circuit.js`, `GateColumn.js`, `GateRegistry.js`, `Flatten.js`, `Ascii.js`, `Serializer.js`, `URLCodec.js`, `circuitEdits.js`, `circuitGroup.js`. Imports `core/` only; **never** imports `gates/`.
+  * **`circuit/` (L2 — Passive Data Model & Serialization):** `Circuit.js`, `GateColumn.js`, `GateRegistry.js`, `Flatten.js`, `Serializer.js`, `URLCodec.js`, `circuitEdits.js`, `circuitGroup.js`. Imports `core/` only; **never** imports `gates/`.
   * **`gates/` (Gate Definitions):** `basis.js` (fixed gates), `param.js` (rotations and `Cu1`), `gateInfo.js` (descriptions). Imported by `main.js` **only**.
   * **`sim/` & `measurement/` (L3 — Execution Engine):** `kernel.js` (bare-function hot-path operations), `Evaluator.js`, `StepTrace.js` (with `stepTraceApply.js` and `stepTraceCompare.js`), `analytic.js`, `limits.js`, and `measurement/measurement.js` (single-shot collapse and repeated-shot sampling).
   * **`algorithms/` (Canonical Quantum Algorithms):** Verified circuit builders and runners for Deutsch–Jozsa (and Bernstein–Vazirani), Grover, QFT, and Shor.
@@ -465,7 +464,7 @@ SimQC adapts pretrained open-weights instruct models via a three-layer local sta
 |---|---|---|---|
 | **1a** | `core/Complex.js`, `core/Matrix.js` (with Kronecker product), `CONVENTIONS.md`, Ollama Phase 0–1 | Layer 1 analytical tests pass; Ollama throughput baselined | **Completed (Sprint 1)** |
 | **1b** | `core/StateVector.js`, `sim/kernel.js` (bare functions), core `gates/` ($X,Y,Z,H,\text{CNOT},R_x,R_y,R_z$), $n \le 6$ differential harness | Bell state $H(0) \to \text{CNOT}(0 \to 1)$ yields $(1/\sqrt{2}, 0, 0, 1/\sqrt{2})$ and matches naive `Matrix` path within $10^{-12}$ | **Completed** |
-| **2** | `circuit/` — `Gate`, `GateColumn`, `Circuit`, `Ascii.js` | `npm test` with `Ascii.js`: structural transforms preserve column and row counts | **Completed** |
+| **2** | `circuit/` — `Gate`, `GateColumn`, `Circuit` | `npm test`: structural transforms preserve column and row counts | **Completed** |
 | **3** | `circuit/Serializer.js` (v1 JSON + URL codec) + `GateRegistry` injection | Property test: `fromJson(toJson(c)).isEqualTo(c)` across generated circuits | **Completed** |
 | **4** | `circuit/Flatten.js` (`flattenCircuit` + `scheduleColumns`) + `sim/Evaluator.js` + Tiered `StepTrace` + `measurement/` | Flatten 3-qubit circuit, evaluate & step in both Dense and Ephemeral modes, verify Born probabilities sum to $1 \pm 10^{-12}$ | **Completed** |
 | **5** | `sim/analytic.js` + `algorithms/` ($\ge 3$ of DJ, Grover, QFT, Shor) | Curated closed-form expectations and theoretical algorithm distributions verified | **Completed** |
