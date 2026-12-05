@@ -9,6 +9,8 @@
 import { Circuit } from './Circuit.js';
 import { GateColumn, Gate } from './GateColumn.js';
 import { shiftGate } from './_circuitEdits.js';
+import { widthTable, layoutConflicts } from './_boxLayout.js';
+import { shiftRepair, withExpanded, replaceGateIn } from './_layoutRepair.js';
 
 // `names` plus every subcircuit those definitions use, as a name -> Circuit table.
 export function subcircuitClosure(table, names) {
@@ -53,12 +55,21 @@ export function groupIntoSubcircuit(circuit, rect, name) {
   }
   const definition = new Circuit({ numQubits: rowSpan, columns: defColumns, subcircuits: subcircuitClosure(circuit.subcircuits, names) });
   const removed = new Set(inside.map((x) => x.gate));
-  const columns = circuit.columns.map((column, c) => {
+  const box = new Gate({ subcircuit: name, target: top, rowSpan });
+  let columns = circuit.columns.map((column, c) => {
     const gates = column.gates.filter((g) => !removed.has(g));
-    if (c === first) gates.push(new Gate({ subcircuit: name, target: top, rowSpan }));
+    if (c === first) gates.push(box);
     return new GateColumn({ gates });
   });
-  const next = new Circuit({ numQubits: circuit.numQubits, columns, subcircuits: { ...circuit.subcircuits, [name]: definition } });
+  const table = { ...circuit.subcircuits, [name]: definition };
+  const widthOf = widthTable(table);
+  // Gates left beside the selection keep running in parallel: the box expands and later
+  // columns make room where its span would overlap them (never silently overlapping).
+  if (layoutConflicts(columns, widthOf).length > 0) {
+    const long = withExpanded(box, true);
+    columns = shiftRepair(replaceGateIn(columns, first, box, long), widthOf, new Set([long])).columns;
+  }
+  const next = new Circuit({ numQubits: circuit.numQubits, columns, subcircuits: table });
   return { circuit: next, definition, box: { column: first, row: top, rowSpan } };
 }
 

@@ -140,6 +140,8 @@ export function DocumentTabs(stripEl, { doc = document, library, breadcrumbEl = 
   return {
     render, openWelcome, closeWelcome, showDocument, documentOpened, activate: tabs.activate,
     back: () => popTo(state.stack.length - 1),
+    // The live parent stack (mutable entries): a definition change updates each entry's json.
+    parents: () => state.stack,
     get depth() { return state.stack.length; },
     get active() { return state.active; },
     get welcomeOpen() { return state.welcomeOpen; },

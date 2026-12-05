@@ -65,21 +65,23 @@ export function registerEditCommands(registry, deps) {
   });
   add('edit.contextMenu', 'Open Context Menu', 'Edit', () => { if (openContextMenu) openContextMenu(); }, { keybinding: 'ContextMenu', scope: 'strict' });
 
-  const rows = (fn) => () => { const s = rowSpan(); if (s) { fn(s); refresh(); } };
-  add('row.insertAbove', 'Insert Row Above', 'Circuit', rows((s) => app.insertQubitRowAt(s.row0)), { when: () => rowSpan() !== null });
-  add('row.insertBelow', 'Insert Row Below', 'Circuit', rows((s) => app.insertQubitRowAt(s.row1 + 1)), { when: () => rowSpan() !== null });
-  add('row.delete', 'Delete Row', 'Circuit', rows((s) => {
-    for (const r of range(s.row0, s.row1).reverse()) if (app.removeQubitRowAt(r).conflict) break;
-  }), { when: () => rowSpan() !== null });
+  // Structural edits may need a decision (a dialog): refresh once the result has settled.
+  const settle = (result) => Promise.resolve(result).then(refresh);
+  const rows = (fn) => () => { const s = rowSpan(); if (s) settle(fn(s)); };
+  add('row.insertAbove', 'Insert Row Above', 'Circuit', rows((s) => app.insertRowAt(s.row0)), { when: () => rowSpan() !== null });
+  add('row.insertBelow', 'Insert Row Below', 'Circuit', rows((s) => app.insertRowAt(s.row1 + 1)), { when: () => rowSpan() !== null });
+  add('row.delete', 'Delete Row', 'Circuit', rows((s) => app.deleteRows(s.row0, s.row1)), { when: () => rowSpan() !== null });
   add('row.select', 'Select Row', 'Edit', () => { const s = rowSpan(); if (s) app.setSelection(Selection.ofRows(s.row0, s.row1)); }, { when: () => rowSpan() !== null });
 
   const columns = (fn) => () => { const s = columnSpan(); if (s) { fn(s); refresh(); } };
-  add('column.insertBefore', 'Insert Column Before', 'Circuit', columns((s) => app.insertColumnAtIndex(s.column0)), { when: () => columnSpan() !== null });
-  add('column.insertAfter', 'Insert Column After', 'Circuit', columns((s) => app.insertColumnAtIndex(s.column1 + 1)), { when: () => columnSpan() !== null });
-  add('column.delete', 'Delete Column', 'Circuit', columns((s) => {
-    for (const c of range(s.column0, s.column1).reverse()) if (app.removeColumn(c).conflict) break;
-    app.clearSelection();
-  }), { when: () => columnSpan() !== null });
+  const structural = (fn) => () => { const s = columnSpan(); if (s) settle(fn(s)); };
+  add('column.insertBefore', 'Insert Column Before', 'Circuit', structural((s) => app.insertColumnAt(s.column0)), { when: () => columnSpan() !== null });
+  add('column.insertAfter', 'Insert Column After', 'Circuit', structural((s) => app.insertColumnAt(s.column1 + 1)), { when: () => columnSpan() !== null });
+  add('column.delete', 'Delete Column', 'Circuit', structural((s) => app.deleteColumns(s.column0, s.column1)), { when: () => columnSpan() !== null });
+  add('edit.toggleExpand', 'Expand / Collapse Sub-circuit', 'Edit', () => {
+    const box = app.selectedBox?.();
+    if (box) settle(app.toggleBoxExpanded(box.column, box.row));
+  }, { when: () => (app.selectedBox?.() ?? null) !== null });
   if (deps.hasDebugger !== false) {
     add('column.toggleBreakpoint', 'Toggle Breakpoint on Column', 'Debug', columns((s) => {
       for (const c of range(s.column0, s.column1)) app.toggleColumnBreakpoint(c);

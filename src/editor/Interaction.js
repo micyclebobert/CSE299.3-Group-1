@@ -11,6 +11,8 @@ import { Circuit } from '../circuit/Circuit.js';
 import { Gate, GateColumn } from '../circuit/GateColumn.js';
 import { nearestFreeRows } from './_freeRows.js';
 import { rewireGate } from './rewireGate.js';
+import { gateAtCell, gridExtent, widthTable } from '../circuit/_boxLayout.js';
+import { blockedAt, blockReason, insertGate, tryInsert } from './_placement.js';
 
 export const PHASE_IDLE = 'idle';
 export const PHASE_PICKED = 'picked';
@@ -28,23 +30,6 @@ export function snapCell(x, y, { colPitch, rowPitch, colOffset = 0, rowOffset = 
     x: colOffset + column * colPitch,
     y: rowOffset + row * rowPitch,
   };
-}
-
-function usedRowsOf(column) {
-  const used = new Set();
-  if (column) for (const g of column.gates) for (const r of g.rows) used.add(r);
-  return used;
-}
-
-// New circuit with `gate` appended to `column` (padding with empty columns).
-function insertGate(circuit, column, gate, subcircuits = circuit.subcircuits) {
-  const existing = circuit.columns[column] ?? null;
-  const nextColumns = [...circuit.columns];
-  while (nextColumns.length < column) nextColumns.push(new GateColumn({ gates: [] }));
-  const nextColumn = new GateColumn({ gates: existing ? [...existing.gates, gate] : [gate] });
-  if (column < nextColumns.length) nextColumns[column] = nextColumn;
-  else nextColumns.push(nextColumn);
-  return new Circuit({ numQubits: circuit.numQubits, columns: nextColumns, subcircuits });
 }
 
 export class Interaction {
@@ -184,18 +169,23 @@ export class Interaction {
     if (row + rowSpan > circuit.numQubits) {
       return fail(`'${name}' needs ${rowSpan} rows and would run past the last qubit row`);
     }
-    const used = usedRowsOf(circuit.columns[column]);
-    for (let r = row; r < row + rowSpan; r++) {
-      if (used.has(r)) return fail('row occupied in column');
-    }
     const known = circuit.subcircuits[name];
     if (known && !known.isEqualTo(definition)) {
       return fail(`this circuit already contains a different '${name}'`);
     }
     const table = known ? circuit.subcircuits : { ...circuit.subcircuits, ...definition.subcircuits, [name]: definition };
+    const expanded = gateEntry.expanded === true;
+    const steps = widthTable(table)(name);
+    const blocked = blockedAt(circuit, column, table);
+    if (!expanded && steps > 1 && (circuit.columns[column]?.gates.length > 0 || blocked.size > 0)) {
+      return fail(`'${name}' runs ${steps} steps; collapsed it needs an empty column (or expand it)`);
+    }
+    for (let r = row; r < row + rowSpan; r++) {
+      if (blocked.has(r)) return fail(blockReason(circuit, column, r));
+    }
     let next;
     try {
-      next = insertGate(circuit, column, new Gate({ subcircuit: name, target: row, rowSpan }), table);
+      next = insertGate(circuit, column, new Gate({ subcircuit: name, target: row, rowSpan, expanded }), table);
     } catch (err) {
       return fail(err.message);
     }
@@ -209,10 +199,9 @@ export class Interaction {
     const parameterized = Boolean(gateEntry.parameterized);
     const defaultTheta = gateEntry.defaultTheta;
 
-    const existing = circuit.columns[column] ?? null;
-    const usedRows = usedRowsOf(existing);
+    const usedRows = blockedAt(circuit, column);
     if (usedRows.has(row)) {
-      return { circuit: null, column, row, gateEntry, conflict: true, reason: 'row occupied in column' };
+      return { circuit: null, column, row, gateEntry, conflict: true, reason: blockReason(circuit, column, row) };
     }
     usedRows.add(row);
 
@@ -236,7 +225,8 @@ export class Interaction {
       ...(parameterized && defaultTheta !== undefined ? { thetaRad: defaultTheta } : {}),
     });
 
-    const nextCircuit = insertGate(circuit, column, gate);
+    const nextCircuit = tryInsert(circuit, column, gate, circuit.subcircuits);
+    if (!nextCircuit) return { circuit: null, column, row, gateEntry, conflict: true, reason: 'placement would break the layout' };
 
     return { circuit: nextCircuit, column, row, gateEntry, conflict: false };
   }
@@ -252,19 +242,16 @@ export class Interaction {
     if (!(circuit instanceof Circuit)) {
       throw new TypeError('Interaction.getSelectedGate expects a Circuit instance');
     }
-    if (!Number.isInteger(column) || column < 0 || column >= circuit.columns.length) {
+    const widthOf = widthTable(circuit.subcircuits);
+    if (!Number.isInteger(column) || column < 0 || column >= gridExtent(circuit.columns, widthOf)) {
       return { conflict: true, reason: 'invalid column' };
     }
     if (!Number.isInteger(row) || row < 0 || row >= circuit.numQubits) {
       return { conflict: true, reason: 'invalid row' };
     }
-    const columnGates = circuit.columns[column]?.gates ?? [];
-    for (const gate of columnGates) {
-      const hit = gate.subcircuit !== undefined ? gate.rows.includes(row) : gate.target === row;
-      if (hit) {
-        return { gate, column, row, conflict: false };
-      }
-    }
+    const hit = gateAtCell(circuit.columns, widthOf, column, row);
+    // `column` is the anchor column; `cellColumn` is the cell that was asked about (a span cell for expanded boxes).
+    if (hit) return { gate: hit.gate, column: hit.column, cellColumn: column, row, conflict: false };
     return { conflict: true, reason: 'no gate at cell' };
   }
 
@@ -282,13 +269,12 @@ export class Interaction {
     }
 
     const gate = selected.gate;
-    const existing = circuit.columns[column];
-    const nextGates = existing.gates.filter((g) => g !== gate);
+    const anchor = selected.column;
     const nextColumns = [...circuit.columns];
-    nextColumns[column] = new GateColumn({ gates: nextGates });
+    nextColumns[anchor] = new GateColumn({ gates: circuit.columns[anchor].gates.filter((g) => g !== gate) });
     const nextCircuit = circuit.withColumns(nextColumns);
 
-    return { circuit: nextCircuit, column, row, gateEntry: { name: gate.name }, conflict: false };
+    return { circuit: nextCircuit, column: anchor, row, gateEntry: { name: gate.name }, conflict: false };
   }
 
   moveGate(circuit, column, row, newColumn, newRow) {
@@ -305,12 +291,17 @@ export class Interaction {
     if (!Number.isInteger(newRow) || newRow < 0 || newRow >= circuit.numQubits) return badDest('invalid row');
 
     const gate = selected.gate;
+    const anchor = selected.column;
     const isBox = gate.subcircuit !== undefined;
-    // A box is grabbed by any covered row; the drop row positions the same grab point.
+    // A box is grabbed by any covered cell; the drop cell positions the same grab point (row and span column).
     const grabOffset = isBox ? row - gate.target : 0;
     const newTarget = newRow - grabOffset;
-    if (newColumn === column && newTarget === gate.target) {
-      return { circuit, column, row, newColumn, newRow, gateEntry: { name: gate.name }, conflict: false, noop: true };
+    const newAnchor = newColumn - (column - anchor);
+    if (newAnchor < 0) {
+      return { circuit: null, column, row, newColumn, newRow, gateEntry: null, conflict: true, reason: 'box would start before the first column' };
+    }
+    if (newAnchor === anchor && newTarget === gate.target) {
+      return { circuit, column, row, newColumn, newRow, gateEntry: { name: gate.name }, conflict: false, noop: true, newAnchor };
     }
     if (newTarget < 0) {
       return { circuit: null, column, row, newColumn, newRow, gateEntry: null, conflict: true, reason: 'box would start above the first qubit row' };
@@ -322,9 +313,9 @@ export class Interaction {
     }
 
     if (!isBox) {
-      const moved = this._translateGate(afterDelete.circuit, gate, newColumn, newTarget);
+      const moved = this._translateGate(afterDelete.circuit, gate, newAnchor, newTarget);
       if (moved) {
-        return { circuit: moved, column, row, newColumn, newRow, gateEntry: { name: gate.name }, conflict: false };
+        return { circuit: moved, column, row, newColumn, newRow, newAnchor, gateEntry: { name: gate.name }, conflict: false };
       }
     }
 
@@ -333,6 +324,7 @@ export class Interaction {
       subcircuit: true,
       subcircuitName: gate.subcircuit,
       rowSpan: gate.rowSpan,
+      expanded: gate.expanded,
     } : {
       name: gate.name,
       controls: gate.controls.length,
@@ -341,12 +333,12 @@ export class Interaction {
       parameterized: gate.thetaRad !== undefined,
       defaultTheta: gate.thetaRad,
     };
-    const result = this._placeGate(afterDelete.circuit, gateEntry, newColumn, newTarget);
+    const result = this._placeGate(afterDelete.circuit, gateEntry, newAnchor, newTarget);
     if (result.conflict) {
       return { circuit: null, column, row, newColumn, newRow, gateEntry, conflict: true, reason: result.reason };
     }
 
-    return { circuit: result.circuit, column, row, newColumn, newRow, gateEntry, conflict: false };
+    return { circuit: result.circuit, column, row, newColumn, newRow, newAnchor, gateEntry, conflict: false };
   }
 
   // Shift target, controls (keeping on/off) and target2 by the same row delta.
@@ -356,12 +348,12 @@ export class Interaction {
     const controls = gate.controls.map((c) => ({ row: c.row + delta, on: c.on }));
     const target2 = Number.isInteger(gate.target2) ? gate.target2 + delta : undefined;
     const rows = [newTarget, ...controls.map((c) => c.row), ...(target2 === undefined ? [] : [target2])];
-    const used = usedRowsOf(circuit.columns[newColumn] ?? null);
+    const used = blockedAt(circuit, newColumn);
     for (const r of rows) {
       if (r < 0 || r >= circuit.numQubits || used.has(r)) return null;
     }
     const moved = new Gate({ name: gate.name, target: newTarget, controls, target2, thetaRad: gate.thetaRad });
-    return insertGate(circuit, newColumn, moved);
+    return tryInsert(circuit, newColumn, moved, circuit.subcircuits);
   }
 
   replaceGate(circuit, column, row, gateEntry) {
@@ -378,10 +370,12 @@ export class Interaction {
       return afterDelete;
     }
 
+    const anchor = selected.column;
     const rewired = selected.gate.subcircuit === undefined && !gateEntry.subcircuit
-      ? rewireGate(selected.gate, gateEntry, usedRowsOf(afterDelete.circuit.columns[column] ?? null))
+      ? rewireGate(selected.gate, gateEntry, blockedAt(afterDelete.circuit, anchor))
       : null;
-    if (rewired) return { circuit: insertGate(afterDelete.circuit, column, rewired), column, row, gateEntry, conflict: false };
-    return this._placeGate(afterDelete.circuit, gateEntry, column, row);
+    const inserted = rewired ? tryInsert(afterDelete.circuit, anchor, rewired, afterDelete.circuit.subcircuits) : null;
+    if (inserted) return { circuit: inserted, column: anchor, row, gateEntry, conflict: false };
+    return this._placeGate(afterDelete.circuit, gateEntry, anchor, row);
   }
 }

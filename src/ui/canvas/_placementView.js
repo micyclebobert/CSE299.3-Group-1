@@ -10,8 +10,8 @@
 import { snapCell } from '../../editor/Interaction.js';
 import { readoutLegend, deferredReadoutLegend } from './readoutLegend.js';
 import { gridGeometry } from '../../editor/gridGeometry.js';
-import { columnUsedRows, controlOwnerAt } from '../../editor/_controlEdit.js';
-import { hitTest } from '../../editor/hitTest.js';
+import { controlOwnerAt } from '../../editor/_controlEdit.js'; import { blockedAt } from '../../editor/_placement.js';
+import { hitTest, gridDims, gateAt } from '../../editor/hitTest.js';
 import { cellRegionInfo, rulerHoverInfo, rowLabelHoverInfo } from './regionHoverInfo.js';
 import { initSelectionView } from './_selectionView.js';
 import { viewportOf, stickyOffsets } from './_stickyGutters.js';
@@ -58,7 +58,7 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
     const circuit = app.currentCircuit;
     if (!circuit || cell.row < 0 || cell.row >= circuit.numQubits || cell.column < 0) return true;
     if (controlDrag) {
-      const used = columnUsedRows(circuit.columns[cell.column]);
+      const used = blockedAt(circuit, cell.column);
       return cell.column !== controlDrag.column || used.has(cell.row);
     }
     if (pickOrigin) return interaction.moveGate(circuit, pickOrigin.column, pickOrigin.row, cell.column, cell.row).conflict;
@@ -161,7 +161,7 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
     const circuit = app.currentCircuit;
     if (ev.altKey && circuit) { altClick(cell); return; }
     if (selectionView && selectionView.pointerDown(ev, world, { armed: Boolean(app.getSelectedEntry()) })) return;
-    const sel = circuit ? interaction.getSelectedGate(circuit, cell.column, cell.row) : { conflict: true };
+    const sel = circuit ? selectedAt(circuit, cell) : { conflict: true };
     const owner = circuit && sel.conflict ? controlOwnerAt(circuit.columns[cell.column], cell.row) : null;
     const paletteEntry = app.getSelectedEntry();
     if (owner) {
@@ -171,7 +171,7 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
     } else if (!sel.conflict) {
       capture(ev);
       interaction.pick({ name: sel.gate.name }, world.x, world.y);
-      pickOrigin = { column: cell.column, row: cell.row };
+      pickOrigin = { column: sel.column, row: cell.row };
     } else if (paletteEntry) {
       capture(ev);
       interaction.pick(paletteEntry, world.x, world.y);
@@ -226,15 +226,13 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
     return { left, top, right: left + gridGeometry.colWidth * k, bottom: top + gridGeometry.rowHeight * k };
   }
 
-  // Pointer over a row's end-of-row readouts: show the legend card (with that row's values) instead of a gate card.
   // Readouts above the dense limit are "not computed": the gutter shows dashes and a click computes them.
   const readoutsDeferred = () => typeof app.readoutsDeferred === 'function' && app.readoutsDeferred();
 
   // World x where the (possibly pinned) readout gutter starts, and the world width of the pinned label gutter.
   function gutterEdges() {
-    const circuit = app.currentCircuit;
     const k = typeof app.viewScale === 'number' && app.viewScale > 0 ? app.viewScale : 1;
-    const natural = gridGeometry.gridEndX(Math.max((circuit.columns ?? []).length, gridGeometry.minColumns));
+    const natural = gridGeometry.gridEndX(gridDims(app.currentCircuit, gridGeometry.minColumns).numColumns);
     const off = stickyOffsets(viewportOf(canvas), { labelWidth: gridGeometry.labelGutter * k, readoutLeft: natural * k, readoutWidth: gridGeometry.readoutGutter * k });
     return { readoutLeft: natural + off.readoutDx / k, labelShift: off.labelDx / k, labelRight: off.labelDx > 0 ? off.labelDx / k + gridGeometry.labelGutter : 0 };
   }
@@ -283,7 +281,7 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
   // Ruler strip / number and row label hover; returns true when a card was requested.
   function headerHover(ev, world) {
     const circuit = app.currentCircuit;
-    const hit = hitTest(world.x, world.y, { numQubits: circuit.numQubits ?? 0, numColumns: (circuit.columns ?? []).length });
+    const hit = hitTest(world.x, world.y, gridDims(circuit));
     const g = gridGeometry;
     if (hit.region === 'ruler' && debuggerPresent() && hit.column >= 0) {
       const strip = hit.zone === 'breakpoint';
@@ -298,6 +296,12 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
     return false;
   }
 
+  // Gate at a cell (expanded-box span cells included; `column` is the anchor), else the conflict result.
+  const selectedAt = (circuit, cell) => {
+    const f = gateAt(circuit, cell.column, cell.row);
+    return f ? { gate: f.gate, column: f.column, row: cell.row, conflict: false } : interaction.getSelectedGate(circuit, cell.column, cell.row);
+  };
+
   // Highlights the gate under the pointer and (after a rest) shows its hover card.
   function updateHover(ev, world) {
     if (interaction.phase !== 'idle' || controlDrag || typeof app.setHoverCell !== 'function' || !app.currentCircuit) return;
@@ -309,14 +313,14 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
     let legend = null;
     if (!inRuler(world)) {
       const cell = cellAt(world);
-      const sel = interaction.getSelectedGate(app.currentCircuit, cell.column, cell.row);
-      if (!sel.conflict) hit = { cell, gate: sel.gate };
+      const sel = selectedAt(app.currentCircuit, cell);
+      if (!sel.conflict) hit = { cell, gate: sel.gate, anchor: sel.column };
       else if (hoverCard) legend = cellRegionInfo(app.currentCircuit, cell, app.getSelectedEntry());
       if (legend) hit = { cell, gate: { legend } };
     }
     setHover(hit && !legend ? { column: hit.cell.column, row: hit.cell.row } : null);
     if (!hoverCard) return;
-    const context = hit ? { column: hit.cell.column, subcircuits: app.currentCircuit.subcircuits } : null;
+    const context = hit ? { column: hit.anchor ?? hit.cell.column, subcircuits: app.currentCircuit.subcircuits } : null;
     hoverCard.point(hit ? hit.gate : null, hit ? `${hit.cell.column},${hit.cell.row}${legend ? ',x' : ''}` : null, ev.clientX, ev.clientY, hit ? cellAnchor(hit.cell) : null, context);
   }
 
@@ -332,7 +336,6 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
   initBoxOpen(app, canvas, interaction, (ev) => cellAt(unpinLabels(toWorld(ev.offsetX, ev.offsetY))));
   canvas.addEventListener('pointercancel', reset);
   canvas.addEventListener('lostpointercapture', reset);
-
   // Palette drag: the same state machine, fed with client coordinates from the document.
   const localOf = (clientX, clientY) => {
     const rect = canvas.getBoundingClientRect();
@@ -373,7 +376,7 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
     if (!circuit) return;
     const from = cursorCell();
     app.setCursor({
-      column: Math.max(0, Math.min(circuit.columns.length, from.column + dx)),
+      column: Math.max(0, Math.min(gridDims(circuit).numColumns, from.column + dx)),
       row: Math.max(0, Math.min(circuit.numQubits - 1, from.row + dy)),
     });
   };

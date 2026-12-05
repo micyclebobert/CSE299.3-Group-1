@@ -9,6 +9,8 @@ import { ribbonItems, ribbonHeight } from './ribbonItems.js';
 import { selectionItems, rubberBandItem, highlightItems } from './selectionItems.js';
 import { basisBitFlags } from './basisBitFlags.js';
 import { cursorItems } from './cursorItems.js';
+import { subcircuitBoxItems } from './subcircuitBoxItems.js';
+import { widthTable, gridExtent } from '../circuit/_boxLayout.js';
 
 const DEFAULT_COL_WIDTH = gridGeometry.colWidth;
 const DEFAULT_COL_GAP = gridGeometry.colGap;
@@ -75,7 +77,8 @@ export function Renderer(circuit, theme, {
   const txfH = (h) => h * sx;
 
   const rows = circuit.numQubits;
-  const columns = Math.max(circuit.columns.length, minColumns > 0 ? minColumns : 0, cursor ? cursor.column + 1 : 0);
+  const widthOf = widthTable(circuit.subcircuits ?? {});
+  const columns = Math.max(gridExtent(circuit.columns, widthOf), minColumns > 0 ? minColumns : 0, cursor ? cursor.column + 1 : 0);
   const totalHeight = rows * (rh + rg) - rg;
   const ribbonH = ribbon ? ribbonHeight(ribbon.mode, rows, cw) : 0;
   const gridWidth = columns > 0 ? columns * (cw + cg) - cg : 0;
@@ -168,7 +171,7 @@ export function Renderer(circuit, theme, {
     for (let g = 0; g < columnGates.length; g++) {
       const gate = columnGates[g];
       if (gate.subcircuit !== undefined) {
-        emitSubcircuitBox(gates, gate, { x, cw, rh, rg, sx, txfX, txfY, txfW, txfH, selectedCol, selectedRow, hoverCol, hoverRow, conflictSet, theme, c });
+        gates.push(...subcircuitBoxItems(gate, { x, cw, cg, widthOf, rh, rg, sx, txfX, txfY, txfW, txfH, selectedCol, selectedRow, hoverCol, hoverRow, conflictSet, theme, c }));
         continue;
       }
       const cy = rowY(gate.target, rh, rg) + rh / 2;
@@ -355,45 +358,4 @@ export function Renderer(circuit, theme, {
       panY: ty,
     },
   };
-}
-
-const PIN_LENGTH = 8;
-
-// One box across every covered row plus a pin stub at each row centre, left and right.
-function emitSubcircuitBox(out, gate, k) {
-  const { x, cw, rh, rg, txfX, txfY, txfW, txfH, theme, c } = k;
-  const rows = gate.rows;
-  const top = rowY(gate.target, rh, rg);
-  const height = rowY(gate.target + gate.rowSpan - 1, rh, rg) + rh - top;
-  const covers = (col, row) => col === c && row !== null && rows.includes(row);
-  const selected = covers(k.selectedCol, k.selectedRow);
-  const hovered = covers(k.hoverCol, k.hoverRow);
-  const conflict = rows.some((r) => k.conflictSet.has(`${c},${r}`));
-  const family = gateFamilyColor(theme, gate.subcircuit, true);
-  const stroke = conflict ? theme.danger : selected ? theme.focus : hovered ? theme.accent : family;
-  out.push({
-    kind: 'subcircuitBox',
-    x: txfX(x),
-    y: txfY(top),
-    w: txfW(cw),
-    h: txfH(height),
-    subcircuit: gate.subcircuit,
-    label: gate.subcircuit,
-    target: gate.target,
-    rowSpan: gate.rowSpan,
-    cx: txfX(x + cw / 2),
-    cy: txfY(top + height / 2),
-    color: conflict ? theme.danger : hovered ? theme.controlHover : theme.gateFill,
-    tint: conflict ? null : family,
-    stroke,
-    lineWidth: conflict || selected || hovered ? 2.5 : 1.5,
-    selected,
-    hovered,
-    conflict,
-  });
-  for (const row of rows) {
-    const py = txfY(rowY(row, rh, rg) + rh / 2);
-    out.push({ kind: 'subcircuitPin', side: 'left', row, x1: txfX(x - PIN_LENGTH), y1: py, x2: txfX(x), y2: py, color: stroke });
-    out.push({ kind: 'subcircuitPin', side: 'right', row, x1: txfX(x + cw), y1: py, x2: txfX(x + cw + PIN_LENGTH), y2: py, color: stroke });
-  }
 }

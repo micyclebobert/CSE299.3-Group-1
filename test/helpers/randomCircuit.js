@@ -2,6 +2,7 @@
 // mulberry32(seed); the same seed and opts always produce the same circuit.
 import { Circuit } from '../../src/circuit/Circuit.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
+import { migrateLegacyLayout } from '../../src/circuit/_layoutRepair.js';
 
 const FIXED = ['I', 'H', 'X', 'Y', 'Z', 'S', 'T'];
 const ROTATIONS = ['Rx', 'Ry', 'Rz'];
@@ -90,5 +91,6 @@ export function randomCircuit(rng, opts = {}) {
   for (const column of columns) {
     for (const gate of column.gates) if (gate.subcircuit !== undefined) used[gate.subcircuit] = table[gate.subcircuit];
   }
-  return new Circuit({ numQubits, columns, subcircuits: used });
+  // A wide box sharing its column expands and later columns make room (a valid layout, same schedule).
+  return new Circuit({ numQubits, columns: migrateLegacyLayout(columns, used), subcircuits: used });
 }

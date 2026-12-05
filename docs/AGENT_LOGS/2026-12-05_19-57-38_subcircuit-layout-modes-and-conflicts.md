@@ -1,0 +1,12 @@
+Title: Sub-circuit collapsed/expanded layout modes and structural conflict resolution
+
+Summary:
+Documentation update for the sub-circuit layout work (no source or test changes in this entry):
+- Box layout modes: `Gate.expanded` (boxes only, default false). A box's width W is its definition's step count against the root table. Collapsed boxes occupy one column (a wide one holds nothing else and sits outside expanded spans). Expanded boxes cover columns c..c+W-1 on their rows and block only those rows; other rows run in parallel. `Circuit` construction (`checkLayout`) rejects any layout conflict in the root or any definition.
+- Canonical JSON: box descriptors may carry `"expanded": true` (omitted when false); version stays 1. Legacy files where gates shared a wide collapsed box's column are migrated (`migrateLegacyLayout`): the box expands and max(W)-1 spacer columns follow, reproducing the old schedule exactly.
+- Flattening: a collapsed box widens its column to W virtual columns; an expanded box runs inner step k at grid column c+k. Covered empty columns take one step, uncovered empty columns take none. The instruction list is stably sorted by virtualColumn.
+- Repairs (`_layoutRepair.js`): shiftRepair (expand boxes and insert empty columns; always terminates), removeBlockingRepair, unequipRepair, and rawDocument/buildCircuit for candidate editing.
+- Structural edits (`_structurePlans.js`, `_boxPlans.js`, `_planKit.js`, `AppControllerLayout`, `ConflictDialog.js`): insert/delete column and row, expand/collapse one box or all. Planners return a direct result or resolution options that are fully built and validated before being offered; with no valid option the operation is restricted with an explanation. New commands: edit.toggleExpand, circuit.expandAll, circuit.collapseAll.
+- Definition changes (`_definitionChange.js`, `_libraryCascade.js`): saving a sub-circuit with a changed width checks every instance in library items and parent tabs, scope by scope (dependency-first, root last), asks per instance (make room / remove blocking gates / remove instance) in rounds until no conflict remains, and commits nothing on cancel. refreshFromLibrary never keeps stale definitions; it shifts and reports.
+- Tests were added for every new module, including property tests for repair safety and exact legacy-schedule migration.
+- Updated SOURCE_OF_TRUTH.md (sections 3.2, 5.3, 6.1, 6.2), CONVENTIONS.md (sections 8, 9, 11) and FOLDER_STRUCTURE.md (groups 2 and 4) to match.

@@ -36,6 +36,8 @@ import { bindCommandButtons, bindCommandAttributes } from '../commands/_commandB
 import { GateHoverCard } from '../canvas/GateHoverCard.js';
 import { AppControllerShots } from '../controller/AppControllerShots.js';
 import { learnSetup } from '../learn/learnSetup.js';
+import { ConflictDialog, resolverFromDialog } from './ConflictDialog.js';
+import { chooserFromDialog } from '../../editor/_definitionChange.js';
 import { helpSetup } from '../learn/helpSetup.js';
 import { safeStorage } from './safeStorage.js';
 import { migrateStorage } from './_storageKeys.js';
@@ -195,6 +197,11 @@ export function browserApp(deps) {
     onOpened: (kind, parent) => { if (viewRefs.learn) viewRefs.learn.documentOpened(kind, parent); },
     onRelabel: () => { if (viewRefs.learn) viewRefs.learn.docTabs.render(); },
   });
+  // One modal conflict dialog: structural edits pick an option, subcircuit saves pick per instance.
+  const conflictDialog = ConflictDialog({ doc: document, win: window });
+  app.setConflictResolver(resolverFromDialog(conflictDialog));
+  viewRefs.library.setConflictChooser(chooserFromDialog(conflictDialog));
+  viewRefs.library.setParentsProvider(() => (viewRefs.learn ? viewRefs.learn.docTabs.parents() : []));
   // Reload, close or navigate away while the open circuit has unsaved changes asks the browser to confirm first.
   unloadGuard(window, () => viewRefs.library.isDirty());
 

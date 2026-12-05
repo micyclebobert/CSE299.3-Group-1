@@ -3,7 +3,10 @@ import { strictEqual, throws, ok, deepStrictEqual } from 'assert';
 import { Circuit } from '../../src/circuit/Circuit.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
 import { groupIntoSubcircuit, subcircuitClosure } from '../../src/circuit/_circuitGroup.js';
-import { flattenCircuit } from '../../src/circuit/Flatten.js';
+import { flattenCircuit, scheduleColumns } from '../../src/circuit/Flatten.js';
+import { evaluate } from '../../src/sim/_Evaluator.js';
+import { layoutConflicts, widthTable } from '../../src/circuit/_boxLayout.js';
+import '../../src/_main.js';
 
 const col = (...gates) => new GateColumn({ gates });
 const bell = () => new Circuit({
@@ -67,4 +70,54 @@ test('subcircuit names matching Object.prototype keys are handled', () => {
   ok(g2.circuit.subcircuits.toString);
   ok(subcircuitClosure(g2.circuit.subcircuits, ['Outer']).toString);
   flattenCircuit(g2.circuit);
+});
+
+const amplitudes = (circuit) => {
+  const sv = evaluate(scheduleColumns(flattenCircuit(circuit)), circuit.numQubits);
+  const out = [];
+  for (let i = 0; i < 2 ** circuit.numQubits; i++) out.push(sv.getRe(i), sv.getIm(i));
+  return out;
+};
+const same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-12);
+
+test('grouping while other gates stay beside the selection yields a valid expanded box with the same state', () => {
+  const original = new Circuit({
+    numQubits: 3,
+    columns: [
+      col(new Gate({ name: 'H', target: 0 }), new Gate({ name: 'X', target: 2 })),
+      col(new Gate({ name: 'CNOT', target: 1, controls: [{ row: 0, on: true }] }), new Gate({ name: 'H', target: 2 })),
+      col(new Gate({ name: 'Z', target: 2 })),
+    ],
+  });
+  const { circuit, box } = groupIntoSubcircuit(original, { column0: 0, column1: 1, row0: 0, row1: 1 }, 'Pair');
+  const placed = circuit.columns[box.column].gates.find((g) => g.subcircuit === 'Pair');
+  strictEqual(placed.expanded, true);
+  strictEqual(layoutConflicts(circuit.columns, widthTable(circuit.subcircuits)).length, 0);
+  ok(same(amplitudes(original), amplitudes(circuit)));
+});
+
+test('grouping a selection that makes a later gate overlap inserts room and preserves the state', () => {
+  const original = new Circuit({
+    numQubits: 3,
+    columns: [
+      col(new Gate({ name: 'H', target: 0 }), new Gate({ name: 'X', target: 2 })),
+      col(new Gate({ name: 'H', target: 0 })),
+      col(new Gate({ name: 'CNOT', target: 2, controls: [{ row: 0, on: true }] })),
+    ],
+  });
+  const { circuit } = groupIntoSubcircuit(original, { column0: 0, column1: 1, row0: 0, row1: 0 }, 'Two');
+  ok(circuit.columns.some((c) => c.gates.some((g) => g.subcircuit === 'Two' && g.expanded)));
+  ok(same(amplitudes(original), amplitudes(circuit)));
+});
+
+test('grouping with no outside gates yields a collapsed box', () => {
+  const alone = new Circuit({
+    numQubits: 2,
+    columns: [col(new Gate({ name: 'H', target: 0 })), col(new Gate({ name: 'CNOT', target: 1, controls: [{ row: 0, on: true }] }))],
+  });
+  const { circuit, box } = groupIntoSubcircuit(alone, { column0: 0, column1: 1, row0: 0, row1: 1 }, 'All');
+  strictEqual(circuit.columns[box.column].gates.find((g) => g.subcircuit === 'All').expanded, false);
+  ok(same(amplitudes(alone), amplitudes(circuit)));
+  const single = groupIntoSubcircuit(bell(), { column0: 0, column1: 0, row0: 1, row1: 1 }, 'One');
+  strictEqual(single.circuit.columns[0].gates.find((g) => g.subcircuit === 'One').expanded, false);
 });

@@ -9,6 +9,7 @@
 // =============================================================================
 
 import { formatPhase } from '../details/formatComplex.js';
+import { widthTable } from '../../circuit/_boxLayout.js';
 
 export const GATE_HINT = 'Click to select · drag to move · Alt+click a row in its column to edit controls · right-click for actions · Delete removes';
 
@@ -34,12 +35,21 @@ function placement(gate, context) {
   return parts.length ? parts.join(', ') : null;
 }
 
+// "Collapsed: runs 3 steps in one column (expand to place gates beside it)" / "Expanded across 3 columns".
+export function boxModeLine(gate, subcircuits) {
+  const w = widthTable(subcircuits ?? {})(gate.subcircuit);
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  if (gate.expanded) return `Expanded across ${plural(w, 'column')}`;
+  return w > 1 ? `Collapsed: runs ${w} steps in one column (expand to place gates beside it)` : 'Collapsed: runs 1 step in one column';
+}
+
 function subcircuitInfo(gate, context) {
   const rows = rowsOf(gate);
   const span = Number.isInteger(gate.rowSpan) ? gate.rowSpan : rows.length;
   const def = context && context.subcircuits ? context.subcircuits[gate.subcircuit] : null;
   const lines = [`Rows ${rows[0]}–${rows[rows.length - 1]} (${span} ${span === 1 ? 'row' : 'rows'})`];
   if (def && Array.isArray(def.columns)) lines.push(`${def.columns.length} inner ${def.columns.length === 1 ? 'column' : 'columns'}`);
+  lines.push(boxModeLine(gate, context ? context.subcircuits : null));
   if (context && Number.isInteger(context.column)) lines.unshift(`Column ${context.column + 1}`);
   return { title: `Subcircuit ${gate.subcircuit}`, description: 'A saved circuit placed as one box.', theta: null, lines, hint: GATE_HINT };
 }

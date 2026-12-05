@@ -34,7 +34,7 @@ export const AppControllerDetails = {
   addControlAt(column, row, controlRow, on = true) {
     return this._editControls(column, row, (gate, used) => {
       if (controlRow < 0 || controlRow >= this.numQubits || used.has(controlRow)) {
-        return { conflict: true, reason: `q${controlRow} is not free in column ${column}.` };
+        return { conflict: true, reason: `q${controlRow} is not free in column ${column + 1}.` };
       }
       const added = cycleControlList(gate.controls, controlRow);
       return { controls: on ? added : added.map((c) => (c.row === controlRow ? { row: controlRow, on: false } : c)) };

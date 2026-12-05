@@ -1,7 +1,7 @@
 // Serializer.test.js - Tests for Serializer functions
 // Mirrors src/circuit/Serializer.js 1:1 per CONVENTIONS.md #224
 import { test } from 'node:test';
-import { strictEqual, throws } from 'assert';
+import { strictEqual, throws, ok, deepStrictEqual } from 'assert';
 import { toJson, fromJson, Serializer, SerializerError } from '../../src/circuit/Serializer.js';
 import { Circuit } from '../../src/circuit/Circuit.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
@@ -251,4 +251,64 @@ test('property: fromJson(toJson(c)) equals c for 400 seeded random circuits', ()
     strictEqual(back.isEqualTo(circuit), true, `seed ${seed} round-trip changed the circuit`);
     strictEqual(toJson(back), text, `seed ${seed} serialization is not canonical`);
   }
+});
+
+// ---------------------------------------------------------------------------
+// Expanded boxes and legacy layout migration
+// ---------------------------------------------------------------------------
+
+const hDefs = (n) => ({ numQubits: 1, columns: Array.from({ length: n }, () => [{ gate: 'H', target: 0 }]) });
+const jbox = (name, target, rowSpan, expanded) => ({ subcircuit: name, target, rowSpan, ...(expanded === undefined ? {} : { expanded }) });
+const boxIn = (circuit, name) => circuit.columns.flatMap((c) => c.gates).find((g) => g.subcircuit === name);
+
+test('expanded: true round-trips and is omitted when false', () => {
+  const expandedDoc = doc(2, [[jbox('W3', 0, 1, true)], [], [], [{ gate: 'X', target: 0 }]], { subcircuits: { W3: hDefs(3) } });
+  const c = fromJson(expandedDoc);
+  strictEqual(boxIn(c, 'W3').expanded, true);
+  const out = JSON.parse(toJson(c));
+  strictEqual(out.columns[0][0].expanded, true);
+  strictEqual(fromJson(toJson(c)).isEqualTo(c), true);
+  strictEqual(toJson(fromJson(toJson(c))), toJson(c));
+  const collapsed = fromJson(doc(2, [[jbox('W3', 0, 1, false)]], { subcircuits: { W3: hDefs(3) } }));
+  strictEqual(boxIn(collapsed, 'W3').expanded, false);
+  ok(!('expanded' in JSON.parse(toJson(collapsed)).columns[0][0]));
+  ok(!toJson(collapsed).includes('expanded'));
+});
+
+test('fromJson rejects a non-boolean expanded field', () => {
+  for (const bad of ['yes', 1, 0, null, {}]) {
+    rejects(doc(1, [[jbox('W3', 0, 1, bad)]], { subcircuits: { W3: hDefs(3) } }), /expanded/);
+  }
+});
+
+test('an expanded box with a conflicting gate is rejected, not migrated', () => {
+  const subcircuits = { W3: hDefs(3) };
+  rejects(doc(1, [[jbox('W3', 0, 1, true)], [{ gate: 'X', target: 0 }]], { subcircuits }), /layout conflict/);
+  rejects(doc(2, [[jbox('W3', 0, 1, true), jbox('W3', 1, 1)]], { subcircuits }), /layout conflict|shared/);
+  rejects(doc(2, [[jbox('W3', 0, 1, true)], [jbox('W3', 1, 1)]], { subcircuits }), /layout conflict/);
+});
+
+test('a legacy gate beside a wide collapsed box loads as an expanded box with spacer columns', () => {
+  const legacy = doc(2, [[jbox('W3', 0, 1), { gate: 'H', target: 1 }], [{ gate: 'CNOT', target: 1, controls: [{ row: 0, on: true }] }]], { subcircuits: { W3: hDefs(3) } });
+  const c = fromJson(legacy);
+  strictEqual(boxIn(c, 'W3').expanded, true);
+  ok(c.columns.length >= 4, 'spacer columns before the CNOT');
+  strictEqual(c.columns[1].gates.length, 0);
+  strictEqual(c.columns[c.columns.length - 1].gates[0].name, 'CNOT');
+  const text = toJson(c);
+  strictEqual(toJson(fromJson(text)), text, 'stable after migration');
+  strictEqual(fromJson(text).isEqualTo(c), true);
+});
+
+test('nested legacy definitions migrate too', () => {
+  const subcircuits = {
+    W3: hDefs(3),
+    Mid: { numQubits: 2, columns: [[jbox('W3', 0, 1), { gate: 'X', target: 1 }]] },
+  };
+  const c = fromJson(doc(2, [[jbox('Mid', 0, 2)]], { subcircuits }));
+  strictEqual(boxIn(c.subcircuits.Mid, 'W3').expanded, true);
+  strictEqual(boxIn(c, 'Mid').expanded, false);
+  const text = toJson(c);
+  strictEqual(toJson(fromJson(text)), text);
+  deepStrictEqual(Object.keys(JSON.parse(text).subcircuits).sort(), ['Mid', 'W3']);
 });

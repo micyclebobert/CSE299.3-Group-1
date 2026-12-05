@@ -136,6 +136,7 @@
 * **Passive Data Model (`circuit/`):**
   * `Gate`: Passive frozen record `{ id, flatTuple, rowSpan }` (zero UI drawing methods or callbacks).
   * `Circuit` & `GateColumn`: Immutable structures; all edits return new instances (`withRows`, `withColumnAt`, `tidy`) and compare structurally via `isEqualTo()`.
+  * **Box layout:** `Gate.expanded` (boxes only, default `false`) selects collapsed (one column; a wide collapsed box holds nothing else) or expanded (covers `W` columns on its rows, blocking those rows in the covered columns). `Circuit` construction rejects any layout conflict in the root or any definition; repairs live in `_boxLayout.js` / `_layoutRepair.js`.
   * `state/History.js`: Undo/redo stacks store immutable `Circuit` object references compared with `isEqualTo()`, never serialized JSON strings.
 * **Measurement (`measurement/`):**
   * Measurement is a non-unitary module in `measurement/`, **never** a gate in `gates/`.
@@ -147,7 +148,7 @@
 ## 9. Flattening, Execution & `StepTrace` Conventions
 
 * **Layer 1 — Canonical 1D Flattening (`flattenCircuit(circuit) -> Instruction[]`):**
-  * Recursively inlines subcircuit boxes (inner rows shifted by the box `target`, `subcircuit` breadcrumb `"Outer/Inner"`) in deterministic left-to-right column order. One `virtualColumn` per non-empty top-level column, widened to the longest inner schedule of any box in it.
+  * Recursively inlines subcircuit boxes (inner rows shifted by the box `target`, `subcircuit` breadcrumb `"Outer/Inner"`) in deterministic left-to-right column order. Plain gates of a top-level column share one `virtualColumn`. A collapsed box widens its column to `W` virtual columns; an expanded box runs inner step `k` at grid column `c+k`, so covered empty columns take one step and uncovered empty columns take none. The list is stably sorted by `virtualColumn`.
   * Every `Instruction` object must use this exact key order:
     ```js
     {
@@ -210,7 +211,7 @@
   * Qubit targets and controls must be integer row indices (`0` to `numQubits - 1`).
   * Gates must be registered string IDs, never inline matrix arrays.
   * Angles must use `"thetaRad"` (or `"phiRad"`) in radians.
-  * **Subcircuits:** an optional `"subcircuits"` object (`name -> { numQubits, columns }`) defines boxes placed as `{ "subcircuit": name, "target": row, "rowSpan": n }`. `rowSpan` must equal the definition's `numQubits`; all references must resolve; cycles are rejected. Definitions may reference each other. `toJson` writes only the definitions in use (any depth). `version` stays `1`; files without subcircuits are unchanged.
+  * **Subcircuits:** an optional `"subcircuits"` object (`name -> { numQubits, columns }`) defines boxes placed as `{ "subcircuit": name, "target": row, "rowSpan": n }`. `rowSpan` must equal the definition's `numQubits`; all references must resolve; cycles are rejected. Definitions may reference each other. `toJson` writes only the definitions in use (any depth). `version` stays `1`; files without subcircuits are unchanged. Box descriptors may carry `"expanded": true` (omitted when `false`). Legacy files where a gate shared a wide collapsed box's column are migrated on load (`migrateLegacyLayout`): the box expands and `max(W) - 1` empty spacer columns follow, reproducing the old schedule exactly.
 * **Tier 2 — Ephemeral URL Codec:**
   * Compress canonical v1 JSON via `CompressionStream("deflate-raw")` (or a zero-dependency Node deflate helper) and encode as URL-safe Base64 (`[A-Za-z0-9-_]`, no `=` padding).
 * **AI Sparse State Grounding & Cache Key (`ai/`):**

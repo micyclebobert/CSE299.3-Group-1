@@ -3,6 +3,10 @@ import { strictEqual, ok, deepStrictEqual } from 'node:assert';
 import { gateHoverInfo, formatTheta } from '../../../src/ui/canvas/gateHoverInfo.js';
 import { gateInfo } from '../../../src/gates/gateInfo.js';
 import { GATE_CATALOG } from '../../../src/editor/gateCatalog.js';
+import { Circuit } from '../../../src/circuit/Circuit.js';
+import { Gate, GateColumn } from '../../../src/circuit/GateColumn.js';
+
+const steps = (n) => new Circuit({ numQubits: 2, columns: Array.from({ length: n }, () => new GateColumn({ gates: [new Gate({ name: 'H', target: 0 })] })) });
 
 test('injected metadata supplies title, description and effect lines for every catalogued gate', () => {
   for (const entry of GATE_CATALOG.filter((e) => !e.subcircuit)) {
@@ -43,7 +47,7 @@ test('swap shows its second target', () => {
 
 test('subcircuit reports name, rows and inner column count when the table is reachable', () => {
   const gate = { subcircuit: 'Bell', rowSpan: 2, rows: [1, 2], target: 1, controls: [] };
-  const info = gateHoverInfo(gate, gateInfo, { column: 0, subcircuits: { Bell: { columns: [{}, {}, {}] } } });
+  const info = gateHoverInfo(gate, gateInfo, { column: 0, subcircuits: { Bell: steps(3) } });
   ok(info.title.includes('Bell'));
   const text = info.lines.join('\n');
   ok(/Rows 1–2/.test(text) && /3 inner columns/.test(text));
@@ -54,4 +58,14 @@ test('interaction hint is present and unknown or missing gates are handled', () 
   ok(/drag/.test(gateHoverInfo({ name: 'H' }, gateInfo).hint));
   strictEqual(gateHoverInfo({ name: 'Weird' }, gateInfo).title, 'Weird');
   strictEqual(gateHoverInfo(null, gateInfo), null);
+});
+
+test('subcircuit hover states the mode and width', () => {
+  const subcircuits = { Bell: steps(3), One: steps(1) };
+  const text = (gate) => gateHoverInfo(gate, gateInfo, { column: 0, subcircuits }).lines.join('\n');
+  const box = { subcircuit: 'Bell', rowSpan: 2, rows: [0, 1], target: 0, controls: [] };
+  ok(/Collapsed: runs 3 steps in one column \(expand to place gates beside it\)/.test(text(box)));
+  ok(/Expanded across 3 columns/.test(text({ ...box, expanded: true })));
+  ok(/Collapsed: runs 1 step in one column/.test(text({ ...box, subcircuit: 'One' })));
+  ok(/Expanded across 1 column$/m.test(text({ ...box, subcircuit: 'One', expanded: true })));
 });

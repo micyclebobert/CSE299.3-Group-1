@@ -8,7 +8,7 @@
 // what the pointer is over, selects it, and asks `openMenu(kind, x, y)`.
 // =============================================================================
 
-import { hitTest, bandCells } from '../../editor/hitTest.js';
+import { hitTest, bandCells, gridDims } from '../../editor/hitTest.js';
 import { Selection } from '../../editor/Selection.js';
 import { gridGeometry } from '../../editor/gridGeometry.js';
 import { menuKindForSelection } from '../commands/contextMenuItems.js';
@@ -20,8 +20,7 @@ const VISIBLE_COLUMNS = 8;
 export function initSelectionView(app, canvas, { toWorld, openMenu = () => {} }) {
   let band = null;
   const dims = () => {
-    const circuit = app.currentCircuit;
-    return { numQubits: circuit.numQubits, numColumns: Math.max(circuit.columns.length, VISIBLE_COLUMNS) };
+    return gridDims(app.currentCircuit, VISIBLE_COLUMNS);
   };
   const capture = (ev) => {
     try { if (ev.pointerId !== undefined) canvas.setPointerCapture(ev.pointerId); } catch { /* synthetic pointer */ }

@@ -29,3 +29,15 @@ test('describes a real Gate instance from a real Circuit', () => {
   const text = describeCell(circuit, { column: 0, row: 1 }, { X: { fullName: 'Pauli-X' } });
   strictEqual(text, 'Column 1, qubit row 1: Pauli-X on row 1, controlled by row 0.');
 });
+
+test('a span cell of an expanded box is described as inside it; the anchor names the box', () => {
+  const body = new Circuit({ numQubits: 2, columns: [0, 1, 2].map(() => new GateColumn({ gates: [new Gate({ name: 'H', target: 0 })] })) });
+  const wide = new Circuit({
+    numQubits: 3,
+    columns: [new GateColumn({ gates: [new Gate({ subcircuit: 'B', target: 0, rowSpan: 2, expanded: true })] })],
+    subcircuits: { B: body },
+  });
+  strictEqual(/Subcircuit "B"/.test(describeCell(wide, { column: 0, row: 1 })), true);
+  strictEqual(/inside expanded subcircuit B \(columns 1\u20133\)/.test(describeCell(wide, { column: 2, row: 1 })), true);
+  strictEqual(/empty/.test(describeCell(wide, { column: 2, row: 2 })), true);
+});

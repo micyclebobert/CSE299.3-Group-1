@@ -12,6 +12,7 @@ import { Circuit } from '../circuit/Circuit.js';
 import { GateColumn } from '../circuit/GateColumn.js';
 import { fromJson, toJson } from '../circuit/Serializer.js';
 import { CATEGORY_SUBCIRCUITS } from './gateCatalog.js';
+import { resolveDocumentSync } from './_definitionChange.js';
 
 export const USER_ENTRY_PREFIX = 'user:';
 const LIBRARY_FORMAT = 'simqc-subcircuit-library';
@@ -171,33 +172,34 @@ export function boxCount(circuit) {
 }
 
 /**
- * Refresh embedded definitions from the library so edits to a saved subcircuit
- * reach every box that refers to it. A definition whose row count no longer
- * matches the saved one cannot be refreshed, so its boxes are removed (the
- * saved subcircuit has to be placed again).
+ * Refresh embedded definitions from the library so edits to a saved subcircuit reach every box
+ * that refers to it. A definition whose row count no longer matches cannot be refreshed, so its
+ * boxes are removed. A refreshed definition that grew may no longer fit: every conflicting
+ * instance is resolved by making room (never keeping stale definitions, never throwing).
+ * -> { circuit, removedBoxes, repairs } (repairs: report entries from _definitionChange.js)
  */
-export function refreshFromLibrary(circuit, items) {
-  const stale = [];
+export function refreshFromLibraryWithReport(circuit, items) {
+  const replacements = {};
   for (const name of Object.keys(circuit.subcircuits)) {
     const item = items.find((it) => it.name === name);
     const fresh = item ? parseItem(item) : null;
-    if (fresh && fresh.numQubits !== circuit.subcircuits[name].numQubits) stale.push(name);
+    if (fresh && !fresh.isEqualTo(circuit.subcircuits[name])) replacements[name] = fresh;
   }
-  const base = stale.reduce((c, name) => stripBoxes(c, name), circuit);
-  const table = { ...base.subcircuits };
-  let changed = base !== circuit;
-  for (const name of Object.keys(base.subcircuits)) {
-    const item = items.find((it) => it.name === name);
-    const fresh = item ? parseItem(item) : null;
-    if (!fresh || fresh.isEqualTo(base.subcircuits[name])) continue;
-    table[name] = fresh;
-    Object.assign(table, fresh.subcircuits);
-    changed = true;
+  if (Object.keys(replacements).length === 0) return { circuit, removedBoxes: 0, repairs: [] };
+  try {
+    const out = resolveDocumentSync(circuit, replacements);
+    return { circuit: out.circuit, removedBoxes: Math.max(0, boxCount(circuit) - boxCount(out.circuit)), repairs: out.report };
+  } catch {
+    const stale = Object.keys(replacements).filter((n) => replacements[n].numQubits !== circuit.subcircuits[n].numQubits);
+    const base = stale.reduce((c, name) => stripBoxes(c, name), circuit);
+    return { circuit: base, removedBoxes: boxCount(circuit) - boxCount(base), repairs: [] };
   }
-  if (!changed) return base;
-  try { return base.withSubcircuits(table); } catch { return base; }
+}
+
+export function refreshFromLibrary(circuit, items) {
+  return refreshFromLibraryWithReport(circuit, items).circuit;
 }
 
 export function subcircuitLibrary() {
-  return { libraryEntry, parseLibrary, serializeLibrary, withItem, withoutItem, referencesTo, rowCountChange, removeReferences, dependencyClosure, blockedWhileEditing, refreshFromLibrary, boxCount };
+  return { libraryEntry, parseLibrary, serializeLibrary, withItem, withoutItem, referencesTo, rowCountChange, removeReferences, dependencyClosure, blockedWhileEditing, refreshFromLibrary, refreshFromLibraryWithReport, boxCount };
 }

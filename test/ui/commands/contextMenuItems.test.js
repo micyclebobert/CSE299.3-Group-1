@@ -9,11 +9,11 @@ const ids = (items) => items.filter((i) => i.command).map((i) => i.command);
 
 const ANALYZE = ['analyze.explain', 'analyze.influence', 'analyze.findStep'];
 
-function registry(candidates = ['X', 'Z']) {
+function registry(candidates = ['X', 'Z'], box = null) {
   const reg = new CommandRegistry();
   const app = {
     catalog: [{ name: 'H', label: 'H' }, { name: 'X', label: 'X' }, { name: 'Z', label: 'Z' }, { name: 'Box', label: 'Box', subcircuit: true }],
-    getSelectedCell: () => ({ column: 0, row: 0 }), replacementCandidates: () => candidates.map((name) => ({ name })),
+    getSelectedCell: () => ({ column: 0, row: 0 }), selectedBox: () => box, replacementCandidates: () => candidates.map((name) => ({ name })),
   };
   registerEditCommands(reg, { app, refresh() {}, promptName: () => null });
   reg.register({ id: 'circuit.addColumn', title: 'Add Column', run() {} });
@@ -43,6 +43,11 @@ test('gate, row and column menus offer Explain, Influence and Find step', () => 
     deepStrictEqual(items.filter((i) => i.command && i.command.startsWith('analyze.')).map((i) => i.label), ['Explain', 'Influence from here', 'Find step where…']);
   }
   strictEqual(ids(contextMenuItems('canvas', reg)).some((id) => id.startsWith('analyze.')), false);
+});
+
+test('Expand / Collapse appears in the gate menu only while the selection is a box', () => {
+  ok(ids(contextMenuItems('gate', registry(['X'], { column: 0, row: 0 }))).includes('edit.toggleExpand'));
+  strictEqual(ids(contextMenuItems('gate', registry(['X'], null))).includes('edit.toggleExpand'), false);
 });
 
 test('replace submenu is omitted when nothing can replace the gate', () => {

@@ -85,3 +85,33 @@ test('paste refuses missing clips, overflow rows and conflicting subcircuits', (
   ok(into.subcircuits.B.isEqualTo(inner));
   strictEqual(into.columns[0].gates[0].target, 1);
 });
+
+const twoStep = new Circuit({ numQubits: 2, columns: [col(new Gate({ name: 'H', target: 0 })), col(new Gate({ name: 'X', target: 1 }))] });
+const spanned = () => new Circuit({
+  numQubits: 4,
+  columns: [col(new Gate({ subcircuit: 'T', target: 0, rowSpan: 2, expanded: true })), col(new Gate({ name: 'H', target: 3 }))],
+  subcircuits: { T: twoStep },
+});
+
+test('an expanded box is picked from a span cell and copied with its flag and full width', () => {
+  const c = spanned();
+  strictEqual(gatesInSelection(c, Selection.ofCell(1, 1)).length, 1);
+  const clip = copySelection(c, Selection.ofCell(0, 0));
+  strictEqual(clip.columnCount, 2, 'the span counts toward the clip width');
+  strictEqual(clip.columns[0][0].expanded, true);
+});
+
+test('pasting onto rows a span covers throws a readable error instead of building a bad layout', () => {
+  const c = spanned();
+  const clip = copySelection(c, Selection.ofCell(1, 3));
+  throws(() => pasteClip(c, clip, 1, 0), /Expanded 'T'/);
+  strictEqual(pasteClip(c, clip, 1, 2).columns[1].gates.length, 2, 'free rows beside the span merge');
+});
+
+test('a collapsed multi-step box is never merged into an occupied column', () => {
+  const c = new Circuit({ numQubits: 4, columns: [col(new Gate({ name: 'H', target: 3 }))], subcircuits: { T: twoStep } });
+  const clip = Object.freeze({ columnCount: 1, rowCount: 2, origin: { column: 0, row: 0 }, columns: [[new Gate({ subcircuit: 'T', target: 0, rowSpan: 2 })]], subcircuits: { T: twoStep } });
+  const pasted = pasteClip(c, clip, 0, 0);
+  strictEqual(pasted.columns.length, 2);
+  strictEqual(pasted.columns[0].gates[0].subcircuit, 'T');
+});

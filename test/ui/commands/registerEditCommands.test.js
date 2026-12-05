@@ -16,7 +16,8 @@ function setup(over = {}) {
     getSelectedCell() { return this.cell; }, replacementCandidates: () => [{ name: 'X' }],
     copySelection: rec('copy'), cutSelection: rec('cut'), pasteClipboard: rec('paste'), duplicateSelection: rec('dup'),
     deleteSelection: rec('del'), selectAll: rec('all'), groupSelection: rec('group'), setStatus: rec('status'),
-    insertQubitRowAt: rec('insRow'), removeQubitRowAt: rec('rmRow'), insertColumnAtIndex: rec('insCol'), removeColumn: rec('rmCol'),
+    insertRowAt: rec('insRow'), deleteRows: rec('delRows'), insertColumnAt: rec('insCol'), deleteColumns: rec('delCols'),
+    selectedBox() { return this.box ?? null; }, toggleBoxExpanded: rec('toggle'),
     toggleColumnBreakpoint: rec('bp'), notify: rec('notify'), clearSelection: rec('clear'), setSelection: rec('setSel'), replaceGateWith: rec('replace'),
     ...over,
   };
@@ -134,23 +135,52 @@ test('Replace Gate With… opens the palette filtered to the replacement command
   strictEqual(reg.isEnabled('edit.replaceGate'), true);
 });
 
-test('row commands use the selected row span', () => {
+test('row commands call the planner-backed methods once for the whole span, then refresh when settled', async () => {
   const { reg, log } = setup();
   reg.run('row.insertAbove');
   reg.run('row.insertBelow');
   reg.run('row.delete');
-  deepStrictEqual(log.filter((l) => l[0] !== 'refresh'), [['insRow', 1], ['insRow', 3], ['rmRow', 2], ['rmRow', 1]]);
+  deepStrictEqual(log.map((l) => l[0]), ['insRow', 'insRow', 'delRows'], 'refresh waits for the result');
+  await flush();
+  deepStrictEqual(log.filter((l) => l[0] !== 'refresh'), [['insRow', 1], ['insRow', 3], ['delRows', 1, 2]]);
+  strictEqual(log.filter((l) => l[0] === 'refresh').length, 3);
 });
 
-test('column commands use the selected column span', () => {
+test('column commands call the planner-backed methods once for the whole span', async () => {
   const { reg, log } = setup();
   reg.run('column.insertBefore');
   reg.run('column.insertAfter');
   reg.run('column.delete');
   reg.run('column.toggleBreakpoint');
+  await flush();
   deepStrictEqual(log.filter((l) => !['refresh', 'notify', 'clear'].includes(l[0])), [
-    ['insCol', 3], ['insCol', 5], ['rmCol', 4], ['rmCol', 3], ['bp', 3], ['bp', 4],
+    ['insCol', 3], ['insCol', 5], ['delCols', 3, 4], ['bp', 3], ['bp', 4],
   ]);
+  strictEqual(log.filter((l) => l[0] === 'refresh').length, 4);
+});
+
+test('a pending decision delays the refresh until the result settles', async () => {
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const { reg, log } = setup({ deleteColumns: (...a) => { log.push(['delCols', ...a]); return gate; } });
+  reg.run('column.delete');
+  await flush();
+  strictEqual(log.some((l) => l[0] === 'refresh'), false);
+  release({ conflict: true });
+  await flush();
+  strictEqual(log.some((l) => l[0] === 'refresh'), true);
+});
+
+test('edit.toggleExpand works on the selected box (including a span cell) and is disabled otherwise', async () => {
+  const { reg, app, log } = setup();
+  strictEqual(reg.isEnabled('edit.toggleExpand'), false);
+  app.box = { column: 2, row: 1 };
+  strictEqual(reg.isEnabled('edit.toggleExpand'), true);
+  strictEqual(reg.get ? reg.get('edit.toggleExpand').title : 'Expand / Collapse Sub-circuit', 'Expand / Collapse Sub-circuit');
+  reg.run('edit.toggleExpand');
+  await flush();
+  deepStrictEqual(log.filter((l) => l[0] === 'toggle'), [['toggle', 2, 1]]);
+  strictEqual(log.at(-1)[0], 'refresh');
 });
 
 test('row/column commands are disabled without a span; select commands reselect the span', () => {

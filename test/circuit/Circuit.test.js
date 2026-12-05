@@ -1,9 +1,12 @@
 // Circuit.test.js - Tests for Circuit class
 // Mirrors src/circuit/Circuit.js 1:1 per CONVENTIONS.md #224
 import { test } from 'node:test';
-import { strictEqual } from 'assert';
+import { strictEqual, throws, ok } from 'assert';
 import { Circuit } from '../../src/circuit/Circuit.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
+import { rawDocument, buildCircuit } from '../../src/circuit/_layoutRepair.js';
+import { mulberry32 } from '../helpers/mulberry32.js';
+import { randomCircuit } from '../helpers/randomCircuit.js';
 
 test('Circuit constructor creates circuit with valid numQubits and columns', () => {
   const column = new GateColumn({ gates: [new Gate({ name: 'H', target: 0 })] });
@@ -180,4 +183,63 @@ test('Circuit.withRows refuses to shrink below a used row and withColumnAt reval
   error = null;
   try { circuit.withColumnAt(0, new GateColumn({ gates: [new Gate({ name: 'X', target: 3 })] })); } catch (e) { error = e; }
   strictEqual(error instanceof RangeError, true);
+});
+
+// ---------------------------------------------------------------------------
+// Box layout validation
+// ---------------------------------------------------------------------------
+
+const lcol = (...gates) => new GateColumn({ gates });
+const lH = (t) => new Gate({ name: 'H', target: t });
+const lX = (t) => new Gate({ name: 'X', target: t });
+const lbox = (name, target, rowSpan, expanded = false) => new Gate({ subcircuit: name, target, rowSpan, expanded });
+const lchain = (n) => new Circuit({ numQubits: 1, columns: Array.from({ length: n }, () => lcol(lH(0))) });
+
+test('constructor rejects each layout conflict kind', () => {
+  const table = { W3: lchain(3) };
+  const make = (columns) => () => new Circuit({ numQubits: 2, columns, subcircuits: table });
+  throws(make([lcol(lbox('W3', 0, 1), lH(1))]), /layout conflict.*'W3'.*'H'/);
+  throws(make([lcol(lbox('W3', 0, 1, true)), lcol(lX(0))]), /layout conflict/);
+  throws(make([lcol(lbox('W3', 0, 1, true)), lcol(lbox('W3', 1, 1))]), /layout conflict/);
+  ok(make([lcol(lbox('W3', 0, 1, true), lH(1)), lcol(lH(1)), lcol(lH(1))])() instanceof Circuit);
+});
+
+test('an indirect conflict through a nested definition that grew is reported for the outer definition', () => {
+  const B1 = lchain(1);
+  const D = new Circuit({ numQubits: 1, columns: [lcol(lbox('B', 0, 1, true)), lcol(lX(0))], subcircuits: { B: B1 } });
+  const B3 = lchain(3);
+  throws(() => new Circuit({ numQubits: 1, columns: [lcol(lbox('D', 0, 1))], subcircuits: { B: B3, D } }),
+    (e) => /subcircuit 'D'/.test(e.message) && /layout conflict/.test(e.message));
+  ok(new Circuit({ numQubits: 1, columns: [lcol(lbox('D', 0, 1))], subcircuits: { B: B1, D } }) instanceof Circuit);
+});
+
+test('width growth of a nested definition makes an outer expanded box overlap', () => {
+  const B1 = lchain(1);
+  const O = new Circuit({ numQubits: 1, columns: [lcol(lbox('B', 0, 1, true))], subcircuits: { B: B1 } });
+  const columns = [lcol(lbox('O', 0, 1, true)), lcol(lX(0))];
+  ok(new Circuit({ numQubits: 1, columns, subcircuits: { B: B1, O } }) instanceof Circuit);
+  throws(() => new Circuit({ numQubits: 1, columns, subcircuits: { B: lchain(3), O } }), /Circuit: layout conflict/);
+});
+
+test('shrinking a definition never creates a layout conflict', () => {
+  const shrink = (circuit, keep) => {
+    const raw = rawDocument(circuit);
+    const defs = {};
+    for (const name of Object.keys(raw.defs)) defs[name] = { ...raw.defs[name], columns: raw.defs[name].columns.slice(0, keep(raw.defs[name].columns.length)) };
+    return buildCircuit({ ...raw, defs });
+  };
+  let checked = 0;
+  for (let seed = 1; seed <= 80; seed++) {
+    const c = randomCircuit(mulberry32(seed), { subcircuits: true, maxPerColumn: 4 });
+    for (const keep of [(n) => n - 1, () => 0, (n) => Math.ceil(n / 2)]) {
+      ok(shrink(c, keep) instanceof Circuit, `seed ${seed}`);
+      checked++;
+    }
+  }
+  ok(checked > 0);
+  const B = lchain(3);
+  const O = new Circuit({ numQubits: 1, columns: [lcol(lbox('B', 0, 1, true)), lcol(), lcol(), lcol(lX(0))], subcircuits: { B } });
+  const nested = new Circuit({ numQubits: 1, columns: [lcol(lbox('O', 0, 1, true)), lcol(), lcol(), lcol(), lcol(lX(0))], subcircuits: { B, O } });
+  ok(shrink(nested, (n) => n - 1) instanceof Circuit);
+  ok(shrink(nested, () => 0) instanceof Circuit);
 });

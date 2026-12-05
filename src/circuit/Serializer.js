@@ -14,13 +14,14 @@
 //   }
 //
 // Optional "subcircuits" object (name -> { numQubits, columns }) defines the
-// boxes used by { "subcircuit": name, "target": row, "rowSpan": n } descriptors.
+// boxes used by { "subcircuit": name, "target": row, "rowSpan": n, "expanded"?: true }.
 //   toJson(circuit)  -> string     (pretty-printed, 2-space indent)
 //   fromJson(text)   -> Circuit    (strict validation; throws SerializerError)
 // =============================================================================
 
 import { Circuit } from './Circuit.js';
 import { Gate, GateColumn } from './GateColumn.js';
+import { migrateLegacyLayout } from './_layoutRepair.js';
 
 // ---------------------------------------------------------------------------
 // Format constants — single source of truth.
@@ -99,19 +100,15 @@ function usedDefinitions(circuit) {
   return out;
 }
 
-/**
- * Convert a single Gate to its canonical JSON descriptor.
- * Key order: gate, target, controls (only when controls is non-empty).
- *
- * NOTE: the JSON field for the gate name is "gate" (not "name"), to match
- * the canonical v1 example in the Field Guide section 3.1.
- */
+// One Gate as its canonical descriptor. Key order: gate, target, target2?, thetaRad?, controls?.
 function gateToJson(gate) {
   if (!(gate instanceof Gate)) {
     throw new TypeError('Every gate must be a Gate instance');
   }
   if (gate.subcircuit !== undefined) {
-    return { subcircuit: gate.subcircuit, target: gate.target, rowSpan: gate.rowSpan };
+    const box = { subcircuit: gate.subcircuit, target: gate.target, rowSpan: gate.rowSpan };
+    if (gate.expanded) box.expanded = true;
+    return box;
   }
   const obj = { gate: gate.name, target: gate.target };
   if (gate.target2 !== undefined) {
@@ -186,7 +183,8 @@ function parseCircuitDocument(doc) {
   checkBoxes(doc.numQubits, columns, subcircuits, 'top-level circuit');
 
   const table = buildTable(subcircuits);
-  return guard('top-level circuit', () => new Circuit({ numQubits: doc.numQubits, columns, subcircuits: table }));
+  const laidOut = guard('top-level circuit', () => migrateLegacyLayout(columns, table));
+  return guard('top-level circuit', () => new Circuit({ numQubits: doc.numQubits, columns: laidOut, subcircuits: table }));
 }
 
 function parseDefinitions(raw) {
@@ -256,7 +254,7 @@ function buildTable(defs) {
       Object.assign(own, own[dep].subcircuits);
     }
     visiting.delete(name);
-    built[name] = guard(`subcircuit '${name}'`, () => new Circuit({ numQubits: defs[name].numQubits, columns: defs[name].columns, subcircuits: own }));
+    built[name] = guard(`subcircuit '${name}'`, () => new Circuit({ numQubits: defs[name].numQubits, columns: migrateLegacyLayout(defs[name].columns, own), subcircuits: own }));
     return built[name];
   };
   for (const name of Object.keys(defs)) build(name);
@@ -345,9 +343,12 @@ function parseBoxDescriptor(g, where) {
     throw new SerializerError(`Box at ${where} has invalid 'subcircuit' name: ${JSON.stringify(g.subcircuit)}`);
   }
   for (const k of Object.keys(g)) {
-    if (k !== 'subcircuit' && k !== 'target' && k !== 'rowSpan') {
-      throw new SerializerError(`Box at ${where} has unexpected field '${k}' (allowed: subcircuit, target, rowSpan)`);
+    if (k !== 'subcircuit' && k !== 'target' && k !== 'rowSpan' && k !== 'expanded') {
+      throw new SerializerError(`Box at ${where} has unexpected field '${k}' (allowed: subcircuit, target, rowSpan, expanded)`);
     }
+  }
+  if (g.expanded !== undefined && typeof g.expanded !== 'boolean') {
+    throw new SerializerError(`Box at ${where} has invalid 'expanded' field (must be a boolean): ${JSON.stringify(g.expanded)}`);
   }
   if (!Number.isInteger(g.target) || g.target < 0) {
     throw new SerializerError(`Box at ${where} has invalid 'target' field (must be a non-negative integer): ${JSON.stringify(g.target)}`);
@@ -355,7 +356,7 @@ function parseBoxDescriptor(g, where) {
   if (!Number.isInteger(g.rowSpan) || g.rowSpan < 1) {
     throw new SerializerError(`Box at ${where} has invalid 'rowSpan' field (must be a positive integer): ${JSON.stringify(g.rowSpan)}`);
   }
-  return guard(where, () => new Gate({ subcircuit: g.subcircuit, target: g.target, rowSpan: g.rowSpan }));
+  return guard(where, () => new Gate({ subcircuit: g.subcircuit, target: g.target, rowSpan: g.rowSpan, expanded: g.expanded === true }));
 }
 
 function parseControlDescriptor(c, where, idx) {

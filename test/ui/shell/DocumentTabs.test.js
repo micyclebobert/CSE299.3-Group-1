@@ -124,3 +124,15 @@ test('Home with no tabs does nothing', () => {
   s.strip.querySelectorAll = () => [];
   s.strip.handlers.keydown[0]({ key: 'Home', preventDefault() { throw new Error('x'); }, stopImmediatePropagation() {} });
 });
+
+test('parents() exposes the live stack so a definition change can update entries in place', () => {
+  const s = setup();
+  strictEqual(s.tabs.parents().length, 0);
+  const entry = { name: null, docName: 'Main', label: 'Main', json: '{}', savedJson: null };
+  s.tabs.documentOpened('child', entry);
+  strictEqual(s.tabs.parents()[0], entry);
+  s.tabs.parents()[0].json = 'changed';
+  strictEqual(s.tabs.parents()[0].json, 'changed');
+  s.tabs.documentOpened('replace', null);
+  strictEqual(s.tabs.parents().length, 0);
+});

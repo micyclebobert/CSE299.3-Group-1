@@ -22,7 +22,7 @@ export function walkthroughSetup(app, { commands, defs, doc = document, storage 
   const resolveTarget = (target) => {
     if (target.startsWith('canvas:')) {
       if (!canvas || !app.currentCircuit) return null;
-      return canvasRegionRect(target.slice(7), { rect: canvas.getBoundingClientRect(), scale: getScale(), columns: app.currentCircuit.columns.length, numQubits: app.numQubits });
+      return canvasRegionRect(target.slice(7), { rect: canvas.getBoundingClientRect(), scale: getScale(), columns: typeof app.gridExtent === 'function' ? app.gridExtent() : app.currentCircuit.columns.length, numQubits: app.numQubits });
     }
     const node = doc.querySelector(target);
     return node && typeof node.getBoundingClientRect === 'function' ? node.getBoundingClientRect() : null;

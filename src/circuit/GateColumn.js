@@ -37,7 +37,13 @@
  *   new Gate({ name: 'X',   target: 1, controls: [{ row: 0, on: false }] }) // anti-control
  */
 export class Gate { // Reject invalid gates at instantiation time and sanitize inputs.
-  constructor({ name, target, controls = [], target2 = undefined, thetaRad = undefined, rowSpan = 1, subcircuit = undefined }) {
+  constructor({ name, target, controls = [], target2 = undefined, thetaRad = undefined, rowSpan = 1, subcircuit = undefined, expanded = false }) {
+    if (typeof expanded !== 'boolean') {
+      throw new TypeError(`Gate expanded must be a boolean, got: ${String(expanded)}`);
+    }
+    if (expanded && subcircuit === undefined) {
+      throw new Error('Only subcircuit gates can be expanded');
+    }
     if (subcircuit !== undefined) {
       if (typeof subcircuit !== 'string' || subcircuit.length === 0) {
         throw new TypeError(`Gate subcircuit must be a non-empty string, got: ${String(subcircuit)}`);
@@ -100,6 +106,8 @@ export class Gate { // Reject invalid gates at instantiation time and sanitize i
     this._controls = Object.freeze(controlsCopy);
     this._rowSpan = rowSpan;
     this._subcircuit = subcircuit;
+    // Expanded (long) boxes cover their full inner width on the grid; collapsed (mini) boxes one column.
+    this._expanded = expanded;
 
     Object.freeze(this);
   }
@@ -111,6 +119,7 @@ export class Gate { // Reject invalid gates at instantiation time and sanitize i
   get controls() { return this._controls; }
   get rowSpan() { return this._rowSpan; }
   get subcircuit() { return this._subcircuit; }
+  get expanded() { return this._expanded; }
 
   /** Every qubit row this gate occupies (a subcircuit box covers rowSpan rows). */
   get rows() {
@@ -134,6 +143,7 @@ export class Gate { // Reject invalid gates at instantiation time and sanitize i
     if (this._subcircuit !== undefined) {
       desc.subcircuit = this._subcircuit;
       desc.rowSpan = this._rowSpan;
+      if (this._expanded) desc.expanded = true;
       return desc;
     }
     if (this._target2 !== undefined) {
@@ -152,6 +162,7 @@ export class Gate { // Reject invalid gates at instantiation time and sanitize i
     if (this._target2 !== other._target2) return false;
     if (this._thetaRad !== other._thetaRad) return false;
     if (this._rowSpan !== other._rowSpan || this._subcircuit !== other._subcircuit) return false;
+    if (this._expanded !== other._expanded) return false;
     if (this._controls.length !== other._controls.length) return false;
     for (let i = 0; i < this._controls.length; i++) {
       const a = this._controls[i];

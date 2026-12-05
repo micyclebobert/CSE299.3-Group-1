@@ -23,13 +23,16 @@ function debugItems(registry) {
   return ids.length ? ids.map(cmd) : [];
 }
 
+// Expand / Collapse appears only when the selection is a sub-circuit box.
+const toggleItems = (registry, ctx) => (registry.has('edit.toggleExpand') && registry.isEnabled('edit.toggleExpand', ctx) ? [cmd('edit.toggleExpand')] : []);
+
 export function contextMenuItems(kind, registry, ctx = {}) {
   if (kind === 'gate') {
     const replace = replaceItems(registry, ctx);
     return [
       cmd('edit.duplicate'), cmd('edit.copy'), cmd('edit.cut'), cmd('edit.deleteSelection'), SEP,
       ...(replace.length ? [{ label: 'Replace with…', submenu: replace }] : []),
-      cmd('edit.properties'), cmd('edit.group'),
+      ...toggleItems(registry, ctx), cmd('edit.properties'), cmd('edit.group'),
       ...analyze(),
     ];
   }

@@ -226,9 +226,7 @@ test('CNOT placement via pointer flow allocates control to a non-target row', ()
 // Subcircuit boxes
 // ---------------------------------------------------------------------------
 
-function bellEntry(app) {
-  return app.catalog.find((e) => e.name === 'Bell');
-}
+const bellEntry = (app) => app.catalog.find((e) => e.name === 'Bell');
 
 test('placeSubcircuitAt drops one box spanning the definition rows', () => {
   const { app } = buildApp();
@@ -251,8 +249,9 @@ test('placing a subcircuit over an occupied row reports a conflict instead of th
   const result = app.placeSubcircuitAt(0, 0, bellEntry(app));
   strictEqual(result.conflict, true);
   strictEqual(app.currentCircuit, before);
-  const lower = app.placeSubcircuitAt(0, 1, bellEntry(app));
-  strictEqual(lower.conflict, false);
+  strictEqual(app.placeSubcircuitAt(0, 1, bellEntry(app)).conflict, true);
+  strictEqual(app.currentCircuit, before);
+  strictEqual(app.placeSubcircuitAt(1, 1, bellEntry(app)).conflict, false);
 });
 
 test('placing a subcircuit past the last row is rejected with a status message', () => {
@@ -264,12 +263,13 @@ test('placing a subcircuit past the last row is rejected with a status message',
   strictEqual(app.currentCircuit.columns.length, 0);
 });
 
-test('a plain gate cannot be dropped on a row a box covers', () => {
+test('a plain gate cannot share a column with a collapsed multi-step box', () => {
   const { app } = buildApp();
   app.resetCircuit(3);
   app.placeSubcircuitAt(0, 0, bellEntry(app));
   strictEqual(app.placeGateAt(0, 1, 'X').conflict, true);
-  strictEqual(app.placeGateAt(0, 2, 'X').conflict, false);
+  strictEqual(app.placeGateAt(0, 2, 'X').conflict, true);
+  strictEqual(app.placeGateAt(1, 2, 'X').conflict, false);
 });
 
 test('selecting any covered row selects the whole box; delete removes it as one unit', () => {
@@ -294,10 +294,11 @@ test('moveGate moves a whole box and rejects overlapping moves', () => {
   app.placeGateAt(1, 3, 'H');
   const before = app.currentCircuit;
   // Grabbed by its second row (row 1), dropped on row 3: the box top lands on row 2.
-  strictEqual(app.moveGate(0, 1, 1, 3).conflict, true, 'rows 2-3 hit the H on row 3');
+  strictEqual(app.moveGate(0, 1, 1, 3).conflict, true, 'collapsed, the box needs an empty column');
+  strictEqual(app.moveGate(0, 1, 2, 4).conflict, true, 'the box would run past the last row');
   strictEqual(app.currentCircuit, before);
-  strictEqual(app.moveGate(0, 1, 1, 1).conflict, false, 'same grab row keeps the box top on row 0');
-  const moved = app.currentCircuit.columns[1].gates.find((g) => g.subcircuit === 'Bell');
+  strictEqual(app.moveGate(0, 1, 2, 1).conflict, false, 'same grab row keeps the box top on row 0');
+  const moved = app.currentCircuit.columns[2].gates.find((g) => g.subcircuit === 'Bell');
   strictEqual(moved.target, 0);
   strictEqual(moved.rowSpan, 2);
   strictEqual(app.currentCircuit.columns[0].gates.length, 0);

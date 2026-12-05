@@ -13,6 +13,7 @@ import { AppControllerShots } from './AppControllerShots.js';
 import { AppControllerTrace } from './AppControllerTrace.js';
 import { AppControllerDetails } from './AppControllerDetails.js';
 import { AppControllerSelection } from './AppControllerSelection.js';
+import { AppControllerLayout } from './AppControllerLayout.js';
 import { Toast } from '../shell/Toast.js';
 import { decoratePaletteButton } from '../sidebar/_paletteButton.js';
 import { paletteTooltip } from '../sidebar/paletteTooltip.js';
@@ -323,4 +324,4 @@ export class AppController {
   onStatus(cb) { (this._statusCbs ??= []).push(cb); }
   setStatus(msg) { this._status(msg); }
 }
-Object.assign(AppController.prototype, AppControllerPlacement, AppControllerGates, AppControllerStructure, AppControllerDebugger, AppControllerBreakpoints, AppControllerTransport, AppControllerInspector, AppControllerShots, AppControllerSelection, AppControllerTrace, AppControllerRibbon, AppControllerDetails);
+Object.assign(AppController.prototype, AppControllerPlacement, AppControllerGates, AppControllerStructure, AppControllerDebugger, AppControllerBreakpoints, AppControllerTransport, AppControllerInspector, AppControllerShots, AppControllerSelection, AppControllerLayout, AppControllerTrace, AppControllerRibbon, AppControllerDetails);

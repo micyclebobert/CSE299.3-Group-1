@@ -1,7 +1,7 @@
 // =============================================================================
 // src/ui/controller/AppControllerSelection.js
 // -----------------------------------------------------------------------------
-// Selection, clipboard and positional row/column edits mixed into AppController.
+// Selection, clipboard, grouping and gate replacement mixed into AppController.
 // The single selected gate cell (`getSelectedCell`) is a one-cell Selection;
 // richer selections (rectangles, rows, column ranges) live in `_multi`.
 // The clipboard is in-app state (`_clipboard`); the command layer mirrors it to the
@@ -10,7 +10,8 @@
 
 import { Selection } from '../../editor/Selection.js';
 import { copySelection, deleteSelection, gatesInSelection, pasteClip } from '../../editor/_clipboard.js';
-import { insertRowAt, removeRowAt, insertColumnAt, trimEmptiedTail } from '../../circuit/_circuitEdits.js';
+import { trimEmptiedTail } from '../../circuit/_circuitEdits.js';
+import { gridExtent, widthTable } from '../../circuit/_boxLayout.js';
 import { groupIntoSubcircuit } from '../../circuit/_circuitGroup.js';
 import { normalizeName } from '../../editor/subcircuitLibrary.js';
 import { Circuit } from '../../circuit/Circuit.js';
@@ -30,7 +31,8 @@ export const AppControllerSelection = {
   _validateSelection() {
     const circuit = this._currentCircuit;
     const rows = circuit.numQubits;
-    const cols = circuit.columns.length;
+    // Expanded boxes may reach past the stored columns: cells there are still on the grid.
+    const cols = gridExtent(circuit.columns, widthTable(circuit.subcircuits));
     let changed = false;
     if (this._selectedColumn !== null && this._selectedRow !== null) {
       const hit = this._interaction.getSelectedGate(circuit, this._selectedColumn, this._selectedRow);
@@ -74,7 +76,7 @@ export const AppControllerSelection = {
     this._cursor = { column, row };
     this._multi = null;
     const hit = this._interaction.getSelectedGate(circuit, column, row);
-    this._selectedColumn = hit.conflict ? null : column;
+    this._selectedColumn = hit.conflict ? null : hit.column;
     this._selectedRow = hit.conflict ? null : row;
     this.notify();
   },
@@ -114,7 +116,7 @@ export const AppControllerSelection = {
     const hit = cell ? this._interaction.getSelectedGate(circuit, cell.column, cell.row) : { conflict: true };
     if (cell && !hit.conflict) {
       this._multi = null;
-      this._selectedColumn = cell.column;
+      this._selectedColumn = hit.column;
       this._selectedRow = cell.row;
       this._cursor = { column: cell.column, row: cell.row };
     } else {
@@ -240,32 +242,6 @@ export const AppControllerSelection = {
     this._setCircuit(trimEmptiedTail(this._currentCircuit, result.circuit));
     this.setSelection(Selection.ofCell(result.box.column, result.box.row));
     this._status(`Grouped selection into subcircuit '${name}'.`);
-    return { conflict: false };
-  },
-  insertQubitRowAt(row) {
-    const limit = this.getQubitLimitStatus(this.numQubits + 1);
-    if (!limit.allowed) { this._status(`Qubit count ${this.numQubits + 1} exceeds browser limit of ${limit.maxQubits}.`); return conflict('qubit limit exceeded'); }
-    let next;
-    try { next = insertRowAt(this._currentCircuit, row); } catch (err) { this._status(err.message); return conflict(err.message); }
-    this._setCircuit(next);
-    this.setSelection(Selection.ofRows(row));
-    this._status(`Inserted qubit row ${row}.`);
-    return { conflict: false };
-  },
-  removeQubitRowAt(row) {
-    let next;
-    try { next = removeRowAt(this._currentCircuit, row); } catch (err) { this._status(err.message); return conflict(err.message); }
-    this._setCircuit(next);
-    this.clearSelection();
-    this._status(`Removed qubit row ${row}.`);
-    return { conflict: false };
-  },
-  insertColumnAtIndex(column) {
-    let next;
-    try { next = insertColumnAt(this._currentCircuit, column); } catch (err) { this._status(err.message); return conflict(err.message); }
-    this._setCircuit(next);
-    this.setSelection(Selection.ofColumns(column));
-    this._status(`Inserted column ${column}.`);
     return { conflict: false };
   },
   // Same-arity catalog gates the selected gate can be swapped for.

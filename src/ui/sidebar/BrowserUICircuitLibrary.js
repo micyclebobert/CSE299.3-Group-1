@@ -12,8 +12,9 @@ import { Serializer } from '../../circuit/Serializer.js';
 import {
   libraryEntry, parseLibrary, filterValidItems, mergeImported, withItem, withoutItem,
   hasGates, normalizeName, USER_ENTRY_PREFIX,
-  rowCountChange, referencesTo, removeReferences, blockedWhileEditing, refreshFromLibrary, boxCount,
+  referencesTo, removeReferences, blockedWhileEditing, refreshFromLibraryWithReport,
 } from '../../editor/subcircuitLibrary.js';
+import { planSave, savedMessage, refreshNote } from './_libraryCascade.js';
 import { findGate } from '../../editor/gateCatalog.js';
 import { STORAGE_KEYS } from '../shell/_storageKeys.js';
 import { circuitStore } from '../shell/circuitStore.js';
@@ -29,7 +30,7 @@ const LS_KEY = STORAGE_KEYS.subcircuits;
 const qubitsOf = (json) => { try { return JSON.parse(json).numQubits ?? 0; } catch { return 0; } };
 
 export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelection = () => {}, onOpened = () => {}, onRelabel = () => {} } = {}) {
-  const state = { items: readItems(), name: null, label: null, docName: null, saved: null, epoch: 0 };
+  const state = { items: readItems(), name: null, label: null, docName: null, saved: null, epoch: 0, parents: () => [], choose: null };
   const dialog = nameDialog();
   const circuits = circuitStore(typeof localStorage === 'undefined' ? null : localStorage);
   const listeners = [];
@@ -99,7 +100,7 @@ export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelectio
     return name !== state.name && state.items.some((it) => it.name === name);
   }
 
-  function saveAs(rawName) {
+  async function saveAs(rawName) {
     const name = normalizeName(rawName);
     if (!name) { app.setStatus('Save failed: a name is required.'); return false; }
     if (!hasGates(app.currentCircuit)) { app.setStatus('Nothing to save: the circuit has no gates.'); return false; }
@@ -107,22 +108,15 @@ export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelectio
     const circuit = app.currentCircuit;
     if (circuit.subcircuits[name]) { app.setStatus(`Save failed: this circuit contains "${name}", so it cannot also be "${name}".`); return false; }
     const previous = state.items;
-    let next = state.items;
-    const change = rowCountChange(next, name, circuit.numQubits);
-    if (change.users.length > 0) {
-      const list = change.users.join(', ');
-      const ok = window.confirm(`"${name}" changes from ${change.from} to ${change.to} rows. It will be removed from these subcircuits: ${list}. You will need to place it again in each of them.\n\nOK = save and remove, Cancel = keep everything as it is.`);
-      if (!ok) { app.setStatus('Save cancelled; nothing was written.'); return false; }
-      next = removeReferences(next, name);
-    }
-    state.items = withItem(next, name, app.serialize());
+    const plan = await planSave({ name, circuit, items: previous, parents: state.parents(), choose: state.choose, confirm: (m) => window.confirm(m), setStatus: (m) => app.setStatus(m) });
+    if (plan === null) return false;
+    state.items = withItem(plan.items, name, app.serialize());
     if (!persist()) { state.items = previous; return false; }
+    for (const p of plan.parents) state.parents()[p.index].json = p.json;
     attach(name, app.currentCircuit);
     publish();
     updateLabel();
-    app.setStatus(change.users.length > 0
-      ? `Saved "${name}" (${change.to} rows). Removed it from: ${change.users.join(', ')}.`
-      : `Saved "${name}" to the Subcircuits palette.`);
+    app.setStatus(savedMessage(name, plan.change, plan.report));
     return true;
   }
 
@@ -180,9 +174,9 @@ export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelectio
   // File: Save as Subcircuit — publishes the open circuit to the Subcircuits palette.
   async function saveSubcircuit() {
     detachIfStale();
-    if (state.name && !nameTaken(state.name)) { saveAs(state.name); return; }
+    if (state.name && !nameTaken(state.name)) { await saveAs(state.name); return; }
     const res = await askName({ title: 'Save as subcircuit', message: 'Saved subcircuits appear in the Subcircuits palette.', name: state.name ?? '' });
-    if (res.action === 'save') saveAs(res.name);
+    if (res.action === 'save') await saveAs(res.name);
   }
 
   const circuitExists = (n) => (n !== state.docName && circuits.has(n) ? 'saved circuit' : '');
@@ -204,7 +198,7 @@ export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelectio
   // File: Save Circuit — updates the saved document, or asks for a name the first time.
   async function save() {
     detachIfStale();
-    if (state.name) { saveAs(state.name); return; } // editing a subcircuit: Save updates it
+    if (state.name) { await saveAs(state.name); return; } // editing a subcircuit: Save updates it
     if (state.docName) { saveCircuitNamed(state.docName); return; }
     await saveCircuitAs();
   }
@@ -268,7 +262,8 @@ export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelectio
     if (!(await guardUnsaved(`Opening "${name}".`))) return;
     // The parent keeps what it needs to come back as it was: saved name, title and saved baseline.
     const parent = { name: state.name, docName: state.docName, label: state.docName ?? state.label, json: app.serialize(), savedJson: state.saved ? Serializer.toJson(state.saved) : null };
-    const result = app.deserialize(Serializer.toJson(refreshFromLibrary(source, state.items)));
+    const refreshed = refreshFromLibraryWithReport(source, state.items);
+    const result = app.deserialize(Serializer.toJson(refreshed.circuit));
     if (!result.ok) return;
     attach(name, app.currentCircuit);
     clearSelection();
@@ -276,9 +271,10 @@ export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelectio
     refresh();
     updateLabel();
     onOpened(child ? 'child' : 'replace', child ? parent : null);
-    app.setStatus(item
+    const fixed = refreshNote(refreshed);
+    app.setStatus((item
       ? `Editing subcircuit "${name}". Save (Ctrl+S) to update it.`
-      : `Editing the embedded copy of "${name}". Save (Ctrl+S) to add it to the library.`);
+      : `Editing the embedded copy of "${name}". Save (Ctrl+S) to add it to the library.`) + fixed);
   }
 
   // Built-ins are read-only: double-clicking opens an editable, unsaved copy.
@@ -314,20 +310,21 @@ export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelectio
   // Puts a parent document (captured when a subcircuit edit began) back in the editor.
   function restore(parent) {
     const original = Serializer.fromJson(parent.json);
-    const circuit = refreshFromLibrary(original, state.items);
-    const removed = boxCount(original) - boxCount(circuit);
+    const refreshed = refreshFromLibraryWithReport(original, state.items);
+    const circuit = refreshed.circuit;
     const result = app.deserialize(Serializer.toJson(circuit));
     if (!result.ok) return false;
     const item = parent.name === null ? null : state.items.find((it) => it.name === parent.name);
     // The baseline is the stored item with the same library refresh applied, so a child edit alone is not "dirty".
     const baseJson = item ? item.circuit : parent.savedJson;
-    attach(item ? parent.name : null, baseJson ? refreshFromLibrary(Serializer.fromJson(baseJson), state.items) : null);
+    attach(item ? parent.name : null, baseJson ? refreshFromLibraryWithReport(Serializer.fromJson(baseJson), state.items).circuit : null);
     if (!item) { state.docName = parent.docName ?? null; state.label = parent.label ?? null; }
     clearSelection();
     publish();
     refresh();
     updateLabel();
-    if (removed > 0) app.setStatus(`Removed ${removed} subcircuit box(es) whose row count changed. Place the subcircuit again where it is needed.`);
+    const fixed = refreshNote(refreshed);
+    if (fixed) app.setStatus(fixed.trim());
     return true;
   }
 
@@ -387,6 +384,9 @@ export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelectio
     openCircuit, renameCircuit, deleteCircuit, insert, exportLibrary, importFile,
     // Group-into-subcircuit and other callers reuse the in-app dialog; resolves a name or null.
     groupNameProblem, publishGroup,
+    // browserApp wiring: the live parent stack, and the resolver that asks the user about conflicts.
+    setParentsProvider: (fn) => { state.parents = typeof fn === 'function' ? fn : () => []; },
+    setConflictChooser: (fn) => { state.choose = typeof fn === 'function' ? fn : null; },
     async promptName(title, message, name = '') {
       const res = await dialog.ask({ title, message, name });
       return res.action === 'save' ? res.name : null;

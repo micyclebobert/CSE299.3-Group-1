@@ -5,6 +5,7 @@ import { gateSymbol } from '../../canvas/_gateSymbols.js';
 import { paintReadout } from './_readoutPainter.js';
 import { paintPlayhead } from './_playheadPainter.js';
 import { paintCursor } from './_cursorPainter.js';
+import { paintBoxCue } from './_boxCuePainter.js';
 import { viewportOf, stickyOffsets, shiftItem, isLabelItem, isReadoutItem } from './_stickyGutters.js';
 import { paintStickyBackings } from './_stickyPainter.js';
 
@@ -120,6 +121,7 @@ export function canvasRenderer(app, canvas, ctx) {
         ctx.strokeRect(g.x, g.y, g.w, g.h);
         ctx.fillStyle = foreground; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(g.label, g.cx, g.cy, g.w - 8);
+        paintBoxCue(ctx, g);
       } else if (g.kind === 'subcircuitPin') {
         ctx.strokeStyle = g.color; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(g.x1, g.y1); ctx.lineTo(g.x2, g.y2); ctx.stroke();
       } else if (g.kind === 'rowGlow') {

@@ -7,13 +7,16 @@
 // DOM-only; `cellOf(ev)` maps a pointer event to a { column, row } grid cell.
 // =============================================================================
 
+import { gateAt } from '../../editor/hitTest.js';
+
 export function initBoxOpen(app, canvas, interaction, cellOf) {
   canvas.addEventListener('dblclick', (ev) => {
     const circuit = app.currentCircuit;
     if (!circuit || typeof app.editSubcircuit !== 'function') return;
     if (typeof app.getSelectedEntry === 'function' && app.getSelectedEntry()) return;
     const cell = cellOf(ev);
-    const hit = interaction.getSelectedGate(circuit, cell.column, cell.row);
-    if (!hit.conflict && hit.gate.subcircuit !== undefined) app.editSubcircuit(hit.gate.subcircuit);
+    // Every cell of an expanded box's span counts, not just its anchor cell.
+    const hit = gateAt(circuit, cell.column, cell.row);
+    if (hit && hit.gate.subcircuit !== undefined) app.editSubcircuit(hit.gate.subcircuit);
   });
 }

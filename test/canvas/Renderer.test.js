@@ -5,6 +5,7 @@ import { GateColumn, Gate } from '../../src/circuit/GateColumn.js';
 import { Renderer } from '../../src/canvas/Renderer.js';
 import { columnX, rowY } from '../../src/editor/_Layout.js';
 import { theme } from '../../src/ui/style/theme.js';
+import { gridGeometry as G } from '../../src/editor/gridGeometry.js';
 
 test('renderCircuit returns rows, columns, and gate descriptor array', () => {
   const colWidth = 64;
@@ -279,4 +280,55 @@ test('highlightBasis marks the rows whose bit is 1 with an accent label and band
   strictEqual(labels[1].color, theme.foreground);
   strictEqual(marked.gates.filter((g) => g.kind === 'rowGlow' && g.color === theme.accent).length, 2);
   strictEqual(plain.gates.filter((g) => g.kind === 'rowGlow').length, 0);
+});
+
+const stepBody = (n) => new Circuit({ numQubits: 2, columns: Array.from({ length: n }, () => new GateColumn({ gates: [new Gate({ name: 'H', target: 0 })] })) });
+const spanBoxCircuit = (expanded, anchor = 0, n = 3) => {
+  const columns = Array.from({ length: anchor + 1 }, () => new GateColumn({ gates: [] }));
+  columns[anchor] = new GateColumn({ gates: [new Gate({ subcircuit: 'B', target: 1, rowSpan: 2, expanded })] });
+  return new Circuit({ numQubits: 3, columns, subcircuits: { B: stepBody(n) } });
+};
+const spanBoxOf = (out) => out.gates.find((d) => d.kind === 'subcircuitBox');
+const spanOpts = { colWidth: G.colWidth, colGap: G.colGap, rowHeight: G.rowHeight, rowGap: G.rowGap, labelGutter: G.labelGutter };
+
+test('expanded box spans its covered columns with pins at the far end and a trailing extent', () => {
+  const circuit = spanBoxCircuit(true, 1);
+  const out = Renderer(circuit, theme, spanOpts);
+  const box = spanBoxOf(out);
+  const left = G.labelGutter + G.colPitch;
+  strictEqual(box.expanded, true);
+  strictEqual(box.span, 3);
+  strictEqual(box.steps, 3);
+  strictEqual(box.x, left);
+  strictEqual(box.w, 3 * G.colPitch - G.colGap);
+  strictEqual(box.stepSeparators.length, 2);
+  const rights = out.gates.filter((d) => d.kind === 'subcircuitPin' && d.side === 'right');
+  ok(rights.length > 0 && rights.every((p) => p.x1 === left + box.w));
+  strictEqual(out.columns, circuit.columns.length + 2);
+  strictEqual(out.rects.totalWidth, G.labelGutter + out.columns * G.colPitch - G.colGap);
+});
+
+test('collapsed multi-step box stays one column wide and carries a steps badge', () => {
+  const box = spanBoxOf(Renderer(spanBoxCircuit(false), theme, spanOpts));
+  strictEqual(box.w, G.colWidth);
+  strictEqual(box.span, 1);
+  strictEqual(box.steps, 3);
+  strictEqual(box.expanded, false);
+  strictEqual(box.badge, '3 steps');
+  strictEqual(box.stepSeparators.length, 0);
+  strictEqual(spanBoxOf(Renderer(spanBoxCircuit(false, 0, 1), theme, spanOpts)).badge, null);
+});
+
+test('hover, selection and conflict on any span cell mark the expanded box', () => {
+  const circuit = spanBoxCircuit(true);
+  for (let column = 0; column < 3; column++) {
+    const cell = { column, row: 2 };
+    strictEqual(spanBoxOf(Renderer(circuit, theme, { ...spanOpts, hoverCell: cell })).hovered, true);
+    strictEqual(spanBoxOf(Renderer(circuit, theme, { ...spanOpts, selectedCell: cell })).selected, true);
+    strictEqual(spanBoxOf(Renderer(circuit, theme, { ...spanOpts, conflictCells: [cell] })).conflict, true);
+  }
+  strictEqual(spanBoxOf(Renderer(circuit, theme, { ...spanOpts, hoverCell: { column: 3, row: 2 } })).hovered, false);
+  strictEqual(spanBoxOf(Renderer(circuit, theme, { ...spanOpts, hoverCell: { column: 1, row: 0 } })).hovered, false);
+  // A collapsed box is only hovered in its own column.
+  strictEqual(spanBoxOf(Renderer(spanBoxCircuit(false), theme, { ...spanOpts, hoverCell: { column: 1, row: 2 } })).hovered, false);
 });

@@ -8,7 +8,9 @@ import { trimEmptiedTail } from '../../circuit/_circuitEdits.js';
 import { Gate, GateColumn } from '../../circuit/GateColumn.js';
 import { gridGeometry } from '../../editor/gridGeometry.js';
 import { nearestFreeRows } from '../../editor/_freeRows.js';
-import { columnUsedRows, cycleControlList, moveControlList } from '../../editor/_controlEdit.js';
+import { gridExtent, widthTable } from '../../circuit/_boxLayout.js';
+import { blockedAt, blockReason } from '../../editor/_placement.js';
+import { cycleControlList, moveControlList } from '../../editor/_controlEdit.js';
 import { gateControlCount, gateNeedsTarget2, isSubcircuit, hasFixedControlCount } from '../../editor/gateCatalog.js';
 
 export const AppControllerPlacement = {
@@ -83,9 +85,8 @@ export const AppControllerPlacement = {
     const circuit = this._currentCircuit;
     const n = circuit.numQubits;
     const existing = circuit.columns[column] ?? null;
-    const usedRows = new Set();
-    if (existing) for (const g of existing.gates) for (const r of g.rows) usedRows.add(r);
-    if (usedRows.has(row)) return { circuit: null, conflict: true, reason: 'row occupied in column' };
+    const usedRows = blockedAt(circuit, column);
+    if (usedRows.has(row)) return { circuit: null, conflict: true, reason: blockReason(circuit, column, row) };
     usedRows.add(row);
     const controlsNeeded = gateControlCount(entry.name);
     const needsTarget2 = gateNeedsTarget2(entry.name);
@@ -103,7 +104,8 @@ export const AppControllerPlacement = {
       : new GateColumn({ gates: [gate] });
     while (nextColumns.length < column) nextColumns.push(new GateColumn({ gates: [] }));
     nextColumns[column] = nextColumn;
-    const nextCircuit = circuit.withColumns(nextColumns);
+    let nextCircuit;
+    try { nextCircuit = circuit.withColumns(nextColumns); } catch (err) { this._status(err.message); return { circuit: null, conflict: true, reason: err.message }; }
     this._setCircuit(nextCircuit);
     return { circuit: nextCircuit, conflict: false };
   },
@@ -127,6 +129,11 @@ export const AppControllerPlacement = {
 
   // Replaces the controls of the gate whose target is `row` in `column` with `build(gate)`.
   _editControls(column, row, build, message) {
+    // A span cell of an expanded box resolves to the box's anchor cell first.
+    const hit = this._interaction.getSelectedGate(this._currentCircuit, column, row);
+    const anchor = hit.conflict ? { column, row } : { column: hit.column, row: hit.gate.subcircuit !== undefined ? hit.gate.target : row };
+    column = anchor.column;
+    row = anchor.row;
     const check = this._gateCell(column, row);
     if (!check.ok) { this._status(check.message); return { conflict: true, reason: check.reason }; }
     const { gate } = check;
@@ -134,7 +141,7 @@ export const AppControllerPlacement = {
       this._status('Subcircuit boxes cannot have controls.');
       return { conflict: true, reason: 'subcircuit' };
     }
-    const built = build(gate, columnUsedRows(check.columnObj));
+    const built = build(gate, blockedAt(this._currentCircuit, column));
     if (built.conflict) { this._status(built.reason); return built; }
     // CNOT / CZ / Toffoli / Cu1 / SWAP need an exact control count in the simulator: polarity and moves are fine, add / remove is not.
     const entry = this.findEntry(gate.name) ?? {};
@@ -143,7 +150,9 @@ export const AppControllerPlacement = {
       return { conflict: true, reason: 'fixed-control-count' };
     }
     const next = new Gate({ name: gate.name, target: gate.target, target2: gate.target2, thetaRad: gate.thetaRad, controls: built.controls });
-    this._setCircuit(this._withColumnReplaced(column, this._rebuildColumn(check.columnObj, gate, next)));
+    let nextCircuit;
+    try { nextCircuit = this._withColumnReplaced(column, this._rebuildColumn(check.columnObj, gate, next)); } catch (err) { this._status(err.message); return { conflict: true, reason: err.message }; }
+    this._setCircuit(nextCircuit);
     this._status(message);
     this.draw();
     this.notify();
@@ -154,7 +163,7 @@ export const AppControllerPlacement = {
     return this._editControls(column, row, (gate, used) => {
       const present = gate.controls.some((c) => c.row === controlRow);
       if (!present && (used.has(controlRow) || controlRow < 0 || controlRow >= this.numQubits)) {
-        return { conflict: true, reason: `q${controlRow} is not free in column ${column}.` };
+        return { conflict: true, reason: `q${controlRow} is not free in column ${column + 1}.` };
       }
       return { controls: cycleControlList(gate.controls, controlRow) };
     }, `Updated control on row ${controlRow} at column=${column}.`);
@@ -164,7 +173,7 @@ export const AppControllerPlacement = {
     if (fromRow === toRow) return { conflict: false, noop: true };
     return this._editControls(column, row, (gate, used) => {
       if (!gate.controls.some((c) => c.row === fromRow)) return { conflict: true, reason: `No control on row ${fromRow}.` };
-      if (toRow < 0 || toRow >= this.numQubits || used.has(toRow)) return { conflict: true, reason: `q${toRow} is not free in column ${column}.` };
+      if (toRow < 0 || toRow >= this.numQubits || used.has(toRow)) return { conflict: true, reason: `q${toRow} is not free in column ${column + 1}.` };
       return { controls: moveControlList(gate.controls, fromRow, toRow) };
     }, `Moved control from row ${fromRow} to row ${toRow} at column=${column}.`);
   },
@@ -186,7 +195,7 @@ export const AppControllerPlacement = {
     if (Number.isInteger(column) && Number.isInteger(row)) this._cursor = { column, row };
     const circuit = this._currentCircuit;
     const n = circuit.numQubits;
-    if (!Number.isInteger(column) || column < 0 || column >= circuit.columns.length) {
+    if (!Number.isInteger(column) || column < 0 || column >= gridExtent(circuit.columns, widthTable(circuit.subcircuits))) {
       this._status(`Invalid selection coordinates column=${column} row=${row}.`);
       this._selectedColumn = null;
       this._selectedRow = null;
@@ -211,17 +220,17 @@ export const AppControllerPlacement = {
       this._emitChange();
       return { conflict: true, reason: result.reason };
     }
-    this._selectedColumn = column;
+    this._selectedColumn = result.column;
     this._selectedRow = row;
     this.notify();
-    return { conflict: false, gate: result.gate, column, row };
+    return { conflict: false, gate: result.gate, column: result.column, row };
   },
   moveGate(column, row, newColumn, newRow) {
     const circuit = this._currentCircuit;
     const n = circuit.numQubits;
     // The source must exist; the destination may be an empty column past the end (the canvas shows spare columns).
     for (const [c, r, isSource] of [[column, row, true], [newColumn, newRow, false]]) {
-      if (!Number.isInteger(c) || c < 0 || (isSource && c >= circuit.columns.length) || !Number.isInteger(r) || r < 0 || r >= n) {
+      if (!Number.isInteger(c) || c < 0 || (isSource && c >= gridExtent(circuit.columns, widthTable(circuit.subcircuits))) || !Number.isInteger(r) || r < 0 || r >= n) {
         this._status(`Invalid move coordinates column=${c} row=${r}.`);
         return { conflict: true, reason: 'coordinate out of range' };
       }
@@ -237,7 +246,7 @@ export const AppControllerPlacement = {
       this.notify();
     }
     this._multi = null;
-    this._selectedColumn = newColumn;
+    this._selectedColumn = result.newAnchor ?? newColumn;
     this._selectedRow = newRow;
     this.draw();
     this._emitChange();
@@ -246,7 +255,7 @@ export const AppControllerPlacement = {
   deleteGate(column, row) {
     const circuit = this._currentCircuit;
     const n = circuit.numQubits;
-    if (!Number.isInteger(column) || column < 0 || column >= circuit.columns.length || !Number.isInteger(row) || row < 0 || row >= n) {
+    if (!Number.isInteger(column) || column < 0 || column >= gridExtent(circuit.columns, widthTable(circuit.subcircuits)) || !Number.isInteger(row) || row < 0 || row >= n) {
       this._status(`Invalid delete coordinates column=${column} row=${row}.`);
       return { conflict: true, reason: 'coordinate out of range' };
     }

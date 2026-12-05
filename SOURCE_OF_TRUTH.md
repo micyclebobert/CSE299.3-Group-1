@@ -121,7 +121,7 @@ Derived from a line-by-line audit of `Strilanc/Quirk` (`src/`, $106$ files / $27
 * **Source Tree Layout:** the folder hierarchy is settled and documented in `FOLDER_STRUCTURE.md`; the layer responsibilities are:
   * **`_main.js`:** Application bootstrap and dependency wiring. The **only** file permitted to import `gates/` or discardable feature modules. It registers and seals the gate table, loads each leaf through a guarded dynamic import, and exports `browserDeps()`. `index.html` passes that bag to `browserApp(deps)` in `ui/shell/browserApp.js`.
   * **`core/` (L1 — Pure Math & State Memory):** `Complex.js`, `Matrix.js`, `StateVector.js`. Zero DOM, zero upward imports.
-  * **`circuit/` (L2 — Passive Data Model & Serialization):** `Circuit.js`, `GateColumn.js`, `_GateRegistry.js`, `Flatten.js`, `Serializer.js`, `URLCodec.js`, `_circuitEdits.js`, `_circuitGroup.js`. Imports `core/` only; **never** imports `gates/`.
+  * **`circuit/` (L2 — Passive Data Model & Serialization):** `Circuit.js`, `GateColumn.js`, `_GateRegistry.js`, `Flatten.js`, `Serializer.js`, `URLCodec.js`, `_circuitEdits.js`, `_circuitGroup.js`, `_boxLayout.js` (box widths and layout rules), `_layoutRepair.js` (conflict repairs, raw documents, legacy migration). Imports `core/` only; **never** imports `gates/`.
   * **`gates/` (Gate Definitions):** `_basis.js` (fixed gates), `_param.js` (rotations and `Cu1`), `gateInfo.js` (descriptions). Imported by `_main.js` **only**.
   * **`sim/` & `measurement/` (L3 — Execution Engine):** `_kernel.js` (bare-function hot-path operations), `_Evaluator.js`, `StepTrace.js` (with `_stepTraceApply.js` and `_stepTraceCompare.js`), `analytic.js`, `_limits.js`, and `measurement/measurement.js` (single-shot collapse and repeated-shot sampling).
   * **`algorithms/` (Canonical Quantum Algorithms):** Verified circuit builders and runners for Deutsch–Jozsa (and Bernstein–Vazirani), Grover, QFT, and Shor.
@@ -263,6 +263,10 @@ Every function mutating state-vector buffers must obey these six rules:
 
 ### 5.3 Passive Circuit Data Model & Subcircuits
 * **`Gate`:** Passive value `{ id, flatTuple, rowSpan }`—no drawer, no blurb, no click handler, no `renderType`. A subcircuit box is a `Gate` with `subcircuit` (the definition's name) and `rowSpan === definition.numQubits`; `gate.rows` lists every covered row and `GateColumn` disjointness counts all of them.
+* **Box Layout Modes (`circuit/_boxLayout.js`):** `Gate` has an `expanded` flag (boxes only; default `false`). A box's width `W` is the step count of its definition, computed against the root table (`widthTable`).
+  * **Collapsed (mini, default):** occupies one grid column. If `W > 1`, that column holds nothing else and does not lie inside an expanded box's span.
+  * **Expanded (long):** covers grid columns `c .. c+W-1` on its rows. No other gate may use those rows in columns `c+1 .. c+W-1`; other rows stay free and run in parallel. Spans may extend past the stored columns (`gridExtent`).
+  * **Validation:** `Circuit` construction (`checkLayout`) rejects any layout conflict in the root or in any definition, so an invalid placement cannot be represented.
 * **`Circuit` & `GateColumn`:** Immutable 2D grid of columns (`column 0` applied first left-to-right, corresponding to composite unitary $U = U_k \cdots U_2 U_1$) plus `numQubits` row count and pure transforms (`withRows`, `withColumnAt`, `tidy`, `isEqualTo`). Zero execution methods inside `Circuit`.
 * **`SubCircuit` Authority Model:**
   * **Nested (`circuit/` + `Serializer.js`):** Authoritative data model. `Circuit.subcircuits` is a frozen `name -> Circuit` table of every definition used at any depth; boxes refer to it by name and `Circuit` validates references, row spans and cycles at construction.
@@ -318,6 +322,7 @@ Every function mutating state-vector buffers must obey these six rules:
        "columns": [[{ "subcircuit": "Oracle", "target": 1, "rowSpan": 3 }]]
      }
      ```
+   * **Expanded boxes:** a box descriptor may carry `"expanded": true` (omitted when `false`; `version` stays `1`). Legacy files where other gates shared a wide collapsed box's column are migrated on load (`_layoutRepair.js` `migrateLegacyLayout`): the box expands and `max(W) - 1` empty spacer columns follow, reproducing the old schedule exactly.
 2. **Tier 2 — Ephemeral URL Codec:**
    * Pipes the canonical v1 JSON string through `CompressionStream("deflate-raw")` (or a zero-dependency $\sim 60$-line deflate/LZ helper in bare Node) and encodes to URL-safe Base64 (`[A-Za-z0-9-_]`), shrinking a 15-column, 5-qubit circuit to $< 150$ characters with 100% lossless round-trip fidelity.
 
@@ -339,7 +344,7 @@ Every function mutating state-vector buffers must obey these six rules:
                                      (Executes 2D Virtual Columns)
 ```
 1. **Layer 1 — Canonical 1D Flattening (`flattenCircuit(circuit) -> Instruction[]`):**
-   * Recursively inlines nested subcircuits (shifting inner rows to the box's `target`, breadcrumb `"Outer/Inner"`) in deterministic left-to-right column order with fixed key ordering for AI prompt grounding and `SHA-256` explanation caching. All gates of one top-level column share one `virtualColumn`; a column holding a box widens to the box's inner schedule length, and empty columns consume no virtual column:
+   * Recursively inlines nested subcircuits (shifting inner rows to the box's `target`, breadcrumb `"Outer/Inner"`) in deterministic left-to-right column order with fixed key ordering for AI prompt grounding and `SHA-256` explanation caching. Plain gates of one top-level column share one `virtualColumn`. A collapsed box widens its column to `W` virtual columns (instructions report the anchor column). An expanded box runs inner step `k` at grid column `c+k` (instructions report column `c+k`); covered empty columns take one step and uncovered empty columns take none. The list is stably sorted by `virtualColumn`:
      ```js
      {
        gateId: "H",

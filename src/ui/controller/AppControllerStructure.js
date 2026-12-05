@@ -10,6 +10,7 @@ import { makeStepColumnMap } from './_stepColumnMap.js';
 import { StepTrace } from '../../sim/StepTrace.js';
 import { Gate, GateColumn } from '../../circuit/GateColumn.js';
 import { sizeTier, MAX_DENSE_QUBITS } from '../../sim/_limits.js';
+import { gridExtent, widthTable } from '../../circuit/_boxLayout.js';
 
 export const AppControllerStructure = {
   resetCircuit(numQubits = 2) {
@@ -57,7 +58,8 @@ export const AppControllerStructure = {
     // Show the final state after every edit (up to 14 qubits); larger circuits wait for Simulate.
     if (circuit.numQubits <= 14) this._stepTrace.seek(this._stepTrace.scheduleLength);
     this._columnOfStep = schedule.map((exec) => exec.instructions[0].column);
-    this._stepMap = makeStepColumnMap(this._columnOfStep, circuit.columns.length);
+    // Expanded boxes may run past the last stored column: the grid (and the step map) extends to cover them.
+    this._stepMap = makeStepColumnMap(this._columnOfStep, gridExtent(circuit.columns, widthTable(circuit.subcircuits)));
     if (this._Inspector) {
       this._inspector = new this._Inspector(this._stepTrace);
     }
@@ -128,7 +130,7 @@ export const AppControllerStructure = {
     const nextColumns = circuit.columns.map((column) => {
       const nextGates = column.gates.map((gate) => {
         if (gate.subcircuit !== undefined) {
-          return new Gate({ subcircuit: gate.subcircuit, target: remap(gate.target), rowSpan: gate.rowSpan });
+          return new Gate({ subcircuit: gate.subcircuit, target: remap(gate.target), rowSpan: gate.rowSpan, expanded: gate.expanded });
         }
         const nextTarget = remap(gate.target);
         const nextTarget2 = gate.target2 !== undefined ? remap(gate.target2) : undefined;
@@ -152,17 +154,14 @@ export const AppControllerStructure = {
     return { conflict: false };
   },
 
+  // Kept for callers of the old API: deleting goes through the conflict-aware planner.
   removeColumn(column) {
-    const circuit = this._currentCircuit;
-    if (!Number.isInteger(column) || column < 0 || column >= circuit.columns.length) {
+    const extent = gridExtent(this._currentCircuit.columns, widthTable(this._currentCircuit.subcircuits));
+    if (!Number.isInteger(column) || column < 0 || column >= extent) {
       this._status(`Invalid column ${column}.`);
       return { conflict: true, reason: 'invalid-coordinate' };
     }
-    const nextColumns = circuit.columns.filter((_, i) => i !== column);
-    const nextCircuit = circuit.withColumns(nextColumns);
-    this._setCircuit(nextCircuit);
-    this._status(`Removed column ${column}.`);
-    return { conflict: false };
+    return this.deleteColumns(column, column);
   },
 
   clearCircuit() {

@@ -9,8 +9,8 @@ function setup(over = {}) {
   const rec = (name) => (...a) => { log.push([name, ...a]); return { conflict: false }; };
   const app = {
     numQubits: 2, canUndo: true, canRedo: true, currentCircuit: { columns: [1, 2, 3] },
-    simulate: rec('simulate'), reset: rec('reset'), addQubitRow: rec('addRow'), removeQubitRow: rec('removeRow'),
-    addColumn: rec('addCol'), removeColumn: rec('removeCol'), clearCircuit: rec('clear'), undo: rec('undo'), redo: rec('redo'),
+    simulate: rec('simulate'), reset: rec('reset'), insertRowAt: rec('insRow'), deleteRows: rec('delRows'),
+    insertColumnAt: rec('insCol'), deleteColumns: rec('delCols'), gridExtent: () => 3, setAllBoxesExpanded: rec('all'), hasSubcircuitBoxes: () => true, clearCircuit: rec('clear'), undo: rec('undo'), redo: rec('redo'),
     stepDebugger: rec('step'), stepPrevious: rec('prev'), playPause: rec('play'), resample: rec('resample'),
     isAtStart: () => false, isAtEnd: () => false, runToEnd: rec('end'), runToBreakpoint: rec('bp'),
     setStatus: rec('status'), ...over,
@@ -36,18 +36,42 @@ test('ids are unique and every command has title and category', () => {
   for (const c of reg.list()) { ok(c.title && c.category, c.id); }
 });
 
-test('toolbar commands run app actions then refresh', () => {
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test('toolbar commands run app actions then refresh once settled', async () => {
   const { reg, log } = setup();
   reg.run('circuit.simulate');
+  reg.run('circuit.addRow');
   reg.run('circuit.removeRow');
+  reg.run('circuit.addColumn');
   reg.run('circuit.removeColumn');
-  deepStrictEqual(log.map((l) => l[0]), ['simulate', 'refresh', 'removeRow', 'refresh', 'removeCol', 'refresh']);
-  deepStrictEqual(log[2], ['removeRow', 1]);
-  deepStrictEqual(log[4], ['removeCol', 2]);
+  await flush();
+  deepStrictEqual(log.filter((l) => l[0] !== 'refresh'), [['simulate'], ['insRow', 2], ['delRows', 1, 1], ['insCol', 3], ['delCols', 2, 2]]);
+  strictEqual(log.filter((l) => l[0] === 'refresh').length, 5);
+});
+
+test('add / remove column work on the grid extent, which can exceed the stored columns', async () => {
+  const { reg, log } = setup({ gridExtent: () => 7 });
+  reg.run('circuit.addColumn');
+  reg.run('circuit.removeColumn');
+  await flush();
+  deepStrictEqual(log.filter((l) => l[0] !== 'refresh'), [['insCol', 7], ['delCols', 6, 6]]);
+});
+
+test('expand all / collapse all go through the controller and need sub-circuits', async () => {
+  const { reg, log, app } = setup();
+  reg.run('circuit.expandAll');
+  reg.run('circuit.collapseAll');
+  await flush();
+  deepStrictEqual(log.filter((l) => l[0] === 'all'), [['all', true], ['all', false]]);
+  strictEqual(reg.get ? reg.get('circuit.expandAll').title : 'Expand All Sub-circuits', 'Expand All Sub-circuits');
+  app.hasSubcircuitBoxes = () => false;
+  strictEqual(reg.isEnabled('circuit.expandAll'), false);
+  strictEqual(reg.isEnabled('circuit.collapseAll'), false);
 });
 
 test('removing the last row or an absent column only reports status', () => {
-  const { reg, log } = setup({ numQubits: 1, currentCircuit: { columns: [] } });
+  const { reg, log } = setup({ numQubits: 1, gridExtent: () => 0 });
   reg.run('circuit.removeRow');
   reg.run('circuit.removeColumn');
   deepStrictEqual(log.map((l) => l[0]), ['status', 'status']);

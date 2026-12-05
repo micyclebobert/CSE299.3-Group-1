@@ -140,17 +140,17 @@ test('groupSelection replaces a rectangle with a named box and refuses bad group
 test('positional row and column edits', () => {
   const app = buildApp(3);
   seed(app);
-  strictEqual(app.insertQubitRowAt(1).conflict, false);
+  strictEqual(app.insertRowAt(1).conflict, false);
   strictEqual(app.numQubits, 4);
   deepStrictEqual(names(app), ['H@0,X@3', 'Z@2']);
   deepStrictEqual(app.getSelection().rows, [1]);
-  strictEqual(app.removeQubitRowAt(0).conflict, true, 'row 0 holds H');
-  strictEqual(app.removeQubitRowAt(1).conflict, false);
+  strictEqual(app.deleteRows(0).conflict, true, 'row 0 holds H (no resolver: restricted)');
+  strictEqual(app.deleteRows(1).conflict, false);
   deepStrictEqual(names(app), ['H@0,X@2', 'Z@1']);
-  strictEqual(app.insertColumnAtIndex(1).conflict, false);
+  strictEqual(app.insertColumnAt(1).conflict, false);
   deepStrictEqual(names(app), ['H@0,X@2', '', 'Z@1']);
-  strictEqual(app.insertColumnAtIndex(9).conflict, true);
-  strictEqual(app.insertQubitRowAt(99).conflict, true);
+  strictEqual(app.insertColumnAt(-1).conflict, true);
+  strictEqual(app.insertRowAt(99).conflict, true);
 });
 
 test('replacementCandidates lists same-arity gates and replaceGateWith swaps one', () => {

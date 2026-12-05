@@ -10,14 +10,20 @@ import { Circuit } from '../circuit/Circuit.js';
 import { GateColumn } from '../circuit/GateColumn.js';
 import { shiftGate } from '../circuit/_circuitEdits.js';
 import { subcircuitClosure } from '../circuit/_circuitGroup.js';
+import { blockedRows, boxSpan, isWideCollapsed, widthTable } from '../circuit/_boxLayout.js';
 
-// A gate is picked when its target cell (any covered cell for a box) is selected.
+// A gate is picked when its target cell (any covered cell for a box, in any column of an
+// expanded box's span) is selected.
 export function gatesInSelection(circuit, selection) {
+  const widthOf = widthTable(circuit.subcircuits);
   const out = [];
   circuit.columns.forEach((column, c) => {
     for (const gate of column.gates) {
       const anchors = gate.subcircuit !== undefined ? gate.rows : [gate.target];
-      if (anchors.some((r) => selection.contains(c, r))) out.push({ column: c, gate });
+      const span = boxSpan(gate, widthOf);
+      let hit = false;
+      for (let k = 0; k < span && !hit; k++) hit = anchors.some((r) => selection.contains(c + k, r));
+      if (hit) out.push({ column: c, gate });
     }
   });
   return out;
@@ -28,7 +34,8 @@ export function copySelection(circuit, selection) {
   const picked = gatesInSelection(circuit, selection);
   if (picked.length === 0) return null;
   const column0 = Math.min(...picked.map((x) => x.column));
-  const column1 = Math.max(...picked.map((x) => x.column));
+  const widthOf = widthTable(circuit.subcircuits);
+  const column1 = Math.max(...picked.map((x) => x.column + boxSpan(x.gate, widthOf) - 1));
   const row0 = Math.min(...picked.flatMap((x) => x.gate.rows));
   const row1 = Math.max(...picked.flatMap((x) => x.gate.rows));
   const columns = [];
@@ -51,7 +58,8 @@ export function deleteSelection(circuit, selection) {
 }
 
 // Clip column i always lands at column + i. insert: true forces fresh columns; otherwise a
-// clip column merges into the existing one when its rows are free there. Throws when it cannot fit.
+// clip column merges into the existing one when its rows are free there (spans and collapsed
+// multi-step boxes included). Throws, with a plain reason, when the result cannot be laid out.
 export function pasteClip(circuit, clip, column, row, { insert = false } = {}) {
   if (!clip) throw new Error('Clipboard is empty');
   if (!Number.isInteger(column) || column < 0 || !Number.isInteger(row) || row < 0) throw new RangeError('Invalid paste position');
@@ -67,8 +75,10 @@ export function pasteClip(circuit, clip, column, row, { insert = false } = {}) {
     const shifted = gates.map((g) => shiftGate(g, row));
     while (columns.length < at) columns.push(new GateColumn({ gates: [] }));
     const existing = columns[at];
-    const used = new Set(existing ? existing.gates.flatMap((g) => g.rows) : []);
-    const fits = !insert && existing && shifted.every((g) => g.rows.every((r) => !used.has(r)));
+    const widthOf = widthTable(table);
+    const used = blockedRows(columns, widthOf, at, circuit.numQubits);
+    const wideClash = shifted.some((g) => isWideCollapsed(g, widthOf)) && (used.size > 0 || shifted.length > 1);
+    const fits = !insert && existing && !wideClash && shifted.every((g) => g.rows.every((r) => !used.has(r)));
     if (fits) columns[at] = new GateColumn({ gates: [...existing.gates, ...shifted] });
     else columns.splice(at, 0, new GateColumn({ gates: shifted }));
   });

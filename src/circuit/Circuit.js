@@ -17,6 +17,7 @@
 // =============================================================================
 
 import { GateColumn } from './GateColumn.js';
+import { widthTable, layoutConflicts, describeConflict } from './_boxLayout.js';
 
 function checkSubcircuits(numQubits, columns, table, where) {
   for (const column of columns) {
@@ -38,6 +39,26 @@ function checkSubcircuits(numQubits, columns, table, where) {
         throw new Error(`${where}: subcircuit '${gate.subcircuit}' at row ${gate.target} runs past the last qubit row`);
       }
     }
+  }
+}
+
+// Box placement (spans, exclusive columns) of the root and every definition, all measured with the
+// root table: a definition that grew elsewhere can make an unchanged layout invalid.
+function checkLayout(columns, table) {
+  const widthOf = widthTable(table);
+  const scopes = [['Circuit', columns], ...Object.keys(table).map((name) => [`subcircuit '${name}'`, table[name].columns])];
+  for (const [where, cols] of scopes) {
+    if (where !== 'Circuit') {
+      for (const column of cols) {
+        for (const gate of column.gates) {
+          if (gate.subcircuit !== undefined && table[gate.subcircuit] && table[gate.subcircuit].numQubits !== gate.rowSpan) {
+            throw new Error(`${where}: subcircuit '${gate.subcircuit}' spans ${gate.rowSpan} rows but is defined with ${table[gate.subcircuit].numQubits}`);
+          }
+        }
+      }
+    }
+    const conflicts = layoutConflicts(cols, widthOf);
+    if (conflicts.length > 0) throw new Error(`${where}: layout conflict: ${describeConflict(conflicts[0], widthOf)}`);
   }
 }
 
@@ -105,6 +126,7 @@ export class Circuit {
     this._subcircuits = Object.freeze(table);
     checkSubcircuits(numQubits, this._columns, this._subcircuits, 'Circuit');
     checkNoCycles(this._subcircuits);
+    checkLayout(this._columns, this._subcircuits);
     Object.freeze(this);
   }
 

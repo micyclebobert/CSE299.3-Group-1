@@ -29,20 +29,24 @@ export function registerAppCommands(registry, deps) {
   add('palette.open', 'Show All Commands', 'View', () => { palette.open(); }, { keybinding: ['Ctrl+Shift+P', 'F1'], scope: 'global' });
 
   add('circuit.simulate', 'Simulate', 'Circuit', () => { app.simulate(); refresh(); }, { buttonId: 'btn-simulate', bind: true, keybinding: 'Ctrl+Enter' });
-  add('circuit.addRow', 'Add Qubit Row', 'Circuit', () => { const r = app.addQubitRow(); if (!r.conflict) refresh(); }, { buttonId: 'btn-add-row', bind: true });
+  // Structural edits may need a decision (a dialog): refresh once the result has settled.
+  const settle = (result) => { Promise.resolve(result).then(refresh); };
+  const gridColumns = () => (typeof app.gridExtent === 'function' ? app.gridExtent() : (app.currentCircuit ? app.currentCircuit.columns.length : 0));
+  add('circuit.addRow', 'Add Qubit Row', 'Circuit', () => { settle(app.insertRowAt(app.numQubits)); }, { buttonId: 'btn-add-row', bind: true });
   add('circuit.removeRow', 'Remove Last Qubit Row', 'Circuit', () => {
     const n = app.numQubits;
     if (n <= 1) { app.setStatus('Cannot remove the last qubit row.'); return; }
-    const r = app.removeQubitRow(n - 1);
-    if (!r.conflict) refresh();
+    settle(app.deleteRows(n - 1, n - 1));
   }, { buttonId: 'btn-remove-row', bind: true });
-  add('circuit.addColumn', 'Add Column', 'Circuit', () => { app.addColumn(); refresh(); }, { buttonId: 'btn-add-col', bind: true });
+  add('circuit.addColumn', 'Add Column', 'Circuit', () => { settle(app.insertColumnAt(gridColumns())); }, { buttonId: 'btn-add-col', bind: true });
   add('circuit.removeColumn', 'Remove Last Column', 'Circuit', () => {
-    const cols = app.currentCircuit ? app.currentCircuit.columns.length : 0;
+    const cols = gridColumns();
     if (cols <= 0) { app.setStatus('No columns to remove.'); return; }
-    const r = app.removeColumn(cols - 1);
-    if (!r.conflict) refresh();
+    settle(app.deleteColumns(cols - 1, cols - 1));
   }, { buttonId: 'btn-remove-col', bind: true });
+  const hasBoxes = () => app.hasSubcircuitBoxes?.() !== false;
+  add('circuit.expandAll', 'Expand All Sub-circuits', 'Circuit', () => { settle(app.setAllBoxesExpanded(true)); }, { when: hasBoxes });
+  add('circuit.collapseAll', 'Collapse All Sub-circuits', 'Circuit', () => { settle(app.setAllBoxesExpanded(false)); }, { when: hasBoxes });
   add('circuit.clear', 'Clear Circuit', 'Circuit', () => { app.clearCircuit(); refresh(); }, { buttonId: 'btn-clear', bind: true });
   add('circuit.new', 'New Circuit', 'File', () => { library().newCircuit(); }, { buttonId: 'btn-new-circuit', bind: true });
   // The in-app name prompt can already be showing (a second Ctrl+S must not stack another one).

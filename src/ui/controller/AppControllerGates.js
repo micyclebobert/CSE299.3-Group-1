@@ -7,6 +7,7 @@
 import { Serializer } from '../../circuit/Serializer.js';
 import { assertRegisteredGates } from '../../circuit/_GateRegistry.js';
 import { Gate, GateColumn } from '../../circuit/GateColumn.js';
+import { gateAtCell, widthTable } from '../../circuit/_boxLayout.js';
 import { findGate, isParameterized, gateParameterBounds } from '../../editor/gateCatalog.js';
 
 export const AppControllerGates = {
@@ -71,7 +72,9 @@ export const AppControllerGates = {
     if (!columnObj) {
       return { ok: false, reason: 'invalid-coordinate', message: `No column at column=${column}.` };
     }
-    const gate = columnObj.gates.find((g) => g.target === row);
+    // A box is found from any row or span cell it covers (it has nothing editable here).
+    const hit = gateAtCell(circuit.columns, widthTable(circuit.subcircuits), column, row);
+    const gate = hit ? hit.gate : undefined;
     if (!gate) {
       return { ok: false, reason: 'invalid-coordinate', message: `No gate at column=${column} row=${row}.` };
     }

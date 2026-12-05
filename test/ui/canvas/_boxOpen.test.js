@@ -40,3 +40,17 @@ test('an armed palette entry suppresses the open, so a double-click never opens 
   dbl({ column: 0, row: 1 });
   deepStrictEqual(calls, []);
 });
+
+test('double-clicking a span cell of an expanded box opens it, including past the stored columns', () => {
+  const three = new Circuit({ numQubits: 2, columns: [0, 1, 2].map(() => new GateColumn({ gates: [new Gate({ name: 'H', target: 0 })] })) });
+  const wide = new Circuit({
+    numQubits: 3,
+    columns: [new GateColumn({ gates: [new Gate({ subcircuit: 'Tri', target: 1, rowSpan: 2, expanded: true })] })],
+    subcircuits: { Tri: three },
+  });
+  const { calls, dbl } = setup({ currentCircuit: wide });
+  dbl({ column: 2, row: 2 });
+  dbl({ column: 1, row: 1 });
+  dbl({ column: 2, row: 0 });
+  deepStrictEqual(calls, ['Tri', 'Tri']);
+});
