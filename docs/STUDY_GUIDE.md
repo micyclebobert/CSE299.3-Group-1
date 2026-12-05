@@ -1767,4 +1767,963 @@ Before claiming `algorithms/` is understood: run `npm run test:algorithms` (and 
 
 ---
 
-*End of guide. Keep this file with the repo; it is intended to be handed to another agent as the single starting document for understanding SimQC.*
+## 16. Module Deep Dive #6 — `src/gates/` (Gate Catalog, imported by `_main.js` only)
+
+**Position in stack:** A content layer above `core/`. Defines gate matrices as flat 8-tuples (fixed gates) and pure functions `thetaRad → flatTuple` (parameterized gates). **Imported exclusively by `_main.js`** — nothing else may import `gates/`. Gate implementations are injected into `circuit/_GateRegistry.js` to break the `circuit/` → `gates/` dependency cycle.
+
+**Files (3):**
+- `src/gates/_basis.js` (163 lines) — fixed single-qubit gates (I, X, Y, Z, H, S, T) as flat 8-tuples + matrix forms + unitarity validation
+- `src/gates/_param.js` (80 lines) — parameterized rotation gates (Rx, Ry, Rz, Cu1) as `thetaRad → flatTuple`
+- `src/gates/gateInfo.js` (153 lines) — display metadata (names, descriptions, Bloch actions, matrix kinds) for UI and AI leaves
+
+### 16.1 Module mission
+
+`gates/` answers: *What are the primitive quantum gates, and how are they represented for the hot-path kernel?*
+
+It is the **gate content layer**. It does not execute anything — it only defines gate data. The actual execution happens in `sim/_kernel.js` which consumes the flat tuples produced here.
+
+**Key invariants:**
+- Every single-qubit gate is a flat `number[8]` / `Float64Array(8)`: `[g00re, g00im, g01re, g01im, g10re, g10im, g11re, g11im]`.
+- Fixed gates (I, X, Y, Z, H, S, T) are defined as literal flat tuples.
+- Parameterized gates (Rx, Ry, Rz, Cu1) are pure functions `thetaRad → number[8]`.
+- Unitarity `||G†G − I||_F < 1e-12` is validated at definition time using `core/Matrix.js`.
+- Multi-qubit gates (CNOT, CZ, SWAP, Toffoli) are **not** defined here as flat tuples — they are dispatched by `gateId` in `sim/_Evaluator.js` and `sim/_stepTraceApply.js` via dedicated index-permutation kernels.
+
+### 16.2 File-by-file breakdown
+
+#### `src/gates/_basis.js` — fixed single-qubit gates (163 lines)
+
+Defines I, X, Y, Z, H, S, T as both flat 8-tuples (kernel form) and `Matrix` objects (definition-time form).
+
+**Flat tuples** (lines 27–46): each is a literal `number[8]`:
+| Gate | Tuple | Matrix |
+|------|-------|--------|
+| `I` | `[1,0, 0,0, 0,0, 1,0]` | `[[1,0],[0,1]]` |
+| `X` | `[0,0, 1,0, 1,0, 0,0]` | `[[0,1],[1,0]]` |
+| `Y` | `[0,0, 0,-1, 0,1, 0,0]` | `[[0,-i],[i,0]]` |
+| `Z` | `[1,0, 0,0, 0,0, -1,0]` | `[[1,0],[0,-1]]` |
+| `H` | `[invSqrt2,0, invSqrt2,0, invSqrt2,0, -invSqrt2,0]` | `1/√2 [[1,1],[1,-1]]` |
+| `S` | `[1,0, 0,0, 0,0, 0,1]` | `[[1,0],[0,i]]` |
+| `T` | `[1,0, 0,0, 0,0, invSqrt2,invSqrt2]` | `[[1,0],[0,e^(iπ/4)]]` |
+
+**Matrix forms** (lines 52–92): each gate also exists as a `core/Matrix` of `Complex` values, used **only** for unitarity validation at definition time.
+
+**`matrixToFloat8(matrix)`** (lines 109–120): flattens a `Matrix` of `Complex` into an interleaved `Float64Array` of `[re, im]` pairs in row-major order. This is the bridge from definition-time `Matrix` form to runtime flat-tuple form.
+
+**`assertUnitaryMatrices(matrices)`** (lines 136–144): validates every gate matrix is unitary via `Matrix.isUnitary()`. Called at module load time (line 144) on all 7 fixed gates — if any gate is not unitary, the module throws immediately, failing fast.
+
+**Line-level lens:** Lines 27–46 are the canonical flat-tuple representations. The tuple order is `[m00re, m00im, m01re, m01im, m10re, m10im, m11re, m11im]` — interleaved real/imaginary pairs in row-major order. This matches exactly what `sim/_kernel.js` `apply1QubitOp` unpacks (lines 22–29).
+
+#### `src/gates/_param.js` — parameterized rotation gates (80 lines)
+
+Defines Rx, Ry, Rz, Cu1 as pure functions `thetaRad → number[8]`.
+
+| Function | Lines | Formula |
+|----------|-------|---------|
+| `assertTheta(name, theta)` | 24–31 | Validates `theta` is a finite number |
+| `Rx(theta)` | 33–38 | `[[cos(θ/2), -i·sin(θ/2)], [-i·sin(θ/2), cos(θ/2)]]` |
+| `Ry(theta)` | 46–51 | `[[cos(θ/2), -sin(θ/2)], [sin(θ/2), cos(θ/2)]]` |
+| `Rz(theta)` | 59–64 | `[[e^(−iθ/2), 0], [0, e^(iθ/2)]]` |
+| `Cu1(theta)` | 74–79 | `diag(1, 1, 1, e^(iθ))` on (control, target) |
+
+**Line-level lens:**
+- `Rx` (lines 35–37): `c = cos(θ/2)`, `s = sin(θ/2)`. Tuple `[c, 0, 0, -s, 0, -s, c, 0]`. The `-s` appears at positions 3 (`g01im`) and 5 (`g10im`) — imaginary off-diagonal elements.
+- `Ry` (lines 48–50): All-real rotation. Tuple `[c, 0, -s, 0, s, 0, c, 0]`. `-s` at `g01re`, `+s` at `g10re`.
+- `Rz` (lines 61–63): Diagonal phase gate. Tuple `[c, -s, 0, 0, 0, 0, c, s]`. `e^(−iθ/2) = c − is` at position 0, `e^(iθ/2) = c + is` at position 7.
+- `Cu1` (lines 76–79): Controlled phase. Tuple `[1, 0, 0, 0, 0, 0, c, s]`. Only `g11` is non-trivial (`e^(iθ) = c + is`). Applied as a single-qubit phase gate on the target with a control mask — only the `|11⟩` component gets phased, so control and target are interchangeable.
+
+**Key insight:** `Cu1(θ)` is interesting because it's a two-qubit gate but represented as a single-qubit flat tuple applied with a control mask. `sim/_kernel.js` `apply1QubitOp` applies the tuple to the target row only when `(i0 & controlMask) === controlMask`, so only pairs where the control qubit is `|1⟩` get the phase — this correctly implements `diag(1,1,1,e^(iθ))`.
+
+#### `src/gates/gateInfo.js` — display metadata (153 lines)
+
+Frozen display metadata for every registered gate. Pure data — no formatting, no DOM. Injected into UI and AI leaves through `_main.js`.
+
+**Structure** (lines 34–140): `TABLE` maps gate name → `{ name, fullName, family, summary, detail, onZero, onOne, bloch, matrix }`.
+
+| Field | Purpose |
+|-------|---------|
+| `fullName` | Human-readable name (e.g., "Hadamard") |
+| `family` | `'single'`, `'phase'`, `'rotation'`, `'multi'` |
+| `summary` | One-line description |
+| `detail` | Multi-sentence explanation |
+| `onZero` / `onOne` | Effect on `|0⟩` and `|1⟩` basis states |
+| `bloch` | `{ axis: 'x'\|'y'\|'z'\|'x+z', angleRad }` or null for multi-qubit gates |
+| `matrix` | `{ kind: 'fixed', entries }` or `{ kind: 'param', entries(theta) }` or `{ kind: 'text', text }` |
+
+**Helper functions** (lines 21–28):
+- `tupleToEntries(tuple)`: converts flat 8-tuple to `[[{re,im},{re,im}],[{re,im},{re,im}]]` 2×2 entry form
+- `fixed(tuple)`: wraps as `{ kind: 'fixed', entries }`, frozen
+- `param(build)`: wraps as `{ kind: 'param', entries: (theta) => ... }`, frozen
+- `text(value)`: wraps as `{ kind: 'text', text }` for multi-qubit gates described in words
+
+**Exports** (lines 142–153):
+- `gateInfo`: frozen TABLE object
+- `getGateInfo(name)`: lookup, returns null if unknown
+- `gateDescriptions()`: name → one-line summary map (shape accepted by `ai/` leaf)
+
+### 16.3 How `gates/` connects to other modules
+
+**Imports (what `gates/` pulls in):**
+| File | Imports | From |
+|------|---------|------|
+| `_basis.js` | `Complex`, `Matrix` | `core/` |
+| `_param.js` | none | (pure functions) |
+| `gateInfo.js` | `I, X, Y, Z, H, S, T`, `Cu1, Rx, Ry, Rz` | `./_basis.js`, `./_param.js` |
+
+**`gates/` imports `core/` only** (`_basis.js` needs `Complex` and `Matrix` for definition-time matrix forms). Never `circuit/`, `sim/`, leaves, or UI.
+
+**Imported by (who pulls `gates/` in):**
+| Module | What it uses |
+|--------|--------------|
+| `_main.js` | `_basis.js` (fixed tuples), `_param.js` (rotation builders), `gateInfo.js` (metadata) — registers into `_GateRegistry` |
+
+**`gates/` is imported exclusively by `_main.js`.** This is the single import edge from `gates/` into the application, enforced by CONVENTIONS.md §3 rule 2.
+
+### 16.4 The `gates/` → `circuit/` → `sim/` handoff
+
+```
+gates/_basis.js    flat tuples [I, X, Y, Z, H, S, T]
+gates/_param.js    pure functions [Rx, Ry, Rz, Cu1]
+        │
+        ▼
+   _main.js  registerFixedGate(name, tuple)
+             registerParameterizedGate(name, fn)
+             seal()
+        │
+        ▼
+   circuit/_GateRegistry.js   getGate(name, theta) → flat tuple
+        │
+        ▼
+   sim/_Evaluator.js  dispatches gateId to Kernel.apply1QubitOp
+   sim/_stepTraceApply.js  same dispatch for StepTrace
+```
+
+### 16.5 Design decisions & rationale (concise)
+
+1. **Flat 8-tuples, not `Matrix` objects, at runtime** — `Matrix` objects have per-element `Complex` object overhead (~40–56 bytes/amplitude vs 16). Flat tuples let `sim/_kernel.js` unpack 8 scalars once and run the unrolled 2×2 update with zero allocation.
+2. **Unitarity validated at definition time** — `assertUnitaryMatrices()` throws at module load if any gate matrix is not unitary. This catches authoring bugs before any circuit is ever simulated.
+3. **`Cu1` as single-qubit tuple + control mask** — A two-qubit gate represented as a single-qubit phase applied conditionally. This avoids needing a 4×4 matrix kernel; `apply1QubitOp` with `controlMask` handles it correctly.
+4. **`gateInfo.js` separates content from UI** — The UI formats kets and Bloch vectors; `gateInfo` only provides raw data (numbers, strings, axis/angle). This keeps `gates/` DOM-free.
+5. **No default exports, no barrel files** — Each file exports named symbols matching its purpose; `_main.js` imports concrete files directly.
+
+### 16.6 Line-level guided tour (what to read, in order)
+
+1. **`_basis.js:27–46`** — Flat tuples for all 7 fixed gates. Study the tuple order `[re00, im00, re01, im01, re10, im10, re11, im11]`.
+2. **`_basis.js:109–120`** — `matrixToFloat8()`. The bridge from `Complex` `Matrix` to flat `Float64Array`.
+3. **`_basis.js:136–144`** — `assertUnitaryMatrices()`. Fail-fast unitarity validation at module load.
+4. **`_param.js:33–38`** — `Rx()`. Compare the tuple `[c, 0, 0, -s, 0, -s, c, 0]` to the formula.
+5. **`_param.js:59–64`** — `Rz()`. Diagonal phase gate; only positions 0 and 7 are non-trivial.
+6. **`_param.js:74–79`** — `Cu1()`. Controlled phase as single-qubit tuple + control mask.
+7. **`gateInfo.js:34–140`** — The TABLE. See how each gate's `bloch`, `matrix`, `onZero`, `onOne` fields are populated.
+8. **`gateInfo.js:21–28`** — `tupleToEntries`, `fixed`, `param`, `text`. The matrix-kind wrapper functions.
+
+### 16.7 Verification
+
+| Target | Command | What a pass means |
+|--------|---------|-------------------|
+| Gates | `npm run test:gates` | `_basis`, `_param`, `gateInfo` tests pass |
+| Full suite | `npm test` | Everything passes |
+
+Test files:
+- `test/gates/_basis.test.js`
+- `test/gates/_param.test.js`
+- `test/gates/gateInfo.test.js`
+
+Before claiming `gates/` is understood: run `npm run test:gates`, confirm `git status`/`git diff` show only intended changes.
+
+### 16.8 Common pitfalls / gotchas
+
+- **`gates/` files use underscore prefix** (`_basis.js`, `_param.js`) — this is the actual naming convention in the codebase, not `basis.js`/`param.js`.
+- **Multi-qubit gates are NOT in `gates/`** — CNOT, CZ, SWAP, Toffoli are dispatched by `gateId` in `sim/_kernel.js` via dedicated kernels (`applyCnot`, `applyCz`, `applySwap`, `applyToffoli`), not via flat tuples from `_GateRegistry`.
+- **`Cu1` is the exception** — it's a two-qubit effect implemented as a single-qubit tuple with a control mask in `apply1QubitOp`.
+- **Unitarity validation happens at module load** — if you modify a gate matrix and break unitarity, `_basis.js` will throw when imported, before any circuit runs.
+
+---
+
+## 17. Module Deep Dive #7 — `src/state/` (Undo/Redo History)
+
+**Position in stack:** A consumer of `circuit/`. Stores immutable `Circuit` object references in a linear undo/redo stack. **Imports `circuit/` only.**
+
+**Files (1):**
+- `src/state/History.js` (65 lines) — `History` class with `push`, `undo`, `redo`, `current`, `canUndo`, `canRedo`, `size`, `clear`, `reaches`
+
+### 17.1 Module mission
+
+`state/` answers: *How does SimQC support undo/redo over circuit edits?*
+
+It is the **history layer**: a linear stack of immutable `Circuit` references. Because `Circuit` is deeply immutable (frozen `GateColumn`s containing frozen `Gate`s), storing references is safe — no circuit can be mutated after being pushed.
+
+### 17.2 File-by-file breakdown
+
+#### `src/state/History.js` (65 lines)
+
+**`History` class** (lines 10–65):
+
+| Member | Lines | Purpose |
+|--------|-------|---------|
+| `constructor()` | 11–14 | Initializes `_stack = []`, `_index = -1` (empty history) |
+| `push(circuit)` | 16–25 | Adds a new circuit. If the current top is `isEqualTo` the new circuit, skips (no duplicates). Truncates any forward history (redo stack) before pushing. |
+| `reaches(circuit)` | 28–33 | Returns true if `circuit` (by reference or `isEqualTo`) exists at or before the current index — used to check if we're still on the undo path. |
+| `undo()` | 35–38 | Decrements `_index`, returns the previous `Circuit`, or `null` if already at the start (`_index <= 0`). |
+| `redo()` | 40–43 | Increments `_index`, returns the next `Circuit`, or `null` if already at the end. |
+| `current()` | 45–47 | Returns the `Circuit` at `_index`, or `null` if empty. |
+| `canUndo()` | 49–51 | `true` when `_index > 0`. |
+| `canRedo()` | 53–55 | `true` when `_index < _stack.length - 1`. |
+| `size()` | 57–59 | Returns `_stack.length`. |
+| `clear()` | 61–64 | Resets `_stack = []`, `_index = -1`. |
+
+**Key design points:**
+- **Immutable references only** — `push` stores the `Circuit` object reference. Since `Circuit` is frozen (`Object.freeze(this)` in `Circuit.js:49`), no caller can mutate it later.
+- **`isEqualTo` dedup** (line 21): if the new circuit is structurally equal to the current top, it's not pushed. This prevents redundant history entries when a user makes a no-op edit.
+- **Forward truncation** (line 22): `this._stack = this._stack.slice(0, this._index + 1)` discards any redo history when a new edit is pushed — standard linear undo/redo semantics.
+- **`_index = -1` means empty** — `current()` returns `null`, `canUndo()`/`canRedo()` return `false`.
+
+### 17.3 How `state/` connects to other modules
+
+**Imports:** `Circuit` from `circuit/Circuit.js` only. Uses `Circuit.isEqualTo()` for dedup and `reaches`.
+
+**Imported by:** `_main.js` (line 43: `const history = new History()`), UI controllers for undo/redo actions.
+
+**Dependency direction:** `circuit/` → `state/` → UI. `state/` is a thin consumer of `circuit/`.
+
+### 17.4 Verification
+
+| Target | Command | What a pass means |
+|--------|---------|-------------------|
+| State | `npm run test:state` | `History` tests pass |
+| Full suite | `npm test` | Everything passes |
+
+Test file: `test/state/History.test.js`
+
+---
+
+## 18. Module Deep Dive #8 — `src/canvas/`, `src/editor/`, `src/ui/` (IDE Shell, browser/DOM)
+
+**Position in stack:** The top layer — the visual IDE. Browser-only (DOM-dependent). **Imports nothing from engine layers** — it's consumed by `_main.js`, not the other way around. Pure sub-modules (`_Layout.js`, `gridGeometry.js`) are Node-testable without DOM.
+
+**Key files:**
+
+| Folder | Key Files | Purpose |
+|--------|-----------|---------|
+| `canvas/` | `Renderer.js` (399 lines), `gateFamily.js`, `_gateSymbols.js`, `basisBitFlags.js`, `cursorItems.js`, `selectionItems.js`, `readoutItems.js`, `playheadItems.js`, `rulerItems.js`, `ribbonItems.js` | Pure paint-item generation — converts circuit + state into drawable "gate items" (kind, x, y, w, h, color, etc.) |
+| `editor/` | `_Layout.js` (49 lines), `gridGeometry.js` (56 lines), `Interaction.js` (387 lines), `gateCatalog.js` (139 lines), `Selection.js`, `hitTest.js`, `rewireGate.js`, `_freeRows.js`, `_clipboard.js`, `subcircuitLibrary.js` | Coordinate math, drag-and-drop state machine, gate catalog, selection |
+| `ui/` | `shell/`, `panel/`, `analysis/`, `learn/`, `commands/` | DOM components, panels, controllers, AI UI, analysis views |
+
+**`canvas/` is DOM-free** — `Renderer.js` returns plain data objects (`{ kind, x, y, w, h, color, ... }`), not DOM elements. A separate browser layer renders these items to canvas/SVG.
+
+### 18.1 `canvas/Renderer.js` — pure paint-item generator (399 lines)
+
+**`Renderer(circuit, theme, options)`** (lines 25–358): A pure function that takes a `Circuit`, theme, and view options, and returns `{ gates: GateItem[], rows, columns, rects }`.
+
+Each gate item is a plain object with a `kind` (`'gate'`, `'controlDot'`, `'controlLine'`, `'targetCircle'`, `'czPhase'`, `'swapCross'`, `'swapLine'`, `'rowLine'`, `'rowSeparator'`, `'label'`, `'inputLabel'`, `'rowGlow'`, `'highlight'`, `'selection'`, `'subcircuitBox'`, `'subcircuitPin'`, `'cursor'`, `'rubberBand'`, `'playhead'`, `'ruler'`, `'readout'`, `'emptyHint'`) and rendering properties.
+
+**Key sections:**
+- Lines 77–124: Row labels (`q0`, `q1`, ...) and input labels (`|0⟩`) for each qubit row
+- Lines 126–134: Row separators and column separator lines
+- Lines 136–152: Row glow from entropy/purity values (entanglement highlighting)
+- Lines 155–160: Row lines (horizontal lines for each qubit)
+- Lines 165–317: Gate boxes per column, with control dots, target circles, swap crosses, subcircuit boxes
+- Lines 319–337: Cursor, readout gutter, ribbon, playhead, ruler, empty hint
+- Lines 363–398: `emitSubcircuitBox()` — draws a subcircuit as a box with pins on left/right
+
+**Line-level lens:** Lines 180–199 handle selection/hover/conflict styling — conflict fills with `theme.danger`, selected uses `theme.focus`, hovered uses `theme.accent`. Lines 230–255 draw control dots and lines for controlled gates. Lines 284–315 draw SWAP crosses (two diagonal lines forming an X).
+
+### 18.2 `editor/gridGeometry.js` — pixel geometry constants (56 lines)
+
+Single source of truth for grid pixel dimensions:
+- `colWidth = 64`, `colGap = 16` → `colPitch = 80`
+- `rowHeight = 40`, `rowGap = 8` → `rowPitch = 48`
+- `labelGutter = 64`, `readoutGutter = 156`, `minColumns = 8`
+- `rulerHeight = 42` (column ruler above grid)
+- `snap` parameters: cell centers measured with offsets
+- `cellCenter(column, row)`, `gridEndX(columns)`, `boxHeight(span)` helper functions
+
+All values are `Object.freeze` — cannot drift between renderer, hit-test, and drag ghost.
+
+### 18.3 `editor/_Layout.js` — pure dock panel coordinate math (49 lines)
+
+Pure functions for docking panel regions:
+- `columnX(colIndex, colWidth, colGap)`, `rowY(rowIndex, rowHeight, rowGap)` — grid cell positioning
+- `dockLeftRect`, `dockRightRect`, `dockBottomRect`, `dockMainRect` — panel rectangle calculation
+- `panelBounds(region, viewport, dims)` — computes bounds for left/right/bottom/main regions
+
+Node-testable without DOM — pure coordinate math.
+
+### 18.4 `editor/Interaction.js` — drag-and-drop state machine (387 lines)
+
+**`Interaction` class** (lines 50–387): A pure state machine with phases `PHASE_IDLE`, `PHASE_PICKED`, `PHASE_DRAGGING`.
+
+| Method | Lines | Purpose |
+|--------|-------|---------|
+| `snapCell(x, y, params)` | 19–31 | Snaps world coordinates to grid cell coordinates |
+| `pick(gateEntry, x, y)` | 100–112 | Start dragging a gate (idle → picked) |
+| `drag(x, y)` | 114–121 | Move while dragging (picked → dragging) |
+| `snap(x, y, params)` | 123–131 | Snap pointer to cell, compute ghost offset |
+| `drop(circuit, options)` | 147–174 | Commit the drop — calls `_placeGate`, returns new Circuit or conflict |
+| `placeBox(circuit, gateEntry, column, row)` | 177–203 | Place a subcircuit box spanning multiple rows |
+| `_placeGate(circuit, gateEntry, column, row)` | 205–242 | Core placement logic — checks row conflicts, allocates control rows via `nearestFreeRows`, builds Gate, calls `insertGate` |
+| `previewConflict(circuit, gateEntry, column, row)` | 245–249 | Pure conflict check without mutating |
+| `getSelectedGate(circuit, column, row)` | 251–269 | Find which gate is at a cell |
+| `deleteGate(circuit, column, row)` | 275–292 | Remove a gate, return new Circuit |
+| `moveGate(circuit, column, row, newColumn, newRow)` | 294–350 | Move a gate (delete + place at new position) |
+| `replaceGate(circuit, column, row, gateEntry)` | 367–386 | Replace a gate with another |
+
+**Key invariant:** All placement enforces intra-column row-disjointness (same as `GateColumn` constructor). `_placeGate` (lines 213–217) checks `usedRows.has(row)` and allocates extra rows for controls/target2 via `nearestFreeRows`.
+
+**Immutability:** `drop`, `deleteGate`, `moveGate`, `replaceGate` all return a **new** `Circuit` (via `insertGate` → `new Circuit(...)`) — never mutate the input.
+
+### 18.5 `editor/gateCatalog.js` — gate catalog for Left Panel (139 lines)
+
+`GATE_CATALOG` — frozen array of gate entries for the Left Gate Palette panel. Each entry: `{ name, label, category, parameterized, arity, controls, antiControls, target2, defaultTheta, parameterMin/Max/Step, ... }`.
+
+Categories: `CATEGORY_CORE` (I, X, Y, Z, H, S, T, CNOT, CZ, SWAP, Toffoli), `CATEGORY_EXTENSIONS` (Rx, Ry, Rz, Cu1), `CATEGORY_SUBCIRCUITS` (Bell, QFT2, Grover2).
+
+**Built-in subcircuits** (lines 37–48): `Bell` (H(0), CNOT(1←0)), `QFT2` (H(1), Cu1, H, SWAP), `Grover2` (H⊗H, CZ, H⊗H, X⊗X, CZ, X⊗X, H⊗H).
+
+**Helper exports:** `gateCatalog()`, `gatesByCategory()`, `categoryNames()`, `findGate(name)`, `isParameterized(name)`, `gateArity(name)`, `hasFixedControlCount(entry)`, `gateControlCount(name)`, `gateNeedsTarget2(name)`, `gateParameterBounds(name)`, `isSubcircuit(name)`, `subcircuitDefinition(name)`.
+
+### 18.6 Design decisions & rationale (concise)
+
+1. **`canvas/` is DOM-free** — `Renderer` returns plain data items, not DOM elements. The actual DOM rendering happens in `ui/` controllers. This makes `Renderer.js` testable in Node.
+2. **Pure geometry constants** — `gridGeometry.js` freezes all pixel values so renderer, hit-test, and drag ghost can't drift apart.
+3. **Interaction is a pure state machine** — No DOM, no events. Returns new `Circuit` objects; the UI layer decides when to apply them. This makes the editor testable in Node.
+4. **`editor/` never imports `algorithms/`** — Built-in subcircuits (Bell, QFT2, Grover2) are hand-built in `gateCatalog.js` to avoid coupling the editor to the algorithms layer.
+5. **Core/UI separation** — UI thinks in labels (`q0`, `|0⟩`, pixel coordinates), core thinks in indices. No bit math or normalization in UI code.
+
+### 18.7 Verification
+
+| Target | Command | What a pass means |
+|--------|---------|-------------------|
+| Canvas | `npm run test:canvas` | Canvas item tests pass |
+| Editor | `npm run test:editor` | Editor tests pass |
+| UI | `npm run test:ui` | UI tests pass (browser-dependent) |
+
+Test directories: `test/canvas/`, `test/editor/`, `test/ui/`
+
+---
+
+## 19. Module Deep Dive #9 — `src/debugger/` (Stepwise Playback, discardable leaf)
+
+**Position in stack:** A discardable feature leaf. **Imported exclusively by `_main.js`.** Reads `StepTrace` only — never mutates it. Deleting this folder requires at most a 2-line diff in `_main.js`.
+
+**Files (6):**
+- `Debugger.js` (236 lines) — core Debugger class, state queries, callbacks, static `fromCircuit`
+- `_DebuggerPlayback.js` (137 lines) — playback methods mixed into `Debugger.prototype` (reset, next, seek, runToBreakpoint, scrub)
+- `_DebuggerBreakpoints.js` (219 lines) — breakpoint methods mixed into `Debugger.prototype` (column/predicate breakpoints, findStepWhere)
+- `Timeline.js` (255 lines) — timeline scrubber over StepTrace snapshots
+- `BreakpointManager.js` (181 lines) — column + predicate breakpoint management
+- `DebuggerUI.js` — UI bindings (DOM)
+
+### 19.1 Module mission
+
+`debugger/` answers: *How does the user step through a circuit column by column and set breakpoints?*
+
+It is the **debugger layer**: wraps `StepTrace` with playback controls (reset/next/seek/scrub), breakpoints (column + predicate), and a timeline scrubber. All operations read from `StepTrace` — the debugger never mutates simulation state directly.
+
+### 19.2 File-by-file breakdown
+
+#### `src/debugger/Debugger.js` — core class (236 lines)
+
+**`Debugger` class** (lines 28–232):
+
+| Member | Lines | Purpose |
+|--------|-------|---------|
+| `constructor(stepTrace)` | 37–63 | Wraps a `StepTrace`, creates `BreakpointManager` and `Timeline`, initializes callbacks |
+| `getTimeline()` | 73–75 | Returns the `Timeline` instance |
+| `getCurrentState()` | 85–87 | Returns `stepTrace.currentState` (read-only) |
+| `peekState(step)` | 94–96 | Delegates to `timeline.peekState(step)` — Dense Mode only |
+| `getTimelineSummary()` | 102–104 | Returns `timeline.getSummary()` |
+| `getCurrentStep()` / `getTotalSteps()` / `getMode()` / `getNumQubits()` | 114–140 | Delegates to `stepTrace` properties |
+| `isAtStart()` / `isAtEnd()` | 146–156 | Step boundary checks |
+| `onStep` / `onBreakpointHit` / `onReset` / `onSeek` / `onNext` | 166–215 | Callback registration |
+| `static fromCircuit(circuit)` | 226–231 | Convenience: `flattenCircuit` → `scheduleColumns` → `new StepTrace` → `new Debugger` |
+
+**Key design:** `Debugger` is a thin orchestration layer — it delegates to `StepTrace` for state, `BreakpointManager` for breakpoints, and `Timeline` for scrubbing. Playback and breakpoint methods are mixed in from `_DebuggerPlayback.js` and `_DebuggerBreakpoints.js` via `Object.assign(Debugger.prototype, ...)`.
+
+#### `src/debugger/_DebuggerPlayback.js` — playback methods (137 lines)
+
+Mixed into `Debugger.prototype` (lines 10–136):
+
+| Method | Lines | Purpose |
+|--------|-------|---------|
+| `reset()` | 16–25 | `stepTrace.reset()`, fires `onReset` and `onStep(0, total)` |
+| `next()` | 33–50 | `stepTrace.next()`, fires `onNext`/`onStep`, checks breakpoint hit |
+| `seek(targetCol)` | 59–83 | `stepTrace.seek(clamped)`, fires `onSeek`/`onStep`, checks breakpoint |
+| `runToBreakpoint()` | 90–98 | Loops `next()` until breakpoint hit or end |
+| `runToPreviousBreakpoint()` | 105–111 | `breakpointManager.findPreviousBreakpoint()` then `seek` |
+| `scrub(step)` / `scrubToStart()` / `scrubToEnd()` | 118–136 | Delegates to `timeline` |
+
+**Key insight:** `next()` and `seek()` both check for breakpoint hits after stepping (lines 44–48, 78–81), so breakpoints fire during normal stepping too.
+
+#### `src/debugger/_DebuggerBreakpoints.js` — breakpoint methods (219 lines)
+
+Mixed into `Debugger.prototype`. Delegates to `this.breakpointManager` (a `BreakpointManager` instance):
+
+| Method | Purpose |
+|--------|---------|
+| `addColumnBreakpoint(virtualColumn)` / `remove` / `toggle` / `has` / `getColumnBreakpoints` | Column breakpoint CRUD |
+| `addStepBreakpoint` / aliases | Step == virtual column aliases |
+| `addPredicateBreakpoint(id, predicate)` / `remove` / `has` / `toggle` / `getPredicateBreakpointIds` | Predicate breakpoint CRUD |
+| `setPredicateBreakpointEnabled(id, enabled)` / `isPredicateBreakpointEnabled(id)` | Enable/disable individual predicate |
+| `findStepWhere(predicate)` | Uses `stepTrace.findStepWhere()` internally, then restores previous step via `seek(prev)` |
+| `setBreakpointsEnabled(enabled)` / `areBreakpointsEnabled()` | Global enable/disable |
+| `clearAllBreakpoints()` / `clearStepBreakpoints()` | Clear all |
+
+**Key insight:** `findStepWhere(predicate)` (lines 141–148) saves the current step, calls `stepTrace.findStepWhere(predicate)` (which resets and steps through the trace), then restores the previous position with `seek(prev)`. This means predicate searching is non-destructive — the debugger position is preserved after the search.
+
+#### `src/debugger/Timeline.js` — timeline scrubber (255 lines)
+
+**`Timeline` class** (lines 15–251):
+
+| Member | Lines | Purpose |
+|--------|-------|---------|
+| `scrub(targetStep)` | 109–134 | `stepTrace.seek(clamped)`, fires `onScrub`/`onStepChange` callbacks |
+| `scrubBy(delta)` | 141–147 | Scrub relative to current step |
+| `scrubToStart()` / `scrubToEnd()` | 153–163 | Scrub to step 0 or final step |
+| `getCurrentState()` | 169–171 | Returns `stepTrace.currentState` |
+| `peekState(step)` | 181–224 | Dense Mode: O(1) snapshot lookup. Ephemeral Mode: returns null (would require mutating position). Returns a read-only state facade. |
+| `getChangedSteps()` | 234–236 | Delegates to `stepTrace.getChangedSteps()` — steps where state differs from previous |
+| `getSummary()` | 242–250 | Returns `{ mode, currentStep, totalSteps, numQubits, changedSteps }` |
+
+**Key insight:** `peekState(step)` in Dense Mode uses `stepTrace.getSnapshot(step)` — O(1) cached lookup. In Ephemeral Mode it returns null because seeking to an arbitrary step would mutate the trace position (zero-allocation replay from 0 would be needed but changes state).
+
+### 19.3 How `debugger/` connects to other modules
+
+**Imports:**
+- `Debugger.js` → `BreakpointManager.js`, `Timeline.js`, `circuit/Flatten.js`, `sim/StepTrace.js`
+- `_DebuggerPlayback.js` → `Debugger.js` (mixes in via `Object.assign`)
+- `_DebuggerBreakpoints.js` → `Debugger.js` (mixes in via `Object.assign`)
+- `Timeline.js` → none external (uses `StepTrace` passed in constructor)
+
+**`debugger/` imports `circuit/` + `sim/` only** (via `Flatten` and `StepTrace`). Never `gates/`, leaves, or UI DOM.
+
+**Imported by:** `_main.js` only (via dynamic `import()` with try/catch).
+
+**Dependency direction:** `sim/` (`StepTrace`) → `debugger/` → `_main.js`. `debugger/` is a leaf — nothing imports it except `_main.js`.
+
+### 19.4 Design decisions & rationale (concise)
+
+1. **Playback/breakpoint methods mixed in via `Object.assign`** — `Debugger.js` defines the core class; `_DebuggerPlayback.js` and `_DebuggerBreakpoints.js` add methods. `_main.js` imports these mixin files so they load alongside `Debugger`. This keeps the core class focused while allowing modular extension.
+2. **`findStepWhere` is non-destructive** — saves and restores the debugger position via `seek(prev)`. Predicate searches don't change where the user is in the trace.
+3. **`peekState` returns null in Ephemeral Mode** — Ephemeral Mode can't randomly access steps without replaying from 0. The API honestly returns null rather than silently doing expensive work.
+4. **All callbacks fire after state change** — `onStep`, `onBreakpointHit`, `onSeek`, `onNext` all fire after `stepTrace` has been updated, so UI always reads consistent state.
+5. **`fromCircuit` static factory** — One-line convenience: `flattenCircuit` → `scheduleColumns` → `StepTrace` → `Debugger`. Shows the full pipeline from circuit data to debuggable trace.
+
+### 19.5 Verification
+
+| Target | Command | What a pass means |
+|--------|---------|-------------------|
+| Debugger | `npm run test:debugger` | All debugger tests pass |
+| Full suite | `npm test` | Everything passes |
+
+Test files: `test/debugger/Debugger.test.js`, `test/debugger/BreakpointManager.test.js`, `test/debugger/Timeline.test.js`, `test/debugger/_DebuggerPlayback.test.js`, `test/debugger/_DebuggerBreakpoints.test.js`, `test/debugger/DebuggerUI.test.js`, `test/debugger/DebuggerEphemeral.test.js`
+
+---
+
+## 20. Module Deep Dive #10 — `src/inspector/` (Readouts, discardable leaf)
+
+**Position in stack:** A discardable feature leaf. **Imported exclusively by `_main.js`.** Reads `StepTrace` only — never mutates it. Computes per-qubit reduced density matrices, purity, Bloch vectors, and shot histograms.
+
+**Files (6):**
+- `Inspector.js` (75 lines) — facade aggregating Purity, Bloch, Histogram, StepReadouts
+- `Purity.js` (38 lines) — single-qubit purity γ_q = Tr(ρ_q²) and linear entropy S_L
+- `Bloch.js` (29 lines) — per-qubit Bloch vector (x, y, z)
+- `Histogram.js` (24 lines) — repeated-shot sampling via Born rule
+- `StepReadouts.js` (65 lines) — per-step per-qubit readouts with memoization
+- `InspectorUI.js` — UI bindings (DOM)
+
+### 20.1 Module mission
+
+`inspector/` answers: *How entangled is each qubit, and what does the state look like after measurement?*
+
+It is the **inspection layer**: computes single-qubit reduced density matrices `ρ_q`, purity `γ_q`, linear entropy `S_L(q)`, Bloch vectors `r_q`, and shot histograms — all read-only from `StepTrace.currentState`.
+
+### 20.2 File-by-file breakdown
+
+#### `src/inspector/Purity.js` — purity and linear entropy (38 lines)
+
+**`Purity` class** (lines 1–38):
+
+| Method | Lines | Purpose |
+|--------|-------|---------|
+| `constructor(stepTrace)` | 4–5 | Stores `StepTrace` reference |
+| `gamma(q, outBuffer)` | 5–29 | Computes `γ_q = Tr(ρ_q²)` for qubit row q. Optionally writes to `outBuffer[q]`. |
+| `linearEntropy(q)` | 30 | Returns `1 - γ_q` (S_L(q)) |
+| `computeAll(outBuffer)` | 32–37 | Computes γ for all rows, fills `outBuffer` (or new `Float64Array(n)`), returns it |
+
+**Math** (lines 14–29): For each qubit row q with bit mask `1<<q`:
+- First pass (lines 15–18): `ρ00 = Σ_{bit q=0} |α_i|²`, `ρ11 = Σ_{bit q=1} |α_i|² = 1 - ρ00`
+- Second pass (lines 19–25): `ρ01 = Σ_{bit q=0} α_i · conj(α_j)` where `j = i | bit`
+- Gamma (line 26): `γ = ρ00² + ρ11² + 2·(Re[ρ01]² + Im[ρ01]²)`
+
+**Line-level lens:** Lines 14–25 implement the exact same math as `core/SparseSummary.js` `marginals()` but as a class method on `StepTrace.currentState`. The two-pass structure separates probability accumulation from coherence accumulation.
+
+#### `src/inspector/Bloch.js` — Bloch vector (29 lines)
+
+**`Bloch` class** (lines 1–28):
+
+| Method | Lines | Purpose |
+|--------|-------|---------|
+| `vector(q, outBuffer, offset)` | 3–28 | Computes Bloch vector `(x, y, z) = (2·Re[ρ01], -2·Im[ρ01], ρ00 - ρ11)` for qubit row q |
+
+**Math** (lines 19–21): `x = 2·re01`, `y = -2·im01`, `z = rho00 - rho11`. The magnitude `|r| = sqrt(2γ - 1)` — on the sphere surface for pure states (`|r|=1`), at the origin for maximally mixed (`|r|=0`).
+
+**Line-level lens:** Same reduced density matrix computation as `Purity.js` (lines 7–18), but the output is the 3-component Bloch vector instead of the scalar gamma.
+
+#### `src/inspector/Histogram.js` — shot sampling (24 lines)
+
+**`Histogram` class** (lines 1–23):
+
+| Method | Lines | Purpose |
+|--------|-------|---------|
+| `sample(shots, rng)` | 3–23 | Draws `shots` independent samples from Born probabilities, returns `Map<index, count>` |
+
+**Math** (lines 7–22): Builds CDF once (`probs[i]` as cumulative sum), then for each shot draws `r = rng()` and picks the first index where `r < probs[i]`. Uses `Math.random` by default but accepts an injected `rng` for testability.
+
+**Key design:** Does NOT mutate the input state — each shot samples from the same pre-collapse distribution. This matches `measurement/sampleHistogram` semantics.
+
+#### `src/inspector/Inspector.js` — facade (75 lines)
+
+**`Inspector` class** (lines 6–74): Aggregates `Purity`, `Bloch`, `Histogram`, `StepReadouts` under one interface.
+
+| Method | Lines | Purpose |
+|--------|-------|---------|
+| `amplitudes()` | 14–22 | Returns array of `{index, re, im, prob}` for all basis states |
+| `densityMatrix(q)` | 24–39 | Returns `{rho00, rho11, re01, im01}` — the full single-qubit reduced density matrix |
+| `topAmplitudes(k=16)` | 41–62 | Returns top-k most probable basis states (insertion sort, capped at k) without materializing all 2^n entries |
+| `probabilities()` | 63–65 | Returns `Float64Array` of all Born probabilities |
+| `ketLabels()` | 66–74 | Returns big-endian ket labels `|q_{n-1}...q_0⟩` for all indices |
+
+**Line-level lens:** `topAmplitudes` (lines 41–62) uses an insertion-sort approach: for each index with `p > 1e-12`, inserts into a sorted array of size k, popping the smallest when over capacity. This is O(2^n × k) but avoids allocating a full sorted array of 2^n entries. Line 59 formats labels in big-endian: `'|' + index.toString(2).padStart(n, '0') + '>'`.
+
+#### `src/inspector/StepReadouts.js` — per-step readouts (65 lines)
+
+**`StepReadouts` class** (lines 5–40):
+
+| Member | Lines | Purpose |
+|--------|-------|---------|
+| `readoutsAt(step)` | 17–26 | Returns `{p1, bloch, entropy}` for the state after `step` steps. Memoized. Dense Mode: any step via snapshot. Ephemeral: only current step. |
+| `current()` | 28 | `readoutsAt(stepTrace.step)` |
+| `dense` getter | 14 | `true` when `StepTrace.hasSnapshots()` |
+
+**`computeReadouts(re, im, n)`** (lines 42–64): Single-pass computation of `p1[q]`, `bloch[3q..3q+2]`, `entropy[q]` for all qubits. Same math as `Purity`/`Bloch` but in one combined pass — O(2^n × n).
+
+**Line-level lens:** Lines 50–57 are the core per-qubit accumulation: for each index `i`, if bit q is set add to `rho11` (continue), otherwise add to `rho00` and accumulate `re01`/`im01` with partner `j = i | bit`. Lines 58–62 compute `p1 = rho11`, `bloch = (2·re01, -2·im01, rho00-rho11)`, `entropy = 1 - gamma`.
+
+### 20.3 How `inspector/` connects to other modules
+
+**Imports:**
+- `Inspector.js` → `Purity.js`, `Bloch.js`, `Histogram.js`, `StepReadouts.js`
+- All import `StepTrace` (passed in constructor)
+
+**`inspector/` imports `sim/` only** (via `StepTrace`). Never `gates/`, `debugger/`, `ai/`, or UI DOM.
+
+**Imported by:** `_main.js` only (via dynamic `import()` with try/catch).
+
+**Dependency direction:** `sim/` (`StepTrace`) → `inspector/` → `_main.js`. `inspector/` is a leaf.
+
+### 20.4 Design decisions & rationale (concise)
+
+1. **Read-only from `StepTrace.currentState`** — Inspector never mutates simulation state. It's a pure observer.
+2. **Same math as `core/SparseSummary.js`** — `Purity.gamma()`, `Bloch.vector()`, and `StepReadouts.computeReadouts()` all implement the identical reduced density matrix computation. `SparseSummary.js` lives in `ai/` for cross-validation and AI use; `inspector/` has its own copies for UI independence (leaves are deletable with zero inter-leaf edges).
+3. **`topAmplitudes` avoids full sort** — Insertion sort with cap k is O(2^n × k) instead of O(2^n log(2^n)), and doesn't allocate a 2^n array.
+4. **`StepReadouts` memoization** — `readoutsAt(step)` caches results in a `Map`. Dense Mode can answer for any step via snapshots; Ephemeral only for current step.
+5. **Big-endian ket labels only in UI** — `ketLabels()` (line 59) reverses to `|q_{n-1}...q_0⟩` format. Core never sees these strings.
+
+### 20.5 Verification
+
+| Target | Command | What a pass means |
+|--------|---------|-------------------|
+| Inspector | `npm run test:inspector` | All inspector tests pass |
+| Full suite | `npm test` | Everything passes |
+
+Test files: `test/inspector/Purity.test.js`, `test/inspector/Bloch.test.js`, `test/inspector/Histogram.test.js`, `test/inspector/Inspector.test.js`, `test/inspector/InspectorUI.test.js`, `test/inspector/StepReadouts.test.js`
+
+### 20.6 Common pitfalls / gotchas
+
+- **Inspector duplicates `ai/SparseSummary.js` math** — This is intentional (zero inter-leaf edges), but if you change the purity formula, you must update both `inspector/Purity.js`/`Bloch.js`/`StepReadouts.js` AND `ai/SparseSummary.js`.
+- **`peekState` in Ephemeral Mode returns null** — Don't call `StepReadouts.readoutsAt(step)` for non-current steps in Ephemeral Mode; it returns null.
+- **Bloch vector magnitude** — `|r| = 1` means pure/separable; `|r| = 0` means maximally mixed (maximally entangled). The vector shrinks toward the origin as entanglement increases.
+
+---
+
+## 21. Module Deep Dive #11 — `src/ai/` (Explainers & Builder, discardable leaf)
+
+**Position in stack:** A discardable feature leaf, **built strictly last** (SOURCE_OF_TRUTH §8.1). **Imported exclusively by `_main.js` via `ai/registry.js`.** Reads `Serializer.js`, `Flatten.js`, and `StepTrace` only — never imports `debugger/` or `inspector/`. Zero imports between any two leaf folders.
+
+**Files (8):**
+- `AIExplainer.js` (365 lines) — LLM explainer with template fallback + cache
+- `IOAnalyzer.js` (205 lines) — causal input/output analysis
+- `AIBuilder.js` (291 lines) — natural-language → canonical v1 JSON → Circuit
+- `Cache.js` (372 lines) — SHA-256 content-addressed cache + FileSystemStorage adapter
+- `SparseSummary.js` (179 lines) — sparse Top-k state summarizer
+- `registry.js` (57 lines) — lazy dynamic-import facade
+- `AIBuilderUI.js`, `IOAnalyzerUI.js` — UI bindings (DOM)
+- `_provider.js`, `_providerClient.js` — Ollama/OpenAI provider client
+
+### 21.1 Module mission
+
+`ai/` answers: *How can an LLM explain, analyze, and build SimQC circuits?*
+
+It is the **AI layer**: three capabilities — (1) circuit explainer (step-by-step pedagogy), (2) causal I/O analyzer (how input rows affect output rows), (3) circuit builder (natural language → canonical JSON → Circuit). Built last because it depends on `Serializer.js` (v1 JSON schema) and `Flatten.js` (`Instruction[]`) being frozen.
+
+### 21.2 File-by-file breakdown
+
+#### `src/ai/AIExplainer.js` — circuit explainer (365 lines)
+
+**`AIExplainer` class** (lines 193–364):
+
+| Static method | Lines | Purpose |
+|---------------|-------|---------|
+| `buildPrompt(instructions, summaries, numQubits)` | 195–197 | Pure prompt composition (delegates to module-level `buildPrompt`) |
+| `explain(instructions, summaries, numQubits, options)` | 222–290 | Full explain flow: cache check → prompt → provider → fallback |
+| `explainPrompt(prompt, options)` | 309–311 | Explain a raw prompt string |
+| `static warmCache(jobs, options)` | 331–364 | Pre-compute explanations for multiple circuits |
+
+**Module-level `buildPrompt`** (lines 36–99): Builds a deterministic pedagogical prompt:
+- Explains the circuit acts on `numQubits` qubit rows (row 0 = top = LSB/rightmost in ket)
+- Lists each instruction: `virtual column N: GATE on row T [controlled by ...] [theta=...] [inside subcircuit ...]`
+- Lists sparse state summaries after each virtual column: top-k basis states with probability + phase, plus per-row `rho00` and linear entropy `S_L`
+- Asks for concise step-by-step explanation in plain language
+
+**Module-level `explainPrompt`** (lines 118–158): Provider call with cache:
+1. Computes cache key from `canonicalJson + "|" + promptVersion + "|" + model`
+2. If cache hit, returns cached explanation
+3. Tries provider models in order (primary, then fallback)
+4. On total failure, returns the composed prompt itself as deterministic fallback
+
+**`templateFallback`** (lines 167–188): Pure template explanation when provider is unreachable — describes each gate in order using `FALLBACK_DESCRIPTIONS` or injected `gateDescriptions`.
+
+**Line-level lens:** Lines 74–92 iterate instructions and emit sparse summaries at each unique virtual column, showing top-16 basis states and per-row marginals. Lines 86–89 show `row M: rho00=X.XXX linear entropy S_L=Y.YYY`.
+
+#### `src/ai/IOAnalyzer.js` — causal I/O analysis (205 lines)
+
+**`IOAnalyzer` class** (lines 181–204):
+
+| Static method | Lines | Purpose |
+|---------------|-------|---------|
+| `analyzeIO(instructions, inputRows, outputRows, stepTrace)` | 190–191 | Analyze how input rows affect output rows |
+| `enrichWithLLM(explainer, instructions, analysis, summaries, numQubits, options)` | 202–204 | LLM-enrich the analysis into prose |
+
+**`analyzeIO` function** (lines 91–156): Core analysis:
+1. Groups instructions by `virtualColumn` (`groupByColumn`)
+2. Filters to changed columns using `StepTrace.getChangedSteps()` (only when dense/complete)
+3. For each changed column, checks if it touches input rows or output rows
+4. Builds `causalChain` — human-readable descriptions like `virtual column 3: CNOT on row 1 controlled on [row 0] [input-affected]`
+5. Returns `{ inputRows, outputRows, touchedColumns, inputAffectedColumns, outputAffectedColumns, causalChain, summary }`
+
+**`enrichWithLLM`** (lines 166–176): Formats the analysis as text and calls `AIExplainer.explainPrompt()` for LLM-generated prose.
+
+**Line-level lens:** Lines 112–120 are the column classification: `touchesInput` (column acts on any input row) and `touchesOutput` (column acts on any output row). Lines 123–134 build the causal chain with tags `[input-affected]`/`[output-affected]`.
+
+#### `src/ai/AIBuilder.js` — natural-language → Circuit (291 lines)
+
+**`AIBuilder` class** (lines 274–290):
+
+| Static method | Lines | Purpose |
+|---------------|-------|---------|
+| `build(prompt, numQubits, options)` | 288–290 | Full build flow: prompt → provider → JSON extract → validate → Circuit |
+
+**Module-level `build` function** (lines 189–269):
+
+1. **Validate inputs** (lines 193–204): `prompt` non-empty string, `numQubits` positive integer, `numQubits <= HARD_CLI_CAP` (builder max-qubit guard)
+2. **Build provider prompt** (line 206): `buildBuildPrompt(prompt, numQubits)` — asks model to emit canonical v1 JSON only
+3. **Health check** (lines 212–221): Probe provider before calling; fail fast with actionable error
+4. **Call provider with retries** (lines 224–239): Try primary model, then fallback. Retry only on network errors (`TypeError` from fetch).
+5. **Extract JSON** (lines 244–249): `extractJson(raw)` — finds first complete JSON object in model output, handling markdown fences and brace matching
+6. **Validate gate entries** (line 253): `checkGateEntries(parsed, numQubits)` — all gates in `ALLOWED_GATES`, all rows in `[0, numQubits)`
+7. **Validate via Serializer** (line 254): `Serializer.fromJson(JSON.stringify(parsed))` — strict canonical v1 validation
+8. **Check qubit count** (lines 259–266): Ensure model didn't change `numQubits`
+
+**`extractJson(text)`** (lines 80–140): Robust JSON extraction:
+- Strips markdown code fences (```json or ```)
+- Scans from first `{`, matches braces tracking string literals and escapes
+- Returns first balanced complete object, or throws `SyntaxError`
+
+**`ALLOWED_GATES`** (line 19): `{'I','H','X','Y','Z','S','T','Rx','Ry','Rz','Cu1','CNOT','CZ','SWAP','Toffoli'}` — the model may only emit registered gate string IDs, never raw matrices.
+
+#### `src/ai/Cache.js` — SHA-256 content-addressed cache (372 lines)
+
+**`Cache` class** (lines 173–294):
+
+| Member | Lines | Purpose |
+|--------|-------|---------|
+| `constructor(options)` | 176–179 | In-memory `Map` store + optional storage adapter |
+| `get(key)` | 186–202 | In-memory first, then storage adapter fallback |
+| `set(key, value)` | 209–218 | Write-through to in-memory + storage adapter |
+| `has(key)` | 225–237 | In-memory first, then storage adapter |
+| `clear()` | 243–252 | Clear in-memory + storage adapter |
+| `clearByPrefix(prefix)` | 258–269 | Clear matching keys in-memory + storage adapter |
+| `static computeKey(canonicalJson, schemaVersion, promptVersion)` | 278–280 | `sha256Hex(canonicalJson + "|" + schemaVersion + "|" + promptVersion)` |
+| `static sha256Hex(message)` | 291–293 | Pure JS SHA-256, 64-char hex |
+
+**`sha256Hex(message)`** (lines 67–145): Pure JavaScript SHA-256 implementation — no Node `crypto` dependency, runs in browsers and Node. Implements the full SHA-256 compression function with message scheduling, round constants K, and initial hash values.
+
+**`FileSystemStorage` class** (lines 309–371): Node.js `fs`-backed storage adapter. Each key stored as a separate `.json` file under a directory. `fs` injected via constructor (no `require`, ESM-compatible).
+
+**Line-level lens:** Lines 115–131 are the SHA-256 main compression loop — 64 rounds of bitwise operations (Ch, Maj, S0, S1, sigma0, sigma1) over 8 working variables (a–h) and 64-word message schedule `w`.
+
+#### `src/ai/SparseSummary.js` — sparse Top-k state summarizer (179 lines)
+
+**`SparseSummary` class** (lines 152–175):
+
+| Static method | Lines | Purpose |
+|---------------|-------|---------|
+| `summarize(state, k, probThreshold, includeMarginals)` | 161–163 | Build sparse Top-k summary |
+| `marginals(re, im, numQubits)` | 172–174 | Compute per-qubit marginals |
+
+**Module-level `sparseSummary(state, k, probThreshold, includeMarginals)`** (lines 113–146):
+1. Iterates all `2^n` indices, computes `p = re[i]² + im[i]²`
+2. Filters `p > probThreshold` (default 1e-4)
+3. Sorts by probability descending, takes top-k (default 16, max 16)
+4. Formats labels as big-endian kets via `ketLabel(index, numQubits)`
+5. Optionally computes per-row marginals (`computeMarginals`)
+
+**`computeMarginals(re, im, numQubits)`** (lines 46–94): Same reduced density matrix math as `inspector/Purity.js` — stride-`2^q` block iteration over split buffers. Supports both raw `Float64Array` buffers and state facades (`getRe`/`getIm`/`size`/`numQubits`).
+
+**`ketLabel(index, numQubits)`** (lines 21–27): Formats little-endian index as big-endian ket — iterates from `numQubits-1` down to 0, extracting each bit.
+
+**Line-level lens:** Lines 73–86 use the same stride pattern as `sim/_kernel.js`: `halfBlock = 1 << q`, `fullBlock = 2 << q`, outer loop steps by `fullBlock`, inner loop covers `[blockStart, blockStart + halfBlock)`, partner `i1 = i0 | halfBlock`. This is the canonical sparse access pattern.
+
+#### `src/ai/registry.js` — lazy facade (57 lines)
+
+**`registry` object** (lines 32–57):
+
+| Method | Lines | Purpose |
+|--------|-------|---------|
+| `get(name, importer)` | 34–48 | Dynamic `import('./name.js')` with try/catch — deleted modules return `undefined`, never crash |
+| `list()` | 50–52 | Returns all known AI module names |
+| `has(name)` | 54–56 | Checks if name is known |
+
+**`AI_MODULES`** (lines 13–22): `['AIExplainer', 'IOAnalyzer', 'AIBuilder', 'SparseSummary', 'AIBuilderUI', 'IOAnalyzerUI', 'Cache', 'ProviderStatus']`.
+
+**`isMissingModule(err)`** (lines 26–28): Detects `ERR_MODULE_NOT_FOUND` (Node) or typeless `TypeError` (browser) — both mean "feature absent", not "app broken".
+
+**Line-level lens:** Lines 38–47 are the critical safety: `_main.js` awaits `registry.get(...)` at top level. If a module fails to load, it returns `undefined` instead of throwing — preventing the entire app from crashing when a leaf is deleted.
+
+#### `cli/cli.js` — headless CLI runner (119 lines)
+
+**`cli/cli.js`** (lines 20–119): Bare Node.js CLI that reads canonical v1 JSON from `stdin`, runs the simulation, writes state vector to `stdout`.
+
+**`main()` function** (lines 79–114):
+1. Reads all of `stdin` as UTF-8 string
+2. Parses via `Serializer.fromJson(input)` → `Circuit`
+3. Checks qubit count against `HARD_CLI_CAP` (refuses above 24)
+4. `flattenCircuit(circuit)` → `scheduleColumns()` → `Evaluator.evaluate(schedule, n)` → `StateVector`
+5. Streams output to `stdout` as JSON: `{ qubits, probabilities[], amplitudes[{re,im}][] }`
+6. All errors go to `stderr`, `process.exit(1)`
+
+**`writeOutput(state, out)`** (lines 56–77): Streams JSON in chunks (`CHUNK_BYTES = 1MB`) to avoid building a massive string — n=24 would produce ~16M amplitudes (~500MB string).
+
+**Line-level lens:** Line 26: `import '../src/_main.js'` — imports `_main.js` solely for its side effect of registering gates into `_GateRegistry` and `seal()`ing it. The CLI doesn't use any `_main.js` exports directly.
+
+### 21.3 How `ai/` connects to other modules
+
+**Imports:**
+- `AIExplainer.js` → `Cache.js`, `./_providerClient.js`
+- `IOAnalyzer.js` → none external (pure analysis; optional `AIExplainer` passed in)
+- `AIBuilder.js` → `circuit/Serializer.js`, `sim/_limits.js`, `./_providerClient.js`, `./_provider.js`
+- `Cache.js` → none external (pure JS)
+- `SparseSummary.js` → none external (pure JS)
+- `registry.js` → none external (dynamic imports only)
+
+**`ai/` imports `circuit/` + `sim/` only** (via `Serializer` and `limits`). Never `gates/`, `debugger/`, `inspector/`, or UI DOM.
+
+**Imported by:** `_main.js` only (via `registry.get()` dynamic imports).
+
+**Dependency direction:** `circuit/` + `sim/` → `ai/` → `_main.js`. `ai/` is a leaf — nothing imports it except `_main.js`.
+
+### 21.4 Design decisions & rationale (concise)
+
+1. **Built strictly last** — Depends on `Serializer.js` (v1 JSON schema) and `Flatten.js` (`Instruction[]`) being frozen. Cache keys use `canonicalJson` which depends on stable serialization.
+2. **Sparse Top-k grounding** — Never sends full `2^n` state vectors to LLM prompts. Only top-16 terms with `P(i) > 1e-4` plus per-row marginals. Prevents prompt explosion at n=10 (1024 amplitudes → ~16 terms).
+3. **SHA-256 content-addressed cache** — Key = `sha256(canonicalJson + "|" + schemaVersion + "|" + promptVersion)`. Same circuit + same prompt version = cache hit, no LLM call needed.
+4. **Template fallback** — When Ollama is unavailable, `AIExplainer` returns a deterministic template explanation. The explainer flow never depends on an AI provider being available.
+5. **AIBuilder validates via `Serializer.fromJson`** — The model's JSON output is run through the same strict validator as user-provided JSON. Unknown gates, out-of-range rows, and schema violations are all rejected.
+6. **No inter-leaf edges** — `ai/` never imports `debugger/` or `inspector/`. `registry.js` uses dynamic `import()` with try/catch so deleted modules degrade gracefully.
+7. **Pure JS SHA-256** — No Node `crypto` dependency, so `Cache.js` runs identically in browsers and Node.
+
+### 21.5 Verification
+
+| Target | Command | What a pass means |
+|--------|---------|-------------------|
+| AI | `npm run test:ai` | All AI tests pass |
+| Full suite | `npm test` | Everything passes |
+
+Test files: `test/ai/SparseSummary.test.js`, `test/ai/AIExplainer.test.js`, `test/ai/AIBuilder.test.js`, `test/ai/Cache.test.js`, `test/ai/IOAnalyzer.test.js`, `test/ai/registry.test.js`, `test/ai/_provider.test.js`, `test/ai/_providerClient.test.js`, plus UI test files.
+
+### 21.6 Common pitfalls / gotchas
+
+- **`ai/` is built last** — Don't attempt to use AI features before `Serializer.js` and `Flatten.js` are stable. Cache keys depend on canonical JSON which would change if serialization changes.
+- **Sparse threshold default 1e-4** — States with probability below 1e-4 are omitted from top-k. For near-uniform distributions (many small amplitudes), top-k may capture little total probability.
+- **`extractJson` is brace-matching, not regex** — Handles nested objects and escaped strings correctly, unlike a simple `/\\{.*\\}/` regex.
+- **Provider health check is separate from model call** — `checkProviderHealth` probes the models endpoint; `callProvider` calls the chat endpoint. A provider can be healthy but still fail on chat (e.g., model not loaded).
+- **`registry.get()` never throws** — Returns `undefined` for missing/failed modules. `_main.js` must handle `undefined` leaf handles.
+
+---
+
+## 22. Module Deep Dive #12 — `_main.js` — Application Bootstrap & Dependency Wiring
+
+**Position in stack:** The single entry point. **The only file permitted to import `gates/` and discardable leaves.** Imports gate tuples, registers them into `circuit/_GateRegistry.js`, assembles the UI shell, and dynamically loads leaves.
+
+**Files (1):**
+- `src/_main.js` (152 lines) — bootstrap, gate registration, UI shell assembly, leaf loading
+
+### 22.1 Module mission
+
+`_main.js` answers: *How is the entire SimQC application wired together?*
+
+It is the **dependency injection root**. Every module boundary converges here:
+- `gates/` → registered into `circuit/_GateRegistry`
+- `debugger/`, `inspector/`, `ai/` → dynamically loaded with try/catch
+- `canvas/`, `editor/`, `ui/`, `state/` → assembled into the application shell
+
+### 22.2 File-by-file breakdown
+
+#### `src/_main.js` (152 lines)
+
+**Structure:**
+
+| Section | Lines | Purpose |
+|---------|-------|---------|
+| GateRegistry imports | 14–18 | `registerFixedGate`, `registerParameterizedGate`, `seal` |
+| URLCodec import | 20–21 | `encode`, `decode` for shareable URLs |
+| Gate imports | 23–24 | `I, X, Y, Z, H, S, T` from `gates/_basis.js`, `Rx, Ry, Rz, Cu1` from `gates/_param.js` |
+| UI shell imports | 31–43 | Panels, theme, interaction, gate catalog, history |
+| Gate registration | 54–68 | `registerFixedGate('I', I)` etc., then `registerParameterizedGate('Rx', Rx)` etc., then `seal()` |
+| Panel assembly | 76–82 | `PanelModel` with 4 regions (Left, Main, Right, Bottom) |
+| Shell instantiation | 83–84 | `History`, `Interaction`, `gateCatalog()` |
+| Leaf loading | 94–128 | Dynamic `import()` with try/catch for each leaf |
+| Exports | 134–152 | Exports registry functions, shell objects, leaf handles |
+
+**Gate registration** (lines 54–68):
+```js
+registerFixedGate('I', I);
+registerFixedGate('X', X);
+// ... Y, Z, H, S, T
+registerParameterizedGate('Rx', Rx);
+registerParameterizedGate('Ry', Ry);
+registerParameterizedGate('Rz', Rz);
+registerParameterizedGate('Cu1', Cu1);
+seal();
+```
+
+**Leaf loading** (lines 94–128): Uses `loadLeaf(path)` helper (lines 94–100) — dynamic `import()` wrapped in try/catch. Each leaf:
+- `debugger/Debugger.js` → `Debugger`
+- `debugger/DebuggerUI.js` → `DebuggerUI`
+- `debugger/debugger-playback.js` (mixin, loaded for side effect)
+- `debugger/debugger-breakpoints.js` (mixin, loaded for side effect)
+- `inspector/Inspector.js` → `Inspector`
+- `inspector/InspectorUI.js` → `InspectorUI`
+- `ai/registry.js` → `registry` → `AIExplainer`, `IOAnalyzer`, `AIBuilder`, `SparseSummary`, `AIBuilderUI`, `IOAnalyzerUI`, `Cache`
+
+**Line-level lens:** Lines 94–100 are the key deletability mechanism:
+```js
+async function loadLeaf(path) {
+  try {
+    return await import(path);
+  } catch {
+    return {};
+  }
+}
+```
+If `debugger/` is deleted, `import('./debugger/Debugger.js')` throws, `loadLeaf` returns `{}`, and `const { Debugger } = {}` gives `undefined` — no crash. Deleting a leaf requires at most a 2-line diff in `_main.js` (remove the import line and the destructuring).
+
+### 22.3 How `_main.js` connects to other modules
+
+**Imports everything:**
+- `circuit/_GateRegistry.js` — registration functions
+- `circuit/URLCodec.js` — URL compression
+- `gates/_basis.js`, `gates/_param.js` — gate tuples (the ONLY imports from `gates/`)
+- `ui/panels.js`, `ui/theme.js`, `editor/Interaction.js`, `editor/gateCatalog.js`, `state/History.js` — UI shell
+- Leaf modules via dynamic `import()` — `debugger/`, `inspector/`, `ai/`
+
+**Imported by:** Browser entry point (`index.html`), `cli/cli.js` (for gate registration side effect).
+
+**`_main.js` is the root of the dependency graph.** All arrows point here or away from here — nothing imports `_main.js` except the entry points.
+
+### 22.4 Design decisions & rationale (concise)
+
+1. **Single import edge from `gates/`** — `_main.js` imports gate tuples and registers them into `_GateRegistry`. This breaks the `circuit/` → `gates/` cycle (Quirk defect #2).
+2. **Dynamic `import()` with try/catch for leaves** — Deleting `debugger/`, `inspector/`, or `ai/` requires at most a 2-line diff. No compile-time coupling.
+3. **`seal()` after registration** — Prevents runtime gate registration, ensuring the registry is immutable during execution.
+4. **`cli/cli.js` imports `_main.js` for side effects** — The CLI needs gates registered but doesn't use the UI shell. Importing `_main.js` triggers gate registration and `seal()`.
+5. **No default exports** — All exports are named, matching the codebase convention.
+
+### 22.5 Verification
+
+| Target | Command | What a pass means |
+|--------|---------|-------------------|
+| Full suite | `npm test` | Everything passes (exercises `_main.js` via `test/main.test.js`) |
+| CLI pipe | `cat test/fixtures/bell_state.json | node cli/cli.js` | Produces valid JSON on stdout |
+
+Test file: `test/main.test.js`
+
+### 22.6 Common pitfalls / gotchas
+
+- **`_main.js` is the ONLY file that imports `gates/`** — If you add a new gate file, you must add an import + `register*` call here. No other file may import from `gates/`.
+- **`seal()` must be called before any `getGate` lookup** — If `Evaluator` tries to resolve a gate before `seal()`, it works (registry is mutable), but after `seal()` no new gates can be added.
+- **Leaf loading is asynchronous** — `loadLeaf` uses `await import()`. `_main.js` is a module with top-level `await`, so it must be used in an ESM context that supports it.
+- **Deleting a leaf = 2-line diff** — Remove the `await loadLeaf(...)` line and the `const { X } = ...` destructuring line. Everything else continues to work.
+
+---
+
+## 23. Module Deep Dive Summary — Complete Module Inventory
+
+| # | Module | Folder | Files | Layer | Imports | Imported by |
+|---|--------|--------|-------|-------|---------|-------------|
+| M0 | CLI contract | `cli/` | `cli.js` | Entry | `circuit/`, `sim/`, `_main.js` (side effect) | Browser entry |
+| M1 | Core math & state | `src/core/` | `Complex.js`, `Matrix.js`, `StateVector.js`, `SparseSummary.js` | L1 | internal `core/` only | `circuit/`, `sim/`, `measurement/` |
+| M2 | Data model & serialization | `src/circuit/` | `GateColumn.js`, `Circuit.js`, `_GateRegistry.js`, `Flatten.js`, `Serializer.js`, `URLCodec.js`, `Ascii.js` | L2 | `core/` + `circuit/` | `sim/`, `measurement/`, `_main.js` |
+| M3 | Execution engine | `src/sim/` | `_kernel.js`, `_Evaluator.js`, `StepTrace.js`, `_stepTraceApply.js`, `_stepTraceCompare.js`, `_limits.js`, `analytic.js` | L3 | `core/`, `circuit/` | `_main.js`, leaves |
+| M4 | Measurement | `src/measurement/` | `_measurement.js` | L3+ | `core/` | leaves, UI |
+| M5 | Gate catalog | `src/gates/` | `_basis.js`, `_param.js`, `gateInfo.js` | Content | `core/` | `_main.js` only |
+| M6 | Algorithms | `src/algorithms/` | `_dj.js`, `grover.js`, `qft.js`, `shor.js` | Algorithm | `circuit/` | `_main.js`, `sim/` |
+| M7 | History | `src/state/` | `History.js` | State | `circuit/` | `_main.js`, UI |
+| M8 | IDE shell | `src/canvas/`, `src/editor/`, `src/ui/` | ~50 files | UI (DOM) | — | `_main.js` |
+| M9 | Debugger | `src/debugger/` | 6 files | Leaf | `circuit/`, `sim/` | `_main.js` only |
+| M10 | Inspector | `src/inspector/` | 6 files | Leaf | `sim/` | `_main.js` only |
+| M11 | AI | `src/ai/` | 8 files | Leaf | `circuit/`, `sim/` | `_main.js` only |
+
+**Load-bearing invariants (all verified by this guide):**
+1. Zero external dependencies — no `npm install`, no bundlers, no quantum libraries
+2. Named exports only — no default exports, no barrel/`index.js` files
+3. Core is DOM-free — `core/`, `circuit/`, `sim/`, `measurement/` never reference `window`/`document`
+4. Layering is strict — `core/` → `circuit/` → `sim/` → leaves, no cycles
+5. `gates/` and leaves imported exclusively by `_main.js`
+6. Zero inter-leaf edges — no imports between `debugger/`, `inspector/`, `ai/`
+7. `StepTrace` owned by `sim/`, consumed read-only by all leaves
+8. Max 400 lines per file — all source files comply
+9. Split `Float64Array` state vector — `re[]`/`im[]`, never interleaved or `Complex[]`
+10. Matrix-free pairwise updates — `O(2^n)` per gate, stride-`2^t` block iteration
+11. Little-endian internal — row q = bit q; big-endian ket labels only in UI
+12. Every source module has a 1:1 `*.test.js` mirror in `test/`
+
+---
+
+## 24. How to Read Any Line of SimQC
+
+When you encounter an unfamiliar line of code, trace it through this decision tree:
+
+1. **Which folder is it in?**
+   - `src/core/` → Pure math. Look at `StateVector.js` for buffer access, `Complex.js`/`Matrix.js` for definition-time math.
+   - `src/circuit/` → Passive data. Look at `GateColumn.js` for `Gate`/`GateColumn`, `Circuit.js` for the grid, `_GateRegistry.js` for gate lookup, `Flatten.js` for instructions, `Serializer.js` for JSON.
+   - `src/sim/` → Execution. Look at `_kernel.js` for hot-path math, `_Evaluator.js` for single-buffer run, `StepTrace.js` for column-by-column stepping, `_limits.js` for qubit ceilings.
+   - `src/measurement/` → Non-unitary collapse. Look at `_measurement.js` for Born-rule sampling.
+   - `src/gates/` → Gate definitions. Look at `_basis.js` for fixed tuples, `_param.js` for rotations, `gateInfo.js` for metadata.
+   - `src/algorithms/` → Circuit builders. Look at `_dj.js`, `grover.js`, `qft.js`, `shor.js`.
+   - `src/debugger/`, `src/inspector/`, `src/ai/` → Leaves. They read `StepTrace` only.
+   - `src/canvas/`, `src/editor/`, `src/ui/` → UI. They format labels and pixels, never do bit math.
+   - `cli/cli.js` → Headless pipe. `stdin` JSON → `stdout` state vector.
+
+2. **What does it import?** The import statements tell you the layer. If a file in `sim/` imports something from `ui/` or `gates/`, it's a layering violation.
+
+3. **What does it export?** Named export matching the filename. `PascalCase.js` → class, `camelCase.js` → bare function.
+
+4. **Is it in a hot loop?** If it's in `sim/_kernel.js`, it must have zero heap allocation — no `Complex`, no `Matrix`, no objects, no array literals inside loops.
+
+5. **Is it reading or writing state?** `core/StateVector.js` buffers are the single source of truth. `sim/` mutates them; leaves read them via `StepTrace.currentState`; UI formats them as labels.
+
+---
+
+*End of study guide. The guide now covers all 12 modules plus the CLI and bootstrap, with in-depth line-level explanations for every source file. Keep this file with the repo as the single starting document for understanding SimQC.*
