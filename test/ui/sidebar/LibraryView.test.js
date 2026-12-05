@@ -10,6 +10,7 @@ function node(tag) {
     setAttribute(k, v) { this.attrs[k] = v; },
     addEventListener(t, fn) { listeners[t] = fn; },
     click() { listeners.click?.(); },
+    input() { listeners.input?.(); },
     set textContentReset(_) { this.children = []; },
   };
 }
@@ -62,6 +63,36 @@ test('re-renders when the library changes', () => {
   t.state.circuits = [{ name: 'New', qubits: 1, savedAt: 0 }];
   t.state.cb();
   ok(walk(t.root).some((n) => n.dataset.name === 'New'));
+});
+
+test('search box filters circuits and subcircuits by name as you type', () => {
+  const t = setup({ circuits: [{ name: 'Bell', qubits: 2, savedAt: 1 }, { name: 'GHZ', qubits: 3, savedAt: 1 }], subs: [{ name: 'Oracle', qubits: 2 }, { name: 'Bell pair', qubits: 2 }] });
+  const search = walk(t.root).find((n) => n.className === 'library-search');
+  ok(search, 'search input is rendered');
+  strictEqual(search.type, 'search');
+  const shownNames = () => walk(t.root).filter((n) => n.className === 'library-item').map((n) => n.dataset.name);
+  deepStrictEqual(shownNames(), ['Bell', 'GHZ', 'Oracle', 'Bell pair']);
+  search.value = 'BEL';
+  search.input();
+  deepStrictEqual(shownNames(), ['Bell', 'Bell pair']);
+  search.value = 'zzz';
+  search.input();
+  deepStrictEqual(shownNames(), []);
+  ok(walk(t.root).some((n) => n.textContent === 'No saved circuit matches "zzz".'));
+  ok(walk(t.root).some((n) => n.textContent === 'No subcircuit matches "zzz".'));
+  search.value = '';
+  search.input();
+  strictEqual(shownNames().length, 4);
+});
+
+test('a search that matches nothing in one list keeps the other list intact', () => {
+  const t = setup({ circuits: [{ name: 'Bell', qubits: 2, savedAt: 1 }], subs: [{ name: 'Oracle', qubits: 2 }] });
+  const search = walk(t.root).find((n) => n.className === 'library-search');
+  search.value = 'oracle';
+  search.input();
+  ok(walk(t.root).some((n) => n.textContent === 'No saved circuit matches "oracle".'));
+  ok(walk(t.root).some((n) => n.dataset.name === 'Oracle'));
+  ok(!walk(t.root).some((n) => n.dataset.name === 'Bell'));
 });
 
 test('buttons carry accessible names that include the item', () => {

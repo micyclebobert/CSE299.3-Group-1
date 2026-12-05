@@ -41,6 +41,7 @@ import { safeStorage } from './safeStorage.js';
 import { migrateStorage } from './_storageKeys.js';
 import { describeCell } from '../canvas/_cellDescription.js';
 import { LibraryView } from '../sidebar/LibraryView.js';
+import { unloadGuard } from './unloadGuard.js';
 
 // ---------------------------------------------------------------------------
 // browserApp — slim DOM orchestrator for the SimQC browser shell.
@@ -193,6 +194,8 @@ export function browserApp(deps) {
     onOpened: (kind, parent) => { if (viewRefs.learn) viewRefs.learn.documentOpened(kind, parent); },
     onRelabel: () => { if (viewRefs.learn) viewRefs.learn.docTabs.render(); },
   });
+  // Reload, close or navigate away while the open circuit has unsaved changes asks the browser to confirm first.
+  unloadGuard(window, () => viewRefs.library.isDirty());
 
   // One command registry + one keydown dispatcher replace the per-module key handlers.
   const registry = new CommandRegistry();
@@ -237,17 +240,20 @@ export function browserApp(deps) {
     commands: registry, doc: document, storage: store, canvas, getScale: () => (canvasUi.getScale ? canvasUi.getScale() : 1),
     showWelcome: () => viewRefs.learn.docTabs.openWelcome(), showDocument: () => viewRefs.learn.docTabs.showDocument(),
   });
+  // Created before learnSetup: the Welcome tab may open at startup and hide toolbar groups, which the overflow must measure without.
+  const mainToolbar = document.getElementById('main-toolbar');
+  const overflow = mainToolbar ? toolbarOverflow(mainToolbar, registry, { openMenu: (items, x, y) => contextMenu.open(items, x, y), doc: document, win: window }) : null;
   viewRefs.learn = learnSetup(app, {
     walkthroughs: help.list, openWalkthrough: help.open,
     commands: registry, library: viewRefs.library, examples: examples ?? [], doc: document, storage: store, sidebar, showPanel,
     details: () => details,
     els: { strip: document.getElementById('doc-tabs'), breadcrumb: document.getElementById('doc-breadcrumb'), back: document.getElementById('doc-back'), welcome: document.getElementById('tab-welcome'), examples: document.getElementById('sidebar-view-examples') },
+    // Hiding the circuit controls on Welcome; on return, the toolbar overflow is re-measured against the visible groups.
+    onWelcomeChange: (on) => { document.getElementById('editor-head')?.classList.toggle('is-welcome', on); if (!on) overflow?.update(); },
   });
   if (storage.sharedLoaded()) viewRefs.learn.docTabs.showDocument();
   bindCommandButtons(registry, document, () => ({}));
   bindCommandAttributes(registry, document, () => ({}));
-  const mainToolbar = document.getElementById('main-toolbar');
-  if (mainToolbar) toolbarOverflow(mainToolbar, registry, { openMenu: (items, x, y) => contextMenu.open(items, x, y), doc: document, win: window });
   // Left side bar: views are registered by id; the activity bar renders whatever is registered.
   const activityEl = document.getElementById('activity-bar');
   if (activityEl) {

@@ -8,7 +8,7 @@ import { fakeDoc, makeEl, byClass } from '../../helpers/fakeDom.js';
 const memory = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); } }; };
 const example = { id: 'bell', title: 'Bell', description: 'd', note: 'Watch the pair.', tags: ['t'], numQubits: 2 };
 
-function setup({ storage = memory(), examples = [example] } = {}) {
+function setup({ storage = memory(), examples = [example], onWelcomeChange } = {}) {
   const changeHandlers = [];
   const app = { documentEpoch: 1, onChange(h) { changeHandlers.push(h); } };
   const opened = [];
@@ -23,8 +23,8 @@ function setup({ storage = memory(), examples = [example] } = {}) {
   sidebar.register({ id: 'gates' });
   const commands = new CommandRegistry();
   const els = { strip: makeEl('div'), breadcrumb: makeEl('span'), back: makeEl('button'), welcome: makeEl('div'), examples: makeEl('div') };
-  els.welcome.classList = { toggle: (c, on) => { els.welcome.active = on; }, contains: () => false };
-  const learn = learnSetup(app, { commands, library, examples, doc: fakeDoc(), storage, sidebar, showPanel() {}, details: () => ({ refresh: (f) => refreshed.push(f) }), els });
+  els.welcome.classList = { toggle: (c, on) => { els.welcome.active = on; }, contains: () => els.welcome.active === true };
+  const learn = learnSetup(app, { commands, library, examples, doc: fakeDoc(), storage, sidebar, showPanel() {}, details: () => ({ refresh: (f) => refreshed.push(f) }), els, onWelcomeChange });
   return { learn, app, sidebar, commands, els, refreshed, changeHandlers, opened };
 }
 
@@ -33,6 +33,22 @@ test('registers the Examples view and shows Welcome on first visit', () => {
   deepStrictEqual(s.sidebar.list().map((v) => v.id), ['gates', 'examples']);
   strictEqual(s.els.welcome.active, true);
   strictEqual(s.learn.docTabs.welcomeOpen, true);
+});
+
+test('onWelcomeChange fires only when Welcome is entered or left, not on every redraw', () => {
+  const changes = [];
+  const s = setup({ onWelcomeChange: (on) => changes.push(on) });
+  // Welcome opens on first visit: one entry, no repeat from the redraw that follows.
+  deepStrictEqual(changes, [true]);
+  s.learn.docTabs.render();
+  deepStrictEqual(changes, [true]);
+  s.learn.docTabs.showDocument();
+  deepStrictEqual(changes, [true, false]);
+  s.learn.docTabs.render();
+  s.learn.docTabs.showDocument();
+  deepStrictEqual(changes, [true, false]);
+  s.learn.docTabs.openWelcome();
+  deepStrictEqual(changes, [true, false, true]);
 });
 
 test('Show on startup off closes Welcome, and Help: Welcome reopens it', () => {

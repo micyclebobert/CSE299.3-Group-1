@@ -107,6 +107,11 @@ textarea { width: 100%; height: 140px; font-family: var(--simqc-font-mono); padd
 .toolbar-group { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 2px; }
 .toolbar-sep { flex: 0 0 1px; align-self: stretch; margin: 2px var(--simqc-space-2); background: var(--simqc-border-strong); }
 #main-toolbar .danger { color: var(--simqc-danger); border-color: var(--simqc-danger); }
+/* Welcome tab is showing: circuit, run and debugger controls do not apply to the start page. Panel toggles and theme stay. */
+.editor-head.is-welcome .welcome-hide,
+.editor-head.is-welcome .toolbar-sep,
+.editor-head.is-welcome .toolbar-more,
+.editor-head.is-welcome .debug-bar-dock { display: none !important; }
 
 /* Debug bar: its own row under the toolbar (never over the column ruler). */
 .debug-bar-dock { flex: 0 0 auto; display: flex; justify-content: center; }
@@ -204,7 +209,8 @@ details.section > summary { cursor: pointer; font-weight: 600; padding: var(--si
 .breakpoint-remove { padding: 0 6px; }
 .breakpoint-empty { padding: 4px 6px; color: var(--simqc-text-muted); }
 
-/* Library side bar: Circuits and Subcircuits lists */
+/* Library side bar: search box, then Circuits and Subcircuits lists */
+.library-search { width: 100%; margin-bottom: var(--simqc-space-2); }
 .library-section { margin-bottom: var(--simqc-space-2); }
 .library-heading { display: flex; align-items: center; gap: var(--simqc-space-1); padding-bottom: var(--simqc-space-1); border-bottom: 1px solid var(--simqc-border); }
 .library-title { flex: 1; font-weight: 600; }

@@ -51,19 +51,19 @@
           <button class="panel-toggle selected" data-toggle="bottom" title="Show or hide the bottom panel" aria-label="Toggle Inspector panel"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="pt-frame" x="1.5" y="2.5" width="13" height="11" rx="1.5"/><rect class="pt-fill" x="2.5" y="8.5" width="11" height="4"/></svg></button>
           <button class="panel-toggle selected" data-toggle="right" title="Show or hide the details panel" aria-label="Toggle Details panel"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="pt-frame" x="1.5" y="2.5" width="13" height="11" rx="1.5"/><rect class="pt-fill" x="9.5" y="3.5" width="4" height="9"/></svg></button>
         </span>
-        <span class="toolbar-group" role="group" aria-label="Run">
+        <span class="toolbar-group welcome-hide" role="group" aria-label="Run">
           <button id="btn-simulate" class="primary" title="Run the whole circuit and show the final state">Run to end</button>
           <button id="btn-reset" class="icon-btn" title="Rewind the debugger to step 0" aria-label="Rewind debugger">&#9198;</button>
         </span>
         <span class="toolbar-sep" aria-hidden="true"></span>
-        <span class="toolbar-group" role="group" aria-label="Qubits and columns">
+        <span class="toolbar-group welcome-hide" role="group" aria-label="Qubits and columns">
           <button id="btn-add-row" title="Add a qubit row" aria-label="Add qubit">+ Qubit</button>
           <button id="btn-remove-row" title="Remove the last qubit row; refused while a gate uses that row or when only one row is left" aria-label="Remove qubit">&minus; Qubit</button>
           <button id="btn-add-col" title="Add a column" aria-label="Add column">+ Column</button>
           <button id="btn-remove-col" title="Remove the last column and any gates in it; Undo restores it" aria-label="Remove column">&minus; Column</button>
         </span>
         <span class="toolbar-sep" aria-hidden="true"></span>
-        <span class="toolbar-group" role="group" aria-label="File and history">
+        <span class="toolbar-group welcome-hide" role="group" aria-label="File and history">
           <button id="btn-new-circuit" title="Start a new circuit (prompts to save the current one)">New</button>
           <button id="btn-save-circuit" title="Save the circuit to the Library, or update the subcircuit being edited. Asks for a name the first time; an empty circuit is refused">Save</button>
           <button id="btn-undo" class="icon-btn" title="Undo" aria-label="Undo">↶</button>
@@ -71,10 +71,10 @@
         </span>
         <span class="toolbar-sep" aria-hidden="true"></span>
         <span class="toolbar-group" role="group" aria-label="Clear and theme">
-          <button id="btn-clear" class="danger" title="Remove every gate and column (qubit rows are kept); Undo restores them" aria-label="Clear circuit">Clear</button>
+          <button id="btn-clear" class="danger welcome-hide"title="Remove every gate and column (qubit rows are kept); Undo restores them" aria-label="Clear circuit">Clear</button>
           <button id="btn-theme" class="theme-toggle icon-btn" title="Toggle light/dark theme" aria-label="Toggle light/dark theme">◐</button>
         </span>
-        <span class="zoom-controls" role="group" aria-label="Zoom">
+        <span class="zoom-controls welcome-hide" role="group" aria-label="Zoom">
           <button type="button" id="btn-zoom-out" class="icon-btn" aria-label="Zoom out">&minus;</button>
           <span id="zoom-readout" class="zoom-readout" aria-live="polite" title="Current canvas zoom">100%</span>
           <button type="button" id="btn-zoom-in" class="icon-btn" aria-label="Zoom in">+</button>

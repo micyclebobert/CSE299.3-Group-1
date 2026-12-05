@@ -15,7 +15,8 @@ import { welcomeStore } from './welcomeStore.js';
 import { shortcutGroups } from './shortcutGroups.js';
 import { registerLearnCommands } from '../commands/registerLearnCommands.js';
 
-export function learnSetup(app, { commands, library, examples = [], doc = document, storage = null, sidebar, showPanel, details = () => null, els, walkthroughs = () => [], openWalkthrough = () => {} }) {
+// onWelcomeChange(on) fires only when the Welcome tab is entered or left (not on every tab redraw).
+export function learnSetup(app, { commands, library, examples = [], doc = document, storage = null, sidebar, showPanel, details = () => null, els, walkthroughs = () => [], openWalkthrough = () => {}, onWelcomeChange = () => {} }) {
   const store = welcomeStore(storage);
   let lesson = null;
 
@@ -24,6 +25,7 @@ export function learnSetup(app, { commands, library, examples = [], doc = docume
     onActivate: (active) => {
       if (!els.welcome) return;
       const on = active === 'welcome';
+      if (on !== els.welcome.classList.contains('active')) onWelcomeChange(on);
       els.welcome.classList.toggle('active', on);
       if (on) welcome.render();
     },
