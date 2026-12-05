@@ -283,7 +283,8 @@ test('selecting any covered row selects the whole box; delete removes it as one 
   strictEqual(app.getSelectedEntry(), null, 'selecting a placed gate must not arm it for placement');
   deepStrictEqual(app.getSelectedCell(), { column: 0, row: 1 });
   strictEqual(app.deleteGate(0, 1).conflict, false);
-  strictEqual(app.currentCircuit.columns[0].gates.length, 0);
+  strictEqual(app.currentCircuit.columns.every((c) => c.gates.length === 0), true, 'the box is gone');
+  strictEqual(app.currentCircuit.columns.length, 0, 'the column it emptied is trimmed, so the end marker moves back');
 });
 
 test('moveGate moves a whole box and rejects overlapping moves', () => {
