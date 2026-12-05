@@ -136,6 +136,26 @@ describe('callProvider', () => {
     assert.equal(body.stream, true);
     assert.equal(body.options.num_ctx, 8192);
   });
+  it('forwards system, sampling and json mode', async () => {
+    const fetchMock = mockFetch(okResponse('{}'));
+    await callProvider('x', { system: 'sys', temperature: 0.2, seed: 3, json: true });
+    const body = JSON.parse(fetchMock.callArgs().init.body);
+    assert.equal(body.messages[0].role, 'system');
+    assert.equal(body.options.temperature, 0.2);
+    assert.equal(body.options.seed, 3);
+    assert.equal(body.format, 'json');
+  });
+  it('retries once without json mode when the provider rejects it', async () => {
+    const bodies = [];
+    globalThis.fetch = async (_url, init) => {
+      bodies.push(JSON.parse(init.body));
+      return bodies.length === 1 ? new Response('', { status: 400 }) : okResponse('{"a":1}');
+    };
+    assert.equal(await callProvider('x', { json: true }), '{"a":1}');
+    assert.equal(bodies.length, 2);
+    assert.equal(bodies[0].format, 'json');
+    assert.equal(bodies[1].format, undefined);
+  });
   it('throws on non-ok HTTP status', async () => {
     mockFetch(new Response('', { status: 500 }));
     await assert.rejects(callProvider('x'), /Ollama HTTP 500/);

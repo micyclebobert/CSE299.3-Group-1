@@ -14,8 +14,9 @@ import {
   healthErrorMessage,
   modelCandidates,
 } from './_providerClient.js';
+import { EXPLAINER_SYSTEM, EXPLAINER_SAMPLING } from './_prompts.js';
 
-const PROMPT_VERSION = '2';
+const PROMPT_VERSION = '3';
 
 // Minimal standalone fallback; _main.js injects the full descriptions map (options.gateDescriptions).
 const FALLBACK_DESCRIPTIONS = {
@@ -35,10 +36,7 @@ const FALLBACK_DESCRIPTIONS = {
  */
 function buildPrompt(instructions, summaries, numQubits, options = {}) {
   const lines = [];
-  lines.push(
-    'You are a quantum computing tutor. Explain the following quantum circuit '
-    + 'step by step for a student learning quantum circuits. '
-  );
+  lines.push('Explain the following quantum circuit.');
   lines.push(`The circuit acts on ${numQubits} qubit row(s) (row 0 is the top row). Basis-state kets are written |q_{n-1} ... q_1 q_0>, so row 0 is the RIGHTMOST digit (in a 2-row circuit, the ket |ab> has a on row 1 and b on row 0).`);
   lines.push(`It contains ${instructions.length} gate instruction(s) across virtual columns.`);
 
@@ -91,10 +89,7 @@ function buildPrompt(instructions, summaries, numQubits, options = {}) {
     lines.push('');
   }
 
-  lines.push(
-    'Provide a concise, step-by-step explanation of what each gate does, how the state evolves, '
-    + 'and what entanglement (if any) is created. Use plain language and reference the qubit rows by number.'
-  );
+  lines.push('Explain what each gate does, how the state evolves, and what entanglement (if any) is created.');
   return lines.join('\n');
 }
 
@@ -120,7 +115,7 @@ async function explainPrompt(prompt, options = {}) {
   const canonicalJson = options.canonicalJson;
   const model = options.model || DEFAULT_MODEL;
   const promptVersion = options.promptVersion || PROMPT_VERSION;
-  const cacheKeyInput = canonicalJson ? `${canonicalJson}|${promptVersion}|${model}` : null;
+  const cacheKeyInput = canonicalJson ? `${canonicalJson}|${promptVersion}|${model}|${EXPLAINER_SYSTEM}` : null;
   const cacheKey = cache && cacheKeyInput !== null ? Cache.computeKey(cacheKeyInput) : null;
 
   if (cacheKey !== null && cache.has(cacheKey)) {
@@ -140,7 +135,7 @@ async function explainPrompt(prompt, options = {}) {
           throw err;
         }
       }
-      const result = await callProvider(prompt, { model: m, ...options });
+      const result = await callProvider(prompt, { system: EXPLAINER_SYSTEM, ...EXPLAINER_SAMPLING, model: m, ...options });
       if (cacheKey !== null) {
         cache.set(cacheKey, result);
       }
@@ -191,6 +186,11 @@ function templateFallback(instructions, descriptions = FALLBACK_DESCRIPTIONS) {
  * Primary export matching the base filename (AIExplainer.js -> AIExplainer).
  */
 export class AIExplainer {
+  /** The system message explain() sends alongside the prompt. */
+  static get systemPrompt() {
+    return EXPLAINER_SYSTEM;
+  }
+
   /** The prompt explain() sends (pure; lets callers show exactly what was asked). */
   static buildPrompt(instructions, summaries, numQubits) {
     return buildPrompt(instructions, summaries, numQubits);
@@ -209,8 +209,7 @@ export class AIExplainer {
    * @param {number} numQubits
    * @param {object} [options]
    * @param {object} [options.provider] - { kind: 'ollama'|'openai', baseUrl, apiKey? }; default local Ollama
-   * @param {object} [options.provider] - { kind: 'ollama'|'openai', baseUrl, apiKey? }; default local Ollama
- * @param {string} [options.model]
+   * @param {string} [options.model]
    * @param {Cache} [options.cache]
    * @param {string} [options.canonicalJson]
    * @param {boolean} [options.strict] - rethrow provider failures instead of returning the template
@@ -241,8 +240,8 @@ export class AIExplainer {
     const sparseIdentity = `${numQubits}|${k === undefined ? '' : k}|${probThreshold === undefined ? '' : probThreshold}`;
     const cacheKeyInput =
       stateIdentity !== undefined && canonicalJson
-        ? `${canonicalJson}|${stateIdentity}|${stateBoundary}|${selectedStep === undefined ? '' : selectedStep}|${promptVersion}|${model}|${sparseIdentity}`
-        : `${canonicalJson}|${stateBoundary}|${promptVersion}|${model}|${sparseIdentity}`;
+        ? `${canonicalJson}|${stateIdentity}|${stateBoundary}|${selectedStep === undefined ? '' : selectedStep}|${promptVersion}|${model}|${sparseIdentity}|${EXPLAINER_SYSTEM}`
+        : `${canonicalJson}|${stateBoundary}|${promptVersion}|${model}|${sparseIdentity}|${EXPLAINER_SYSTEM}`;
     const cacheKey =
       cache && canonicalJson ? Cache.computeKey(cacheKeyInput) : null;
 
@@ -267,7 +266,7 @@ export class AIExplainer {
       }
       for (const m of models) {
         try {
-          const result = await callProvider(prompt, { provider: options.provider, model: m, num_ctx: options.num_ctx, stream: options.stream, onChunk: options.onChunk });
+          const result = await callProvider(prompt, { provider: options.provider, model: m, num_ctx: options.num_ctx, stream: options.stream, onChunk: options.onChunk, system: EXPLAINER_SYSTEM, ...EXPLAINER_SAMPLING });
           if (cacheKey !== null) {
             cache.set(cacheKey, result);
           }
@@ -298,8 +297,7 @@ export class AIExplainer {
    * @param {string} prompt - fully composed explanation prompt
    * @param {object} [options]
    * @param {object} [options.provider] - { kind: 'ollama'|'openai', baseUrl, apiKey? }; default local Ollama
-   * @param {object} [options.provider] - { kind: 'ollama'|'openai', baseUrl, apiKey? }; default local Ollama
- * @param {string} [options.model]
+   * @param {string} [options.model]
    * @param {Cache} [options.cache]
    * @param {string} [options.canonicalJson]
    * @param {boolean} [options.stream=false] - stream chunks from the provider

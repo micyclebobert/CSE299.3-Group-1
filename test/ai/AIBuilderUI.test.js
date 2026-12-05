@@ -23,7 +23,7 @@ function mockFetch(responseOrError) {
       });
     }
     if (responseOrError instanceof Error) throw responseOrError;
-    return responseOrError;
+    return responseOrError.clone();
   };
   fakeFetch.callCount = () => callCount;
   globalThis.fetch = fakeFetch;

@@ -50,10 +50,29 @@ export function parseModelList(provider, body) {
   return list.map((m) => m && m[key]).filter((n) => typeof n === 'string' && n.length > 0);
 }
 
-export function chatBody(provider, model, prompt, stream, numCtx) {
+// extras: { system?: string, temperature?: number, seed?: integer, json?: boolean }
+// json asks the provider to constrain output to a JSON object (Ollama
+// `format: "json"`, OpenAI `response_format: json_object`).
+export function chatBody(provider, model, prompt, stream, numCtx, extras = {}) {
   const p = normalizeProvider(provider);
-  const body = { model, messages: [{ role: 'user', content: prompt }], stream };
-  if (p.kind === 'ollama') body.options = { num_ctx: numCtx };
+  const messages = [];
+  if (typeof extras.system === 'string' && extras.system.length > 0) {
+    messages.push({ role: 'system', content: extras.system });
+  }
+  messages.push({ role: 'user', content: prompt });
+  const body = { model, messages, stream };
+  const hasTemp = typeof extras.temperature === 'number';
+  const hasSeed = Number.isInteger(extras.seed);
+  if (p.kind === 'ollama') {
+    body.options = { num_ctx: numCtx };
+    if (hasTemp) body.options.temperature = extras.temperature;
+    if (hasSeed) body.options.seed = extras.seed;
+    if (extras.json === true) body.format = 'json';
+  } else {
+    if (hasTemp) body.temperature = extras.temperature;
+    if (hasSeed) body.seed = extras.seed;
+    if (extras.json === true) body.response_format = { type: 'json_object' };
+  }
   return body;
 }
 

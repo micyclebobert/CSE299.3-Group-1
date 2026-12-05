@@ -29,7 +29,9 @@ export const explainAIAnalysis = Object.freeze({
     const explainer = new ai.Explainer();
     const model = ctx.getModel?.();
     const provider = ctx.getProvider?.();
-    const prompt = typeof ai.Explainer.buildPrompt === 'function' ? ai.Explainer.buildPrompt(instructions, summaries, app.numQubits) : '';
+    const userPrompt = typeof ai.Explainer.buildPrompt === 'function' ? ai.Explainer.buildPrompt(instructions, summaries, app.numQubits) : '';
+    const systemPrompt = typeof ai.Explainer.systemPrompt === 'string' ? ai.Explainer.systemPrompt : '';
+    const prompt = systemPrompt ? `[system]\n${systemPrompt}\n\n[user]\n${userPrompt}` : userPrompt;
     const text = await explainer.explain(instructions, summaries, app.numQubits, {
       provider,
       model,

@@ -106,6 +106,11 @@ export async function selectModel(preferences, options = {}) {
  * @param {string} [options.model]
  * @param {boolean} [options.stream=false] - when true, reads the NDJSON (Ollama) or SSE (OpenAI) stream
  * @param {function} [options.onChunk] - called per streaming content chunk
+ * @param {string} [options.system] - system message
+ * @param {number} [options.temperature]
+ * @param {number} [options.seed] - integer sampling seed
+ * @param {boolean} [options.json] - constrain output to JSON; dropped automatically
+ *   (one retry) when the provider rejects it with HTTP 400/422
  * @returns {Promise<string>}
  */
 export async function callProvider(prompt, options = {}) {
@@ -115,12 +120,17 @@ export async function callProvider(prompt, options = {}) {
   const numCtx = options.num_ctx !== undefined ? options.num_ctx : DEFAULT_NUM_CTX;
   const stream = options.stream === true;
   const onChunk = typeof options.onChunk === 'function' ? options.onChunk : null;
-  const res = await fetch(chatUrl(provider), {
+  const extras = { system: options.system, temperature: options.temperature, seed: options.seed, json: options.json === true };
+  const post = (ex) => fetch(chatUrl(provider), {
     method: 'POST',
     signal: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(PROVIDER_TIMEOUT_MS) : undefined,
     headers: { 'Content-Type': 'application/json', ...authHeaders(provider) },
-    body: JSON.stringify(chatBody(provider, model, prompt, stream, numCtx)),
+    body: JSON.stringify(chatBody(provider, model, prompt, stream, numCtx, ex)),
   });
+  let res = await post(extras);
+  if (extras.json && (res.status === 400 || res.status === 422)) {
+    res = await post({ ...extras, json: false });
+  }
   if (!res.ok) {
     throw new Error(`${label} HTTP ${res.status}`);
   }

@@ -12,8 +12,10 @@ import { Serializer } from '../circuit/Serializer.js';
 import { HARD_CLI_CAP } from '../sim/_limits.js';
 import { DEFAULT_MODEL, checkProviderHealth, callProvider, healthErrorMessage, modelCandidates } from './_providerClient.js';
 import { isOpenAI } from './_provider.js';
+import { BUILDER_SYSTEM, BUILDER_SAMPLING, buildBuilderUserPrompt, buildRepairPrompt } from './_prompts.js';
 
 const DEFAULT_RETRIES = 3;
+const DEFAULT_REPAIRS = 2;
 
 // Gate string IDs the model may emit (the AI never injects raw matrices).
 const ALLOWED_GATES = new Set(['I', 'H', 'X', 'Y', 'Z', 'S', 'T', 'Rx', 'Ry', 'Rz', 'Cu1', 'CNOT', 'CZ', 'SWAP', 'Toffoli']);
@@ -140,40 +142,6 @@ function extractJson(text) {
 }
 
 /**
- * Build a prompt asking the model to emit canonical v1 JSON for a circuit.
- *
- * @param {string} prompt - natural-language request
- * @param {number} numQubits
- * @returns {string}
- */
-function buildBuildPrompt(prompt, numQubits) {
-  return (
-    'You are a quantum circuit author. Output ONLY canonical SimQC v1 JSON ' +
-    '(no markdown fences, no prose) for the following request on ' +
-    numQubits +
-    ' qubit rows (little-endian: row 0 is LSB). Use only these gate IDs: ' +
-    'I, H, X, Y, Z, S, T (single-qubit, "target" only); ' +
-    'Rx, Ry, Rz (single-qubit rotation, need "thetaRad"); ' +
-    'CNOT (target + 1 control), CZ (target + 1 control), ' +
-    'Toffoli (target + 2 controls), SWAP (target and target2, no controls), ' +
-    'Cu1 (controlled phase: target + 1 control + "thetaRad"). ' +
-    'Angles use thetaRad in radians. Controls use ' +
-    '{row, on}. Valid schema keys: gate, target, target2, thetaRad, controls. ' +
-    `Request: "${prompt}".\n` +
-    'Example output: {\n' +
-    '  "format": "simqc-circuit",\n' +
-    '  "version": 1,\n' +
-    '  "bitOrder": "little-endian",\n' +
-    '  "numQubits": 2,\n' +
-    '  "columns": [\n' +
-    '    [{"gate": "H", "target": 0}],\n' +
-    '    [{"gate": "CNOT", "target": 1, "controls": [{"row": 0, "on": true}]}]\n' +
-    '  ]\n' +
-    '}'
-  );
-}
-
-/**
  * Build a Circuit from a natural-language prompt via Ollama or an OpenAI-compatible provider.
  *
  * @param {string} prompt - natural-language request
@@ -182,6 +150,7 @@ function buildBuildPrompt(prompt, numQubits) {
  * @param {object} [options.provider] - { kind: 'ollama'|'openai', baseUrl, apiKey? }; default local Ollama
  * @param {string} [options.model]
  * @param {number} [options.retries=3]
+ * @param {number} [options.repairs=2] - times to re-prompt with the validation error
  * @param {boolean} [options.stream=false] - stream chunks from the provider
  * @param {function} [options.onChunk] - called per streaming content chunk
  * @returns {Promise<{ok: true, circuit, json, model} | {ok: false, error, json?, model?}>}
@@ -203,69 +172,87 @@ async function build(prompt, numQubits, options = {}) {
     };
   }
 
-  const jsonPrompt = buildBuildPrompt(prompt, numQubits);
   const model = options.model || DEFAULT_MODEL;
   const healthCheck = options.healthCheck !== false;
+  const retries = Number.isInteger(options.retries) && options.retries >= 1 ? options.retries : DEFAULT_RETRIES;
+  const repairs = Number.isInteger(options.repairs) && options.repairs >= 0 ? options.repairs : DEFAULT_REPAIRS;
+  const label = isOpenAI(options.provider) ? 'AI provider' : 'Ollama';
 
   // P1 #1: probe the provider once before attempting any chat call. On failure,
   // surface an actionable error instead of silently falling to template.
   if (healthCheck) {
     const healthy = await checkProviderHealth({ provider: options.provider, timeoutMs: 5000 });
     if (!healthy) {
-      return {
-        ok: false,
-        error: healthErrorMessage(options.provider),
-        model,
-      };
+      return { ok: false, error: healthErrorMessage(options.provider), model };
     }
   }
+
+  const callOptions = (m) => ({
+    provider: options.provider,
+    model: m,
+    num_ctx: options.num_ctx,
+    stream: options.stream,
+    onChunk: options.onChunk,
+    system: BUILDER_SYSTEM,
+    json: true,
+    ...BUILDER_SAMPLING,
+  });
 
   // P1 #2: try primary model, then fallback model on failure.
-  let raw;
-  let lastErr;
   const models = modelCandidates(options.provider, model);
-  for (const m of models) {
-    try {
-      raw = await callProviderWithRetry(
-        jsonPrompt,
-        { provider: options.provider, model: m, num_ctx: options.num_ctx, stream: options.stream, onChunk: options.onChunk },
-        Number.isInteger(options.retries) && options.retries >= 1 ? options.retries : DEFAULT_RETRIES
-      );
-      lastErr = null;
-      break;
-    } catch (err) {
-      lastErr = err;
+  const baseUserPrompt = buildBuilderUserPrompt(prompt, numQubits);
+  let userPrompt = baseUserPrompt;
+  let failure = null;
+
+  // Generate, then validate. A rejected answer is sent back to the model with
+  // the exact validation error (up to `repairs` times) before giving up.
+  for (let attempt = 0; attempt <= repairs; attempt += 1) {
+    let raw;
+    let lastErr = null;
+    for (const m of models) {
+      try {
+        raw = await callProviderWithRetry(userPrompt, callOptions(m), retries);
+        lastErr = null;
+        break;
+      } catch (err) {
+        lastErr = err;
+      }
     }
-  }
-  if (lastErr) {
-    return { ok: false, error: `${isOpenAI(options.provider) ? 'AI provider' : 'Ollama'} unavailable after retries: ${lastErr.message}`, model };
+    if (lastErr) {
+      return { ok: false, error: `${label} unavailable after retries: ${lastErr.message}`, model };
+    }
+
+    let parsed;
+    try {
+      parsed = extractJson(raw);
+    } catch (err) {
+      failure = { error: `Could not extract JSON from model output: ${err.message}`, json: raw, reason: err.message };
+      userPrompt = buildRepairPrompt(baseUserPrompt, raw, err.message);
+      continue;
+    }
+
+    // The model was told to reply {"error": "..."} for requests it cannot express.
+    if (parsed && typeof parsed.error === 'string' && parsed.columns === undefined) {
+      return { ok: false, error: `Model could not build this circuit: ${parsed.error}`, json: JSON.stringify(parsed), model };
+    }
+
+    let circuit;
+    try {
+      checkGateEntries(parsed, numQubits);
+      circuit = Serializer.fromJson(JSON.stringify(parsed));
+      if (circuit.numQubits !== numQubits) {
+        throw new Error(`model returned ${circuit.numQubits} qubit rows, expected ${numQubits}`);
+      }
+    } catch (err) {
+      failure = { error: `Circuit JSON failed validation: ${err.message}`, json: JSON.stringify(parsed), reason: err.message };
+      userPrompt = buildRepairPrompt(baseUserPrompt, JSON.stringify(parsed), err.message);
+      continue;
+    }
+
+    return { ok: true, circuit, json: JSON.stringify(parsed), model };
   }
 
-  let parsed;
-  try {
-    parsed = extractJson(raw);
-  } catch (err) {
-    return { ok: false, error: `Could not extract JSON from model output: ${err.message}`, json: raw, model };
-  }
-
-  let circuit;
-  try {
-    checkGateEntries(parsed, numQubits);
-    circuit = Serializer.fromJson(JSON.stringify(parsed));
-  } catch (err) {
-    return { ok: false, error: `Circuit JSON failed validation: ${err.message}`, json: JSON.stringify(parsed), model };
-  }
-
-  if (circuit.numQubits !== numQubits) {
-    return {
-      ok: false,
-      error: `Circuit JSON failed validation: model returned ${circuit.numQubits} qubit rows, expected ${numQubits}`,
-      json: JSON.stringify(parsed),
-      model,
-    };
-  }
-
-  return { ok: true, circuit, json: JSON.stringify(parsed), model };
+  return { ok: false, error: failure.error, json: failure.json, model };
 }
 
 /**
@@ -278,8 +265,8 @@ export class AIBuilder {
    * @param {number} numQubits
    * @param {object} [options]
    * @param {object} [options.provider] - { kind: 'ollama'|'openai', baseUrl, apiKey? }; default local Ollama
-   * @param {object} [options.provider] - { kind: 'ollama'|'openai', baseUrl, apiKey? }; default local Ollama
- * @param {string} [options.model]
+   * @param {string} [options.model]
+   * @param {number} [options.repairs=2] - times to re-prompt with the validation error
    * @param {number} [options.retries=3]
    * @param {boolean} [options.stream=false] - stream chunks from the provider
    * @param {function} [options.onChunk] - called per streaming content chunk

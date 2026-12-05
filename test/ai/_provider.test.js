@@ -62,6 +62,18 @@ describe('provider payloads', () => {
     const a = chatBody(oa, 'm', 'hi', false, 2048);
     assert.deepEqual(a, { model: 'm', messages: [{ role: 'user', content: 'hi' }], stream: false });
   });
+  it('chatBody adds system message, sampling and JSON mode per kind', () => {
+    const ex = { system: 'sys', temperature: 0.1, seed: 7, json: true };
+    const o = chatBody(undefined, 'm', 'hi', false, 2048, ex);
+    assert.deepEqual(o.messages, [{ role: 'system', content: 'sys' }, { role: 'user', content: 'hi' }]);
+    assert.deepEqual(o.options, { num_ctx: 2048, temperature: 0.1, seed: 7 });
+    assert.equal(o.format, 'json');
+    const a = chatBody(oa, 'm', 'hi', false, 2048, ex);
+    assert.equal(a.temperature, 0.1);
+    assert.equal(a.seed, 7);
+    assert.deepEqual(a.response_format, { type: 'json_object' });
+    assert.equal(a.options, undefined);
+  });
   it('chatContent extracts per kind and returns null when malformed', () => {
     assert.equal(chatContent(undefined, { message: { content: 'x' } }), 'x');
     assert.equal(chatContent(oa, { choices: [{ message: { content: 'y' } }] }), 'y');

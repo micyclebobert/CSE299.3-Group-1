@@ -26,7 +26,7 @@ function mockFetch(responseOrError) {
       });
     }
     if (responseOrError instanceof Error) throw responseOrError;
-    return responseOrError;
+    return responseOrError.clone();
   };
   fakeFetch.callArgs = () => callArgs;
   globalThis.fetch = fakeFetch;
@@ -58,7 +58,7 @@ describe('AIBuilder', () => {
   it('prompt lists the full gate set', async () => {
     const f = mockFetch(okResponse(JSON.stringify(bellJson)));
     await AIBuilder.build('bell', 2);
-    const content = JSON.parse(f.callArgs().init.body).messages[0].content;
+    const content = JSON.parse(f.callArgs().init.body).messages.find((m) => m.role === 'system').content;
     for (const gate of ['S', 'T', 'CZ', 'SWAP', 'Toffoli', 'Cu1', 'CNOT', 'Rx']) {
       assert.ok(content.includes(gate), `prompt mentions ${gate}`);
     }

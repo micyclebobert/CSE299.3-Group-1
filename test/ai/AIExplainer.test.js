@@ -1,14 +1,14 @@
 // =============================================================================
 // test/ai/AIExplainer.test.js
 // -----------------------------------------------------------------------------
-// Unit tests for src/ai/AIExplainer.js. Mocks global fetch (Ollama); no
-// network, no DOM, no LLM. Runs via node --test.
+// Unit tests for src/ai/AIExplainer.js. Mocks global fetch (Ollama); no network, no DOM, no LLM.
 // =============================================================================
 import assert from 'node:assert';
 import { describe, it, afterEach } from 'node:test';
 import { SparseSummary } from '../../src/ai/SparseSummary.js';
 import { AIExplainer } from '../../src/ai/AIExplainer.js';
 import { Cache } from '../../src/ai/Cache.js';
+import { EXPLAINER_SYSTEM } from '../../src/ai/_prompts.js';
 const realFetch = globalThis.fetch;
 const jsonResponse = (body) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 const tagsResponse = () => jsonResponse({ models: [{ name: 'qwen2.5:3b' }] });
@@ -35,7 +35,7 @@ function mockFetchCapturingPrompt() {
   let capturedPrompt = '';
   const fakeFetch = async (input, init) => {
     if (typeof input === 'string' && input.includes('/api/tags')) return tagsResponse();
-    capturedPrompt = JSON.parse(init.body).messages[0].content;
+    capturedPrompt = JSON.parse(init.body).messages.find((m) => m.role === 'user').content;
     return okResponse('ok')();
   };
   fakeFetch.prompt = () => capturedPrompt;
@@ -70,9 +70,10 @@ describe('AIExplainer', () => {
     assert.equal(body.model, 'qwen2.5:3b');
     assert.equal(body.stream, false);
     assert.equal(body.options.num_ctx, 4096);
-    assert.equal(body.messages[0].role, 'user');
-    assert.ok(body.messages[0].content.includes('H'));
-    assert.ok(body.messages[0].content.includes('CNOT'));
+    const user = body.messages.find((m) => m.role === 'user');
+    assert.equal(body.messages[0].role, 'system');
+    assert.ok(user.content.includes('H'));
+    assert.ok(user.content.includes('CNOT'));
   });
   it('uses options.model when provided', async () => {
     const fetchMock = mockFetch(okResponse('custom model response'));
@@ -137,7 +138,7 @@ describe('AIExplainer', () => {
   it('cache hit returns cached value without calling fetch', async () => {
     const fetchMock = mockFetch(okResponse('should not be called'));
     const cache = new Cache();
-    const key = Cache.computeKey('some-json|final|2|qwen2.5:3b|2||');
+    const key = Cache.computeKey('some-json|final|3|qwen2.5:3b|2|||' + EXPLAINER_SYSTEM);
     cache.set(key, 'cached explanation');
     const explainer = new AIExplainer();
     const result = await explainer.explain(
@@ -159,7 +160,7 @@ describe('AIExplainer', () => {
       2,
       { cache, canonicalJson: 'some-json' }
     );
-    const key = Cache.computeKey('some-json|final|2|qwen2.5:3b|2||');
+    const key = Cache.computeKey('some-json|final|3|qwen2.5:3b|2|||' + EXPLAINER_SYSTEM);
     assert.equal(cache.get(key), 'new explanation');
   });
   it('indexes summaries by virtual column, not instruction order', async () => {
@@ -288,8 +289,8 @@ describe('AIExplainer', () => {
       assert.equal(r.ok, true);
       assert.equal(r.explanation, 'warmed explanation');
     }
-    assert.equal(cache.get(Cache.computeKey('circuit-a|final|2|qwen2.5:3b|2||')), 'warmed explanation');
-    assert.equal(cache.get(Cache.computeKey('circuit-b|final|2|qwen2.5:3b|2||')), 'warmed explanation');
+    assert.equal(cache.get(Cache.computeKey('circuit-a|final|3|qwen2.5:3b|2|||' + EXPLAINER_SYSTEM)), 'warmed explanation');
+    assert.equal(cache.get(Cache.computeKey('circuit-b|final|3|qwen2.5:3b|2|||' + EXPLAINER_SYSTEM)), 'warmed explanation');
   });
   it('warmCache dedupes repeated jobs via cache (second job is a hit)', async () => {
     const fetchMock = mockFetch(okResponse('warmed explanation'));
