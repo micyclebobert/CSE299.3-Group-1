@@ -41,6 +41,7 @@ import { safeStorage } from './safeStorage.js';
 import { migrateStorage } from './_storageKeys.js';
 import { describeCell } from '../canvas/_cellDescription.js';
 import { LibraryView } from '../sidebar/LibraryView.js';
+import { saveMenuButton } from './saveMenuButton.js';
 import { unloadGuard } from './unloadGuard.js';
 
 // ---------------------------------------------------------------------------
@@ -216,6 +217,8 @@ export function browserApp(deps) {
     openContextMenu: () => placement.openContextMenu(),
     details: () => details,
     library: () => viewRefs.library,
+    groupNameProblem: (name) => viewRefs.library.groupNameProblem(name),
+    publishGroup: (name) => viewRefs.library.publishGroup(name),
     breakpointsView: () => viewRefs.breakpoints,
     clearPaletteSelection: () => clearPaletteSelection(),
     click: (selector) => { const el = document.querySelector(selector); if (el && typeof el.click === 'function') el.click(); },
@@ -241,6 +244,7 @@ export function browserApp(deps) {
     showWelcome: () => viewRefs.learn.docTabs.openWelcome(), showDocument: () => viewRefs.learn.docTabs.showDocument(),
   });
   // Created before learnSetup: the Welcome tab may open at startup and hide toolbar groups, which the overflow must measure without.
+  saveMenuButton(document.getElementById('btn-save-menu'), registry, { openMenu: (items, x, y) => contextMenu.open(items, x, y) });
   const mainToolbar = document.getElementById('main-toolbar');
   const overflow = mainToolbar ? toolbarOverflow(mainToolbar, registry, { openMenu: (items, x, y) => contextMenu.open(items, x, y), doc: document, win: window }) : null;
   viewRefs.learn = learnSetup(app, {

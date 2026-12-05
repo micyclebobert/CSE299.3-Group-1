@@ -363,3 +363,38 @@ test('corrupted stored subcircuits are dropped when the library is read', () => 
   BrowserUICircuitLibrary(app);
   deepStrictEqual(app.entries.map((e) => e.subcircuitName), ['good']);
 });
+
+function groupedCircuit(rows = 2) {
+  const def = new Circuit({ numQubits: rows, columns: [new GateColumn({ gates: [new Gate({ name: 'H', target: 0 })] })] });
+  return new Circuit({ numQubits: 3, columns: [new GateColumn({ gates: [new Gate({ subcircuit: 'Grp', target: 0, rowSpan: rows })] })], subcircuits: { Grp: def } });
+}
+
+test('a grouped subcircuit is published to the Library list and the palette', () => {
+  const app = fakeApp(groupedCircuit());
+  const lib = BrowserUICircuitLibrary(app);
+  strictEqual(lib.publishGroup('Grp'), true);
+  deepStrictEqual(lib.listItems(), ['Grp']);
+  deepStrictEqual(lib.listSubcircuits(), [{ name: 'Grp', qubits: 2 }]);
+  deepStrictEqual(app.entries.map((e) => e.name), ['user:Grp']);
+  ok(env.storage.get('simqc.subcircuits.v1').includes('Grp'), 'persisted');
+  strictEqual(lib.publishGroup('Missing'), false);
+});
+
+test('group names that are built-in or already in the Library are refused with a reason', () => {
+  const app = fakeApp(groupedCircuit());
+  const lib = BrowserUICircuitLibrary(app);
+  ok(lib.groupNameProblem('') !== '' && /built-in/.test(lib.groupNameProblem('H')) && lib.groupNameProblem('Fresh') === '');
+  lib.publishGroup('Grp');
+  ok(/already in the Library/.test(lib.groupNameProblem('Grp')));
+});
+
+test('restoring a parent drops boxes of a subcircuit whose row count changed and says so', () => {
+  const parent = groupedCircuit(2);
+  const resized = bell(3);
+  env.storage.set('simqc.subcircuits.v1', JSON.stringify([{ name: 'Grp', circuit: Serializer.toJson(resized) }]));
+  const app = fakeApp(resized);
+  const lib = BrowserUICircuitLibrary(app);
+  strictEqual(lib.restore({ name: null, json: Serializer.toJson(parent) }), true);
+  strictEqual(app.circuit.columns[0].gates.length + Object.keys(app.circuit.subcircuits).length, 0, 'the 2-row box and its definition are gone');
+  ok(/Removed 1 subcircuit box/.test(app.status));
+});

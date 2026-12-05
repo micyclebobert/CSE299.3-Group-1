@@ -15,6 +15,7 @@ import { hitTest } from '../../editor/hitTest.js';
 import { cellRegionInfo, rulerHoverInfo, rowLabelHoverInfo } from './regionHoverInfo.js';
 import { initSelectionView } from './_selectionView.js';
 import { viewportOf, stickyOffsets } from './_stickyGutters.js';
+import { initBoxOpen } from './_boxOpen.js';
 
 const GEOMETRY = gridGeometry.snap;
 const NO_FEEDBACK = { pointerTo() {}, update() {}, armGhost() {}, disarm() {}, setDropVisible() {} };
@@ -328,6 +329,7 @@ export function initPlacementView(app, canvas, interaction, { onPlace = () => {}
     reset();
   });
 
+  initBoxOpen(app, canvas, interaction, (ev) => cellAt(unpinLabels(toWorld(ev.offsetX, ev.offsetY))));
   canvas.addEventListener('pointercancel', reset);
   canvas.addEventListener('lostpointercapture', reset);
 

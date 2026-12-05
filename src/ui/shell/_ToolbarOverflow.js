@@ -17,7 +17,10 @@ export function toolbarOverflow(toolbarEl, registry, { openMenu, doc = document,
   if (typeof toolbarEl.querySelector !== 'function') return null;
   const commandByButton = new Map();
   for (const command of registry.list()) if (command.buttonId) commandByButton.set(command.buttonId, command.id);
-  const items = [...toolbarEl.querySelectorAll('.toolbar-group > button')].filter((el) => commandByButton.has(el.id));
+  // A button may also carry data-menu-commands: it opens a menu of those commands (e.g. the Save arrow) and, when it
+  // overflows, contributes them to "More" instead of itself.
+  const menuCommandsOf = (el) => (el.dataset?.menuCommands ? el.dataset.menuCommands.split(/\s+/).filter((id) => registry.has(id)) : []);
+  const items = [...toolbarEl.querySelectorAll('.toolbar-group > button')].filter((el) => commandByButton.has(el.id) || menuCommandsOf(el).length > 0);
   const zoomEl = toolbarEl.querySelector('.zoom-controls');
   const moreBtn = doc.createElement('button');
   moreBtn.type = 'button';
@@ -71,7 +74,9 @@ export function toolbarOverflow(toolbarEl, registry, { openMenu, doc = document,
       const group = el.parentElement;
       if (previousGroup && group !== previousGroup) out.push({ separator: true });
       previousGroup = group;
-      out.push({ command: commandByButton.get(el.id) });
+      const own = menuCommandsOf(el);
+      if (own.length > 0) out.push(...own.map((id) => ({ command: id })));
+      else out.push({ command: commandByButton.get(el.id) });
     }
     return out;
   }

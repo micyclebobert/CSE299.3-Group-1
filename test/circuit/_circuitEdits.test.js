@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { deepStrictEqual, strictEqual, throws, ok } from 'assert';
 import { Circuit } from '../../src/circuit/Circuit.js';
 import { Gate, GateColumn } from '../../src/circuit/GateColumn.js';
-import { insertRowAt, removeRowAt, insertColumnAt, removeColumnAt, rowIsFree, shiftGate } from '../../src/circuit/_circuitEdits.js';
+import { insertRowAt, removeRowAt, insertColumnAt, removeColumnAt, rowIsFree, shiftGate, trimEmptiedTail } from '../../src/circuit/_circuitEdits.js';
 
 const col = (...gates) => new GateColumn({ gates });
 const inner = new Circuit({ numQubits: 2, columns: [col(new Gate({ name: 'H', target: 0 }))] });
@@ -73,4 +73,18 @@ test('shiftGate moves a gate by a row delta', () => {
   const g = shiftGate(new Gate({ name: 'CNOT', target: 1, controls: [{ row: 0, on: true }] }), 2);
   strictEqual(g.target, 3);
   deepStrictEqual(g.controls, [{ row: 2, on: true }]);
+});
+
+test('trimEmptiedTail drops trailing columns the edit emptied, keeps ones that were already empty', () => {
+  const x = new Gate({ name: 'X', target: 0 });
+  const before = new Circuit({ numQubits: 2, columns: [col(x), col(x), col()] });
+  const emptied = before.withColumns([col(x), col(), col()]);
+  strictEqual(trimEmptiedTail(before, emptied), emptied, 'the last column was already empty, so the end stays after it');
+  const lastRemoved = new Circuit({ numQubits: 2, columns: [col(x), col(x)] });
+  const after = lastRemoved.withColumns([col(x), col()]);
+  strictEqual(trimEmptiedTail(lastRemoved, after).columns.length, 1);
+  strictEqual(trimEmptiedTail(lastRemoved, lastRemoved.withColumns([col(), col()])).columns.length, 0);
+  strictEqual(trimEmptiedTail(lastRemoved, lastRemoved), lastRemoved, 'nothing emptied: same instance');
+  const grown = lastRemoved.withColumns([col(x), col(x), col(x)]);
+  strictEqual(trimEmptiedTail(lastRemoved, grown), grown);
 });

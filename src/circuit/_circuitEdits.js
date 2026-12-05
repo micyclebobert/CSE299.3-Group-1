@@ -72,3 +72,12 @@ export function removeColumnAt(circuit, c) {
   return circuit.withColumns(circuit.columns.filter((_, i) => i !== c));
 }
 
+
+// After an edit that removed gates (delete, cut, move, group): drops the trailing columns that edit emptied, so the
+// end of the circuit follows the last remaining gate. Columns that were already empty before the edit stay.
+export function trimEmptiedTail(before, after) {
+  let n = after.columns.length;
+  const wasUsed = (c) => c < before.columns.length && before.columns[c].gates.length > 0;
+  while (n > 0 && after.columns[n - 1].gates.length === 0 && wasUsed(n - 1)) n -= 1;
+  return n === after.columns.length ? after : after.withColumns(after.columns.slice(0, n));
+}

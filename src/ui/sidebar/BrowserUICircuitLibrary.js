@@ -11,23 +11,22 @@
 import { Serializer } from '../../circuit/Serializer.js';
 import {
   libraryEntry, parseLibrary, filterValidItems, mergeImported, withItem, withoutItem,
-  hasGates, normalizeName, isUserEntryName, userEntryLabel, USER_ENTRY_PREFIX,
-  rowCountChange, referencesTo, removeReferences, blockedWhileEditing, refreshFromLibrary,
+  hasGates, normalizeName, USER_ENTRY_PREFIX,
+  rowCountChange, referencesTo, removeReferences, blockedWhileEditing, refreshFromLibrary, boxCount,
 } from '../../editor/subcircuitLibrary.js';
 import { findGate } from '../../editor/gateCatalog.js';
 import { STORAGE_KEYS } from '../shell/_storageKeys.js';
 import { circuitStore } from '../shell/circuitStore.js';
 import { nameDialog } from './nameDialog.js';
 import { downloadSubcircuits, pickSubcircuitFile } from './_subcircuitFiles.js';
+import { bindPaletteActions } from './_paletteActions.js';
 
 const LS_KEY = STORAGE_KEYS.subcircuits;
 
 // onOpened(kind, parent) fires after the open document changes: kind 'child' for a subcircuit edit
-// (parent = { name, json } of the document left behind) or 'replace' for any other whole-document swap.
+// (parent = the document left behind: { name, docName, label, json, savedJson }) or 'replace' for any other whole-document swap.
 // onRelabel() fires whenever the document name or dirty marker may have changed (e.g. after Save).
-function qubitsOf(json) {
-  try { return JSON.parse(json).numQubits ?? 0; } catch { return 0; }
-}
+const qubitsOf = (json) => { try { return JSON.parse(json).numQubits ?? 0; } catch { return 0; } };
 
 export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelection = () => {}, onOpened = () => {}, onRelabel = () => {} } = {}) {
   const state = { items: readItems(), name: null, label: null, docName: null, saved: null, epoch: 0 };
@@ -124,6 +123,29 @@ export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelectio
     app.setStatus(change.users.length > 0
       ? `Saved "${name}" (${change.to} rows). Removed it from: ${change.users.join(', ')}.`
       : `Saved "${name}" to the Subcircuits palette.`);
+    return true;
+  }
+
+  // Group into Subcircuit: why `name` cannot become a new Library subcircuit ('' when it can).
+  function groupNameProblem(rawName) {
+    const name = normalizeName(rawName);
+    if (!name) return 'a name is required.';
+    if (findGate(name)) return `"${name}" is a built-in gate or subcircuit name.`;
+    if (state.items.some((it) => it.name === name) || state.name === name) return `a subcircuit named "${name}" is already in the Library.`;
+    return '';
+  }
+
+  // Publishes the definition a Group just embedded in the open circuit, so it is listed and placeable.
+  function publishGroup(rawName) {
+    const name = normalizeName(rawName);
+    const definition = app.currentCircuit && app.currentCircuit.subcircuits[name];
+    if (!definition) return false;
+    const previous = state.items;
+    state.items = withItem(state.items, name, Serializer.toJson(definition));
+    if (!persist()) { state.items = previous; return false; }
+    publish();
+    updateLabel();
+    app.setStatus(`Grouped into subcircuit "${name}" and added it to the Library. Double-click the box to edit it.`);
     return true;
   }
 
@@ -244,7 +266,8 @@ export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelectio
     // Capture before the unsaved-work guard, which may replace the circuit.
     const source = item ? Serializer.fromJson(item.circuit) : embedded;
     if (!(await guardUnsaved(`Opening "${name}".`))) return;
-    const parent = { name: state.name, json: app.serialize() };
+    // The parent keeps what it needs to come back as it was: saved name, title and saved baseline.
+    const parent = { name: state.name, docName: state.docName, label: state.docName ?? state.label, json: app.serialize(), savedJson: state.saved ? Serializer.toJson(state.saved) : null };
     const result = app.deserialize(Serializer.toJson(refreshFromLibrary(source, state.items)));
     if (!result.ok) return;
     attach(name, app.currentCircuit);
@@ -290,16 +313,21 @@ export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelectio
 
   // Puts a parent document (captured when a subcircuit edit began) back in the editor.
   function restore(parent) {
-    const circuit = refreshFromLibrary(Serializer.fromJson(parent.json), state.items);
+    const original = Serializer.fromJson(parent.json);
+    const circuit = refreshFromLibrary(original, state.items);
+    const removed = boxCount(original) - boxCount(circuit);
     const result = app.deserialize(Serializer.toJson(circuit));
     if (!result.ok) return false;
     const item = parent.name === null ? null : state.items.find((it) => it.name === parent.name);
     // The baseline is the stored item with the same library refresh applied, so a child edit alone is not "dirty".
-    attach(item ? parent.name : null, item ? refreshFromLibrary(Serializer.fromJson(item.circuit), state.items) : null);
+    const baseJson = item ? item.circuit : parent.savedJson;
+    attach(item ? parent.name : null, baseJson ? refreshFromLibrary(Serializer.fromJson(baseJson), state.items) : null);
+    if (!item) { state.docName = parent.docName ?? null; state.label = parent.label ?? null; }
     clearSelection();
     publish();
     refresh();
     updateLabel();
+    if (removed > 0) app.setStatus(`Removed ${removed} subcircuit box(es) whose row count changed. Place the subcircuit again where it is needed.`);
     return true;
   }
 
@@ -340,31 +368,7 @@ export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelectio
     }
   }
 
-  const paletteEl = document.getElementById('gate-palette');
-  if (paletteEl) {
-    paletteEl.addEventListener('dblclick', (ev) => {
-      const btn = ev.target.closest('button[data-name]');
-      if (!btn) return;
-      if (isUserEntryName(btn.dataset.name)) { open(userEntryLabel(btn.dataset.name)); return; }
-      const entry = app.findEntry(btn.dataset.name);
-      if (entry && entry.builtin) openBuiltin(entry);
-    });
-    paletteEl.addEventListener('contextmenu', (ev) => {
-      const btn = ev.target.closest('button[data-name]');
-      if (!btn || !isUserEntryName(btn.dataset.name)) return;
-      ev.preventDefault();
-      remove(userEntryLabel(btn.dataset.name));
-    });
-    // Keyboard equivalent of right-click: Delete on a focused user subcircuit button.
-    paletteEl.addEventListener('keydown', (ev) => {
-      if (ev.key !== 'Delete') return;
-      const btn = ev.target.closest && ev.target.closest('button[data-name]');
-      if (!btn || !isUserEntryName(btn.dataset.name)) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      remove(userEntryLabel(btn.dataset.name));
-    });
-  }
+  bindPaletteActions(document.getElementById('gate-palette'), app, { open, openBuiltin, remove });
 
   // Toolbar buttons are bound to commands by commandButtons.js (circuit.new, circuit.save).
   const insert = (name) => {
@@ -382,6 +386,7 @@ export function BrowserUICircuitLibrary(app, { refresh = () => {}, clearSelectio
     updateLabel, isDirty, newCircuit, save, saveCircuitAs, saveSubcircuit, open, openBuiltin, openExample, restore, documentInfo, guardUnsaved, remove,
     openCircuit, renameCircuit, deleteCircuit, insert, exportLibrary, importFile,
     // Group-into-subcircuit and other callers reuse the in-app dialog; resolves a name or null.
+    groupNameProblem, publishGroup,
     async promptName(title, message, name = '') {
       const res = await dialog.ask({ title, message, name });
       return res.action === 'save' ? res.name : null;

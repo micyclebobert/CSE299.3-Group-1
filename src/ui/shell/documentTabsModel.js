@@ -16,7 +16,7 @@ export function parseParentTab(id) {
   return m ? Number(m[1]) : null;
 }
 
-const nameOf = (doc) => (doc && doc.name ? doc.name : 'Untitled');
+const nameOf = (doc) => (doc && (doc.name || doc.label) ? doc.name || doc.label : 'Untitled');
 
 export function documentTabsModel({ welcomeOpen, active, stack, current }) {
   const tabs = [];
@@ -26,6 +26,6 @@ export function documentTabsModel({ welcomeOpen, active, stack, current }) {
     id: DOC_TAB, label: nameOf(current), closable: stack.length > 0, dirty: Boolean(current && current.dirty),
     active: active === DOC_TAB,
   });
-  const breadcrumb = stack.length === 0 ? '' : [...stack.map((d, i) => (i === 0 && !d.name ? 'Main' : nameOf(d))), nameOf(current)].join(' › ');
+  const breadcrumb = stack.length === 0 ? '' : [...stack.map((d, i) => (i === 0 && !d.name && !d.label ? 'Main' : nameOf(d))), nameOf(current)].join(' › ');
   return { tabs, breadcrumb };
 }

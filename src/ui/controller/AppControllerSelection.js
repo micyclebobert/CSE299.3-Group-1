@@ -10,7 +10,7 @@
 
 import { Selection } from '../../editor/Selection.js';
 import { copySelection, deleteSelection, gatesInSelection, pasteClip } from '../../editor/_clipboard.js';
-import { insertRowAt, removeRowAt, insertColumnAt } from '../../circuit/_circuitEdits.js';
+import { insertRowAt, removeRowAt, insertColumnAt, trimEmptiedTail } from '../../circuit/_circuitEdits.js';
 import { groupIntoSubcircuit } from '../../circuit/_circuitGroup.js';
 import { normalizeName } from '../../editor/subcircuitLibrary.js';
 import { Circuit } from '../../circuit/Circuit.js';
@@ -195,7 +195,7 @@ export const AppControllerSelection = {
     const circuit = this._currentCircuit;
     const next = deleteSelection(circuit, this.getSelection());
     if (next === circuit) { this._status('Nothing selected to delete.'); return conflict('empty selection'); }
-    this._setCircuit(next);
+    this._setCircuit(trimEmptiedTail(circuit, next));
     this.clearSelection();
     this._status('Deleted selection.');
     return { conflict: false };
@@ -237,7 +237,7 @@ export const AppControllerSelection = {
     const name = normalizeName(rawName);
     let result;
     try { result = groupIntoSubcircuit(this._currentCircuit, bounds, name); } catch (err) { this._status(`Cannot group: ${err.message}`); return conflict(err.message); }
-    this._setCircuit(result.circuit);
+    this._setCircuit(trimEmptiedTail(this._currentCircuit, result.circuit));
     this.setSelection(Selection.ofCell(result.box.column, result.box.row));
     this._status(`Grouped selection into subcircuit '${name}'.`);
     return { conflict: false };

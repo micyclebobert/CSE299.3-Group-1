@@ -4,6 +4,7 @@
 // Gate placement methods mixed into AppController.
 // =============================================================================
 
+import { trimEmptiedTail } from '../../circuit/_circuitEdits.js';
 import { Gate, GateColumn } from '../../circuit/GateColumn.js';
 import { gridGeometry } from '../../editor/gridGeometry.js';
 import { nearestFreeRows } from '../../editor/_freeRows.js';
@@ -231,7 +232,7 @@ export const AppControllerPlacement = {
       return { conflict: true, reason: result.reason };
     }
     if (!result.noop) {
-      this._setCircuit(result.circuit);
+      this._setCircuit(trimEmptiedTail(circuit, result.circuit));
       this.draw();
       this.notify();
     }
@@ -254,7 +255,7 @@ export const AppControllerPlacement = {
       this._status(result.reason);
       return { conflict: true, reason: result.reason };
     }
-    this._setCircuit(result.circuit);
+    this._setCircuit(trimEmptiedTail(circuit, result.circuit));
     this.clearSelection();
     this.draw();
     this.notify();

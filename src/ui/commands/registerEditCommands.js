@@ -50,7 +50,10 @@ export function registerEditCommands(registry, deps) {
   add('edit.group', 'Group Selection into Subcircuit…', 'Edit', async () => {
     const name = await promptName('Name for the new subcircuit', 'Group');
     if (name === null || name === undefined) return;
-    app.groupSelection(name);
+    const problem = deps.groupNameProblem ? deps.groupNameProblem(name) : '';
+    if (problem) { app.setStatus(`Cannot group: ${problem}`); return; }
+    const result = app.groupSelection(name);
+    if (!(result && result.conflict) && deps.publishGroup) deps.publishGroup(name);
     refresh();
   }, { keybinding: 'Ctrl+G', when: gates });
   // Reveals the Details panel and moves focus into its card (gate editor, or the summary).

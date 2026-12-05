@@ -164,27 +164,40 @@ export function blockedWhileEditing(items, editing) {
   return items.filter((it) => it.name === editing || dependencyClosure(items, it.name).includes(editing)).map((it) => it.name);
 }
 
+/** Number of subcircuit boxes in the circuit's own columns and in every embedded definition. */
+export function boxCount(circuit) {
+  const own = (c) => c.columns.reduce((n, col) => n + col.gates.filter((g) => g.subcircuit !== undefined).length, 0);
+  return own(circuit) + Object.values(circuit.subcircuits).reduce((n, def) => n + own(def), 0);
+}
+
 /**
  * Refresh embedded definitions from the library so edits to a saved subcircuit
  * reach every box that refers to it. A definition whose row count no longer
- * matches its boxes keeps the embedded copy.
+ * matches the saved one cannot be refreshed, so its boxes are removed (the
+ * saved subcircuit has to be placed again).
  */
 export function refreshFromLibrary(circuit, items) {
-  const table = { ...circuit.subcircuits };
-  let changed = false;
+  const stale = [];
   for (const name of Object.keys(circuit.subcircuits)) {
     const item = items.find((it) => it.name === name);
     const fresh = item ? parseItem(item) : null;
-    if (!fresh || fresh.numQubits !== circuit.subcircuits[name].numQubits) continue;
-    if (fresh.isEqualTo(circuit.subcircuits[name])) continue;
+    if (fresh && fresh.numQubits !== circuit.subcircuits[name].numQubits) stale.push(name);
+  }
+  const base = stale.reduce((c, name) => stripBoxes(c, name), circuit);
+  const table = { ...base.subcircuits };
+  let changed = base !== circuit;
+  for (const name of Object.keys(base.subcircuits)) {
+    const item = items.find((it) => it.name === name);
+    const fresh = item ? parseItem(item) : null;
+    if (!fresh || fresh.isEqualTo(base.subcircuits[name])) continue;
     table[name] = fresh;
     Object.assign(table, fresh.subcircuits);
     changed = true;
   }
-  if (!changed) return circuit;
-  try { return circuit.withSubcircuits(table); } catch { return circuit; }
+  if (!changed) return base;
+  try { return base.withSubcircuits(table); } catch { return base; }
 }
 
 export function subcircuitLibrary() {
-  return { libraryEntry, parseLibrary, serializeLibrary, withItem, withoutItem, referencesTo, rowCountChange, removeReferences, dependencyClosure, blockedWhileEditing, refreshFromLibrary };
+  return { libraryEntry, parseLibrary, serializeLibrary, withItem, withoutItem, referencesTo, rowCountChange, removeReferences, dependencyClosure, blockedWhileEditing, refreshFromLibrary, boxCount };
 }

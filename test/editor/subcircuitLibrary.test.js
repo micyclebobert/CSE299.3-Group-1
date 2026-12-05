@@ -156,7 +156,9 @@ test('refreshFromLibrary updates embedded definitions that kept their row count'
   ok(refreshed.subcircuits.Oracle.isEqualTo(edited));
   strictEqual(refreshFromLibrary(demo, items), demo);
   const resized = withItem(items, 'Oracle', toJson(new Circuit({ numQubits: 4, columns: [col(new Gate({ name: 'X', target: 0 }))] })));
-  strictEqual(refreshFromLibrary(demo, resized), demo, 'row count mismatch keeps the embedded copy');
+  const gone = refreshFromLibrary(demo, resized);
+  strictEqual(gone.subcircuits.Oracle, undefined, 'row count mismatch drops the stale definition');
+  ok(!gone.columns.some((c) => c.gates.some((g) => g.subcircuit === 'Oracle')), 'and every box of it');
 });
 
 const goodJson = () => toJson(new Circuit({ numQubits: 1, columns: [] }));
@@ -181,4 +183,15 @@ test('mergeImported counts results and never replaces with an invalid item', () 
 test('serializeLibrary skips items whose circuit cannot be parsed', () => {
   const text = serializeLibrary([{ name: 'bad', circuit: 'not json' }, { name: 'ok', circuit: goodJson() }]);
   deepStrictEqual(JSON.parse(text).items.map((it) => it.name), ['ok']);
+});
+
+test('refreshFromLibrary removes boxes whose definition changed row count; boxCount counts them', async () => {
+  const { refreshFromLibrary, boxCount } = await import('../../src/editor/subcircuitLibrary.js');
+  const h = (n) => new Circuit({ numQubits: n, columns: [new GateColumn({ gates: [new Gate({ name: 'H', target: 0 })] })] });
+  const circuit = new Circuit({ numQubits: 3, columns: [new GateColumn({ gates: [new Gate({ subcircuit: 'S', target: 0, rowSpan: 2 })] })], subcircuits: { S: h(2) } });
+  strictEqual(boxCount(circuit), 1);
+  const out = refreshFromLibrary(circuit, [{ name: 'S', circuit: toJson(h(3)) }]);
+  strictEqual(boxCount(out), 0);
+  strictEqual(Object.keys(out.subcircuits).length, 0);
+  strictEqual(refreshFromLibrary(circuit, [{ name: 'S', circuit: toJson(h(2)) }]), circuit);
 });

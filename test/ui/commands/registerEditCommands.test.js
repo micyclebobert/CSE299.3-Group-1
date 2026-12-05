@@ -22,7 +22,7 @@ function setup(over = {}) {
   };
   const reg = new CommandRegistry();
   const doc = { getSelection: () => ({ toString: () => '' }), getElementById: () => null };
-  registerEditCommands(reg, { app, refresh: rec('refresh'), promptName: over.promptName ?? (() => 'Named'), doc, showPanel: rec('panel'), openContextMenu: rec('menu'), details: over.details });
+  registerEditCommands(reg, { app, refresh: rec('refresh'), promptName: over.promptName ?? (() => 'Named'), doc, showPanel: rec('panel'), openContextMenu: rec('menu'), details: over.details, groupNameProblem: over.groupNameProblem, publishGroup: over.publishGroup });
   return { reg, app, log, dispatch: createKeyDispatcher(reg) };
 }
 const key = (k, mods = {}) => ({ key: k, target: { tagName: 'DIV' }, preventDefault() {}, ...mods });
@@ -60,6 +60,23 @@ test('group prompts for a name (sync or async dialog) and does nothing when canc
   cancelled.reg.run('edit.group');
   await flush();
   strictEqual(cancelled.log.length, 0);
+});
+
+test('group publishes the new subcircuit to the Library, and refuses a taken name before grouping', async () => {
+  const published = [];
+  const ok1 = setup({ publishGroup: (n) => published.push(n) });
+  ok1.reg.run('edit.group');
+  await flush();
+  deepStrictEqual(published, ['Named']);
+  const taken = setup({ groupNameProblem: () => 'already in the Library.', publishGroup: (n) => published.push(n) });
+  taken.reg.run('edit.group');
+  await flush();
+  deepStrictEqual(taken.log.map((l) => l[0]), ['status']);
+  deepStrictEqual(published, ['Named']);
+  const refused = setup({ groupSelection: () => ({ conflict: true }), publishGroup: (n) => published.push(n) });
+  refused.reg.run('edit.group');
+  await flush();
+  deepStrictEqual(published, ['Named']);
 });
 
 test('paste is available without an in-app clipboard (the system clipboard may hold a circuit)', async () => {

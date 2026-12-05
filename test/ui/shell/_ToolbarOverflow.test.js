@@ -65,3 +65,25 @@ test('update re-fits after the toolbar width changes', () => {
   deepStrictEqual(view.hiddenIds(), []);
   strictEqual(view.moreButton.hidden, true);
 });
+
+test('a button with data-menu-commands is an item that lists those commands in More, and hides with its group', () => {
+  const button = (id, extra = {}) => node({ id, offsetWidth: 60, ...extra });
+  const save = button('save');
+  const arrow = button('arrow', { dataset: { menuCommands: 'cmd.saveAs cmd.saveSub missing' } });
+  const g = node({ children: [save, arrow] });
+  g.children.forEach((b) => { b.parentElement = g; });
+  const zoom = node({ getBoundingClientRect: () => ({ right: 600 }) });
+  const toolbar = node({
+    clientWidth: 100, querySelectorAll: (sel) => (sel === '.toolbar-group > button' ? g.children : [g]), querySelector: () => zoom,
+    firstElementChild: node({ getBoundingClientRect: () => ({ left: 0 }) }), insertBefore() {},
+  });
+  const doc = { createElement: () => node({ offsetWidth: 70, getBoundingClientRect: () => ({ left: 10, bottom: 20 }) }), addEventListener() {} };
+  const registry = { list: () => [{ id: 'cmd.save', buttonId: 'save' }], has: (id) => id !== 'missing' };
+  const opened = [];
+  const view = toolbarOverflow(toolbar, registry, { openMenu: (items) => opened.push(items), doc, win: { addEventListener() {} } });
+  ok(view.hiddenIds().includes('arrow'));
+  view.moreButton.handlers.click();
+  const flat = opened[0].filter((i) => i.command).map((i) => i.command);
+  ok(flat.includes('cmd.saveAs') && flat.includes('cmd.saveSub'));
+  ok(!flat.includes('missing'));
+});
