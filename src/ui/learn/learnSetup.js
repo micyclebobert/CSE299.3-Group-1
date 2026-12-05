@@ -19,13 +19,15 @@ import { registerLearnCommands } from '../commands/registerLearnCommands.js';
 export function learnSetup(app, { commands, library, examples = [], doc = document, storage = null, sidebar, showPanel, details = () => null, els, walkthroughs = () => [], openWalkthrough = () => {}, onWelcomeChange = () => {} }) {
   const store = welcomeStore(storage);
   let lesson = null;
+  // Own record of Welcome visibility: Tabs flips the panel's `active` class before onActivate runs, so the class cannot show a change.
+  let welcomeOn = false;
 
   const docTabs = DocumentTabs(els.strip, {
     doc, library, breadcrumbEl: els.breadcrumb, backEl: els.back,
     onActivate: (active) => {
       if (!els.welcome) return;
       const on = active === 'welcome';
-      if (on !== els.welcome.classList.contains('active')) onWelcomeChange(on);
+      if (on !== welcomeOn) { welcomeOn = on; onWelcomeChange(on); }
       els.welcome.classList.toggle('active', on);
       if (on) welcome.render();
     },

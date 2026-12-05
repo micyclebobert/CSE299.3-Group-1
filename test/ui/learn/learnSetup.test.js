@@ -23,7 +23,7 @@ function setup({ storage = memory(), examples = [example], onWelcomeChange } = {
   sidebar.register({ id: 'gates' });
   const commands = new CommandRegistry();
   const els = { strip: makeEl('div'), breadcrumb: makeEl('span'), back: makeEl('button'), welcome: makeEl('div'), examples: makeEl('div') };
-  els.welcome.classList = { toggle: (c, on) => { els.welcome.active = on; }, contains: () => els.welcome.active === true };
+  els.welcome.classList = { toggle: (c, on) => { els.welcome.active = on; }, contains: () => false };
   const learn = learnSetup(app, { commands, library, examples, doc: fakeDoc(), storage, sidebar, showPanel() {}, details: () => ({ refresh: (f) => refreshed.push(f) }), els, onWelcomeChange });
   return { learn, app, sidebar, commands, els, refreshed, changeHandlers, opened };
 }
