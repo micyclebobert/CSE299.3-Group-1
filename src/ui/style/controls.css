@@ -25,12 +25,12 @@ textarea { width: 100%; height: 140px; font-family: var(--simqc-font-mono); padd
 
 .toolbar { display: flex; gap: var(--simqc-space-1); flex-wrap: wrap; margin-bottom: 6px; }
 .toolbar-label { font-size: var(--simqc-font-size-xs); color: var(--simqc-text-muted); margin-right: 6px; align-self: center; }
-.panel-toggles { display: inline-flex; gap: 2px; margin-right: var(--simqc-space-2); }
+.panel-toggles { display: inline-flex; gap: 0; margin-right: var(--simqc-space-2); }
 .panel-toggle svg { display: block; }
 .panel-toggle .pt-frame { fill: none; stroke: currentColor; stroke-width: 1.2; }
-.panel-toggle .pt-fill { fill: none; stroke: currentColor; stroke-width: 1.2; }
-.panel-toggle.selected .pt-fill { fill: currentColor; stroke: none; }
-.panel-toggle, .panel-toggle.selected { font-size: var(--simqc-font-size-md); line-height: 1; padding: 2px 6px; background: transparent; color: var(--simqc-text-muted); }
+.panel-toggle .pt-fill { fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linejoin: round; }
+.panel-toggle.selected .pt-fill { fill: currentColor; }
+.panel-toggle, .panel-toggle.selected { font-size: var(--simqc-font-size-md); line-height: 1; padding: 3px 5px; background: transparent; color: var(--simqc-text-muted); }
 .panel-toggle:hover, .panel-toggle.selected:hover { background: var(--simqc-control-hover); color: var(--simqc-foreground); }
 .panel-toggle.selected { color: var(--simqc-foreground); }
 
@@ -96,10 +96,15 @@ textarea { width: 100%; height: 140px; font-family: var(--simqc-font-mono); padd
 .gate-hover-lines { margin-top: 4px; font-family: monospace; white-space: pre-line; }
 .gate-hover-hint { margin-top: 6px; color: var(--simqc-text-muted); font-size: 0.9em; font-style: italic; }
 
+/* Editor zoom controls: + 100% - ; the readout button resets to 100% */
+.zoom-controls { display: inline-flex; align-items: center; gap: 2px; }
+.zoom-readout { min-width: 3.5em; text-align: center; font-size: var(--simqc-font-size-sm); }
+
 /* Main editor toolbar: one compact row, one row */
-#main-toolbar { flex: 0 0 auto; flex-wrap: nowrap; overflow: hidden; align-items: center; margin-bottom: 0; }
+#main-toolbar { flex: 0 0 auto; justify-content: center; flex-wrap: nowrap; overflow: hidden; align-items: center; margin-bottom: 0; }
 #main-toolbar [hidden] { display: none; }
 #main-toolbar button { flex: 0 0 auto; padding: 3px var(--simqc-space-2); }
+#main-toolbar .zoom-controls { flex: 0 0 auto; }
 #main-toolbar .icon-btn { min-width: 26px; padding: 3px 6px; text-align: center; }
 .toolbar-group { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 2px; }
 .toolbar-sep { flex: 0 0 1px; align-self: stretch; margin: 2px var(--simqc-space-2); background: var(--simqc-border-strong); }

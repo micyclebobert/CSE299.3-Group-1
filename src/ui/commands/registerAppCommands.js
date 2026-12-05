@@ -28,7 +28,7 @@ export function registerAppCommands(registry, deps) {
 
   add('palette.open', 'Show All Commands', 'View', () => { palette.open(); }, { keybinding: ['Ctrl+Shift+P', 'F1'], scope: 'global' });
 
-  add('circuit.simulate', 'Simulate', 'Circuit', () => { app.simulate(); refresh(); }, { buttonId: 'btn-simulate', bind: true, keybinding: 'Ctrl+Enter' });
+  add('circuit.simulate', 'Simulate', 'Circuit', () => { app.simulate(); refresh(); }, { keybinding: 'Ctrl+Enter' });
   // Structural edits may need a decision (a dialog): refresh once the result has settled.
   const settle = (result) => { Promise.resolve(result).then(refresh); };
   const gridColumns = () => (typeof app.gridExtent === 'function' ? app.gridExtent() : (app.currentCircuit ? app.currentCircuit.columns.length : 0));
@@ -114,7 +114,7 @@ export function registerAppCommands(registry, deps) {
 
   // Rewinding works without the debugger leaf too; circuit.rewind is the old id.
   add('debug.restart', 'Restart (Step 0)', 'Debug', () => { app.reset(); refresh(); }, {
-    aliases: ['circuit.rewind'], buttonId: 'btn-reset', bind: true,
+    aliases: ['circuit.rewind'],
     keybinding: 'Ctrl+Home', when: () => typeof app.isAtStart !== 'function' || !app.isAtStart(),
   });
   if (hasDebugger) {

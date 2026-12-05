@@ -18,10 +18,13 @@
   <header id="titlebar" class="titlebar">
     <span class="titlebar-left"><span class="titlebar-brand">&#9670; SimQC</span><span id="doc-name" class="doc-name titlebar-doc"></span></span>
     <button type="button" id="titlebar-search" class="titlebar-search" data-command="palette.open" title="Open the command palette to search and run any command (Ctrl+Shift+P)" aria-label="Search commands">Search commands&hellip; <kbd>Ctrl+Shift+P</kbd></button>
-    <span class="panel-toggles titlebar-toggles" role="group" aria-label="Toggle panels">
-      <button class="panel-toggle selected" data-toggle="left" title="Show or hide the side bar" aria-label="Toggle Gate Palette panel"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="pt-frame" x="1.5" y="2.5" width="13" height="11" rx="1.5"/><rect class="pt-fill" x="2.5" y="3.5" width="4" height="9"/></svg></button>
-      <button class="panel-toggle selected" data-toggle="bottom" title="Show or hide the bottom panel" aria-label="Toggle Inspector panel"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="pt-frame" x="1.5" y="2.5" width="13" height="11" rx="1.5"/><rect class="pt-fill" x="2.5" y="8.5" width="11" height="4"/></svg></button>
-      <button class="panel-toggle selected" data-toggle="right" title="Show or hide the details panel" aria-label="Toggle Details panel"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="pt-frame" x="1.5" y="2.5" width="13" height="11" rx="1.5"/><rect class="pt-fill" x="9.5" y="3.5" width="4" height="9"/></svg></button>
+    <span class="titlebar-right">
+    <button id="btn-theme" class="theme-toggle icon-btn" title="Toggle light/dark theme" aria-label="Toggle light/dark theme">◐</button>
+    <span class="panel-toggles" role="group" aria-label="Toggle panels">
+      <button class="panel-toggle selected" data-toggle="left" title="Show or hide the side bar" aria-label="Toggle Gate Palette panel"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="pt-frame" x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path class="pt-fill" d="M6.5 2.5H3A1.5 1.5 0 0 0 1.5 4v8A1.5 1.5 0 0 0 3 13.5h3.5Z"/></svg></button>
+      <button class="panel-toggle selected" data-toggle="bottom" title="Show or hide the bottom panel" aria-label="Toggle Inspector panel"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="pt-frame" x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path class="pt-fill" d="M1.5 9h13v3a1.5 1.5 0 0 1-1.5 1.5H3A1.5 1.5 0 0 1 1.5 12Z"/></svg></button>
+      <button class="panel-toggle selected" data-toggle="right" title="Show or hide the details panel" aria-label="Toggle Details panel"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect class="pt-frame" x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path class="pt-fill" d="M9.5 2.5H13A1.5 1.5 0 0 1 14.5 4v8a1.5 1.5 0 0 1-1.5 1.5H9.5Z"/></svg></button>
+    </span>
     </span>
   </header>
   <div id="workbench">
@@ -50,11 +53,6 @@
         <span id="doc-breadcrumb" class="doc-breadcrumb" aria-live="polite"></span>
       </div>
       <div class="toolbar" id="main-toolbar" role="toolbar" aria-label="Editor actions">
-        <span class="toolbar-group welcome-hide" role="group" aria-label="Run">
-          <button id="btn-simulate" class="primary" title="Run the whole circuit and show the final state">Run to end</button>
-          <button id="btn-reset" class="icon-btn" title="Rewind the debugger to step 0" aria-label="Rewind debugger">&#9198;</button>
-        </span>
-        <span class="toolbar-sep" aria-hidden="true"></span>
         <span class="toolbar-group welcome-hide" role="group" aria-label="Qubits and columns">
           <button id="btn-add-row" title="Add a qubit row" aria-label="Add qubit">+ Qubit</button>
           <button id="btn-remove-row" title="Remove the last qubit row; refused while a gate uses that row or when only one row is left" aria-label="Remove qubit">&minus; Qubit</button>
@@ -70,12 +68,14 @@
           <button id="btn-redo" class="icon-btn" title="Redo" aria-label="Redo">↷</button>
         </span>
         <span class="toolbar-sep" aria-hidden="true"></span>
-        <span class="toolbar-group" role="group" aria-label="Clear and theme">
-          <button id="btn-clear" class="danger welcome-hide"title="Remove every gate and column (qubit rows are kept); Undo restores them" aria-label="Clear circuit">Clear</button>
-          <button id="btn-theme" class="theme-toggle icon-btn" title="Toggle light/dark theme" aria-label="Toggle light/dark theme">◐</button>
+        <span class="toolbar-group welcome-hide" role="group" aria-label="Clear">
+          <button id="btn-clear" class="danger" title="Remove every gate and column (qubit rows are kept); Undo restores them" aria-label="Clear circuit">Clear</button>
         </span>
-          <button type="button" id="btn-zoom-in" class="icon-btn" aria-label="Zoom in">+</button>
-          <button type="button" id="btn-zoom-reset" class="icon-btn" aria-label="Reset zoom">1:1</button>
+        <span class="toolbar-sep" aria-hidden="true"></span>
+        <span class="zoom-controls welcome-hide" role="group" aria-label="Zoom">
+          <button type="button" id="btn-zoom-out" class="icon-btn" title="Zoom out" aria-label="Zoom out">&minus;</button>
+          <button type="button" id="btn-zoom-reset" class="zoom-readout" title="Current canvas zoom; click to reset to 100%" aria-label="Reset zoom to 100%"><span id="zoom-readout" aria-live="polite">100%</span></button>
+          <button type="button" id="btn-zoom-in" class="icon-btn" title="Zoom in" aria-label="Zoom in">+</button>
         </span>
       </div>
       </div>

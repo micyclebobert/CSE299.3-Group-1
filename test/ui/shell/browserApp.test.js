@@ -141,7 +141,7 @@ test('browser-app imports and wires DOM without throwing', async () => {
     'circuit', 'gate-palette', 'inspector-content', 'code-view', 'status',
     'tab-strip',
     'insights-root',
-    'shots-input', 'btn-simulate', 'btn-reset', 'btn-undo',
+    'shots-input', 'btn-undo',
     'btn-redo', 'btn-copy', 'btn-import', 'btn-export', 'btn-share',
   ];
   for (const id of expected) {

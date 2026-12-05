@@ -8,7 +8,7 @@ const DEBUG_PORT = 9222;
 
 const SELECTORS = [
   '#gate-palette', '#circuit', '#tab-strip', '#panel-left', '#panel-main',
-  '#panel-right', '#panel-bottom', '#btn-simulate', '#btn-reset', '#btn-undo',
+  '#panel-right', '#panel-bottom', '#btn-undo',
   '#btn-redo', '#btn-copy', '#btn-import', '#btn-export', '#btn-share',
   '#code-view', '#insights-root',
   '#shots-input', '#btn-sample',
