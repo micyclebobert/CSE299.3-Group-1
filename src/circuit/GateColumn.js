@@ -36,7 +36,7 @@
  *   new Gate({ name: 'CNOT', target: 1, controls: [{ row: 0, on: true }] })
  *   new Gate({ name: 'X',   target: 1, controls: [{ row: 0, on: false }] }) // anti-control
  */
-export class Gate {
+export class Gate { // Reject invalid gates at instantiation time and sanitize inputs.
   constructor({ name, target, controls = [], target2 = undefined, thetaRad = undefined, rowSpan = 1, subcircuit = undefined }) {
     if (subcircuit !== undefined) {
       if (typeof subcircuit !== 'string' || subcircuit.length === 0) {
