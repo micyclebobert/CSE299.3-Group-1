@@ -32,7 +32,6 @@ textarea { width: 100%; height: 140px; font-family: var(--simqc-font-mono); padd
 .panel-toggle.selected .pt-fill { fill: currentColor; }
 .panel-toggle, .panel-toggle.selected { font-size: var(--simqc-font-size-md); line-height: 1; padding: 3px 5px; background: transparent; color: var(--simqc-text-muted); }
 .panel-toggle:hover, .panel-toggle.selected:hover { background: var(--simqc-control-hover); color: var(--simqc-foreground); }
-.panel-toggle.selected { color: var(--simqc-foreground); }
 
 .tab-strip { display: flex; gap: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; margin-bottom: 6px; border-bottom: 1px solid var(--simqc-border); }
 .tab { flex: 0 0 auto; text-wrap: nowrap; background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--simqc-text-muted); padding: 5px 10px; font-size: var(--simqc-font-size-sm); cursor: pointer; border-radius: 0; }
