@@ -28,9 +28,11 @@ textarea { width: 100%; height: 140px; font-family: var(--simqc-font-mono); padd
 .panel-toggles { display: inline-flex; gap: 2px; margin-right: var(--simqc-space-2); }
 .panel-toggle svg { display: block; }
 .panel-toggle .pt-frame { fill: none; stroke: currentColor; stroke-width: 1.2; }
-.panel-toggle .pt-fill { fill: none; stroke: none; }
-.panel-toggle.selected .pt-fill { fill: currentColor; }
-.panel-toggle { font-size: var(--simqc-font-size-md); line-height: 1; padding: var(--simqc-space-1) 7px; background: transparent; }
+.panel-toggle .pt-fill { fill: none; stroke: currentColor; stroke-width: 1.2; }
+.panel-toggle.selected .pt-fill { fill: currentColor; stroke: none; }
+.panel-toggle, .panel-toggle.selected { font-size: var(--simqc-font-size-md); line-height: 1; padding: 2px 6px; background: transparent; color: var(--simqc-text-muted); }
+.panel-toggle:hover, .panel-toggle.selected:hover { background: var(--simqc-control-hover); color: var(--simqc-foreground); }
+.panel-toggle.selected { color: var(--simqc-foreground); }
 
 .tab-strip { display: flex; gap: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; margin-bottom: 6px; border-bottom: 1px solid var(--simqc-border); }
 .tab { flex: 0 0 auto; text-wrap: nowrap; background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--simqc-text-muted); padding: 5px 10px; font-size: var(--simqc-font-size-sm); cursor: pointer; border-radius: 0; }
@@ -86,10 +88,6 @@ textarea { width: 100%; height: 140px; font-family: var(--simqc-font-mono); padd
 #gate-palette button[data-family="subcircuit"] { border-left-color: var(--simqc-gate-subcircuit); }
 .palette-glyph { font-weight: 700; color: var(--simqc-gate-multi); min-width: 1.6em; text-align: center; }
 
-/* Editor zoom controls */
-.zoom-controls { display: inline-flex; align-items: center; gap: var(--simqc-space-1); margin-left: auto; }
-.zoom-readout { min-width: 3.5em; text-align: center; font-size: var(--simqc-font-size-sm); color: var(--simqc-text-muted); }
-
 /* Gate hover card (shown over the circuit grid) */
 .gate-hover-card { position: fixed; z-index: 900; max-width: 260px; pointer-events: none; padding: var(--simqc-space-2) var(--simqc-space-3); background: var(--simqc-panel-raised); color: var(--simqc-foreground); border: 1px solid var(--simqc-border-strong); border-radius: var(--simqc-radius-md); font-size: var(--simqc-font-size-sm); }
 .gate-hover-title { font-weight: 600; margin-bottom: 2px; }
@@ -98,12 +96,11 @@ textarea { width: 100%; height: 140px; font-family: var(--simqc-font-mono); padd
 .gate-hover-lines { margin-top: 4px; font-family: monospace; white-space: pre-line; }
 .gate-hover-hint { margin-top: 6px; color: var(--simqc-text-muted); font-size: 0.9em; font-style: italic; }
 
-/* Main editor toolbar: one compact row, zoom pinned to the right end */
+/* Main editor toolbar: one compact row, one row */
 #main-toolbar { flex: 0 0 auto; flex-wrap: nowrap; overflow: hidden; align-items: center; margin-bottom: 0; }
 #main-toolbar [hidden] { display: none; }
 #main-toolbar button { flex: 0 0 auto; padding: 3px var(--simqc-space-2); }
 #main-toolbar .icon-btn { min-width: 26px; padding: 3px 6px; text-align: center; }
-#main-toolbar .zoom-controls { flex: 0 0 auto; }
 .toolbar-group { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 2px; }
 .toolbar-sep { flex: 0 0 1px; align-self: stretch; margin: 2px var(--simqc-space-2); background: var(--simqc-border-strong); }
 #main-toolbar .danger { color: var(--simqc-danger); border-color: var(--simqc-danger); }
@@ -111,12 +108,12 @@ textarea { width: 100%; height: 140px; font-family: var(--simqc-font-mono); padd
 .editor-head.is-welcome .welcome-hide,
 .editor-head.is-welcome .toolbar-sep,
 .editor-head.is-welcome .toolbar-more,
-.editor-head.is-welcome .debug-bar-dock { display: none !important; }
+.editor-head.is-welcome ~ .debug-bar-dock { display: none !important; }
 
-/* Debug bar: its own row under the toolbar (never over the column ruler). */
-.debug-bar-dock { flex: 0 0 auto; display: flex; justify-content: center; }
+/* Debug bar: its own row below the circuit canvas (never over the column ruler). */
+.debug-bar-dock { flex: 0 0 auto; margin-top: var(--simqc-space-1); display: flex; justify-content: center; }
 .debug-bar-dock[hidden] { display: none; }
-.debug-bar { display: flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: var(--simqc-space-1); padding: 3px 8px; background: var(--simqc-panel-raised); border: 1px solid var(--simqc-border); border-radius: 6px; box-shadow: 0 2px 8px var(--simqc-border); font-size: var(--simqc-font-size-sm); }
+.debug-bar { display: flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: var(--simqc-space-1); padding: 3px 8px; background: var(--simqc-panel-raised); border: 1px solid var(--simqc-border); border-radius: 6px; font-size: var(--simqc-font-size-sm); }
 .debug-bar-btn { display: inline-flex; align-items: center; justify-content: center; line-height: 1; min-width: 26px; padding: 2px 6px; }
 .debug-track { position: relative; width: 180px; height: 22px; }
 .debug-ticks { position: absolute; left: 7.5px; right: 7.5px; top: 0; bottom: 0; pointer-events: none; }
