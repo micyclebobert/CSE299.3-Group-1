@@ -350,7 +350,52 @@ python3 -m http.server 8000
 - See `requirements.txt` for development tools.
 - For the optional AI module: either access to a remote model API, or a local [Ollama](https://github.com/ollama/ollama) installation (the team's planned local model is Qwen).
 
-**Ollama note:** when a web page calls a local Ollama server, Ollama must be configured to accept the page's origin (`OLLAMA_ORIGINS`).
+**Setting up Ollama for the AI features**
+
+The AI features run in your browser and call Ollama on `http://localhost:11434`. Ollama must (1) have a model pulled and (2) accept the page's origin. Localhost works by default; the hosted site `https://simqc.netlify.app` needs `OLLAMA_ORIGINS` set. The model used by default is `qwen2.5:3b`.
+
+Install Ollama from [ollama.com/download](https://ollama.com/download), then:
+
+*Linux*
+
+```bash
+# 1. Download the default model (once)
+ollama pull qwen2.5:3b
+
+# 2. Start the server, allowing localhost and the hosted SimQC site
+OLLAMA_ORIGINS="https://simqc.netlify.app,http://localhost:*" ollama serve
+
+# 3. Check that the origin is allowed (should print Access-Control-Allow-Origin)
+curl -i -H "Origin: https://simqc.netlify.app" http://localhost:11434/api/tags
+```
+
+If Ollama runs as a systemd service, set the variable there instead of step 2, then restart:
+
+```bash
+sudo systemctl edit ollama.service
+# in the editor that opens, paste these lines and save:
+#   [Service]
+#   Environment="OLLAMA_ORIGINS=https://simqc.netlify.app,http://localhost:*"
+sudo systemctl daemon-reload && sudo systemctl restart ollama
+```
+
+*Windows (PowerShell)*
+
+```powershell
+# 1. Download the default model (once)
+ollama pull qwen2.5:3b
+
+# 2. Quit Ollama from the system tray first, then start the server in this window
+$env:OLLAMA_ORIGINS = "https://simqc.netlify.app,http://localhost:*"
+ollama serve
+
+# 3. Check that the origin is allowed (should show Access-Control-Allow-Origin)
+curl.exe -i -H "Origin: https://simqc.netlify.app" http://localhost:11434/api/tags
+```
+
+To make the setting permanent on Windows instead of step 2, run `setx OLLAMA_ORIGINS "https://simqc.netlify.app,http://localhost:*"`, then quit Ollama from the tray and start it again (open a new terminal for `setx` to take effect).
+
+If you run the app from another address (for example a custom domain or a local server on another port), add that origin to the list too. Without the matching origin, the browser blocks Ollama's responses and SimQC shows the AI features as unavailable, even though Ollama is running.
 
 **Optional: Python cross-validation (Qiskit / NumPy)**
 
