@@ -45,6 +45,6 @@ Summary:
 
 ## Info
 
-Testing takes ~1 mintue. 23 Shor's test are skipped by default and are nothing to be worried about. It is recommended to skip the test unless any file in `src/algorithms` is edited.
+Testing takes ~2 mintues. 9 Shor's test are skipped by default and are nothing to be worried about. It is recommended to skip the test unless any file in `src/algorithms` is edited.
 If the user requests "Full tests", the agent must run `npm test`.
 Always use `npm test` and never `node --test`.
