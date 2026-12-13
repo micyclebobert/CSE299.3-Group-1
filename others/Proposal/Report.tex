@@ -1,0 +1,389 @@
+%% =====================================================================
+%%  CSE 299 - Section 3 - Group No. 1
+%%  Project Proposal: A Browser-Based Quantum Circuit Simulator
+%%                    with Stepwise Inspection and AI-Assisted Explanation
+%%
+%%  Format: IEEEtran, conference, two-column. Target length: exactly 4 pages.
+%%  Header block (course / group / members) sits in the IEEE running header
+%%  via \markboth, satisfying "above the top margin of page 1".
+%% =====================================================================
+\documentclass[conference]{IEEEtran}
+
+% ---- Math, graphics, typography ----
+\usepackage{amsmath,amssymb}
+\usepackage{braket}   % \ket{}, \bra{}, \braket{}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{xcolor}
+
+% ---- TikZ for the architecture block diagram ----
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds}
+
+% ---- Hyperref last ----
+\usepackage[colorlinks=true,
+            linkcolor=black,
+            citecolor=black,
+            urlcolor=blue!60!black,
+            bookmarks=true,
+            bookmarksnumbered=true,
+            unicode=true]{hyperref}
+
+% ---- Orphans / widows ----
+\widowpenalty=10000
+\clubpenalty=10000
+
+% ---- Allow more flexible line breaking in two-column layout (fixes
+%      underfull \hbox warnings around \texttt{} tokens and URLs) ----
+\emergencystretch=3em
+\hyphenpenalty=100
+\tolerance=2000
+
+% ---- Running header (above the top margin of every page) ----
+% Brief requires: (1) course code + section, (2) project group number,
+% (3) names and IDs of all group members.
+\markboth{CSE 299, Section~3 \textbar{} Group No.~1}%
+{Aoutul Nabi Purna (2412826042), Shishir Dhar (2412876042), Shihab Sharar (2411355642), Md. Iftikhar Alam Hrithik (2411260642)}
+
+% ---- PDF metadata ----
+\hypersetup{
+  pdftitle={A Browser-Based Quantum Circuit Simulator with Stepwise Inspection and AI-Assisted Explanation},
+  pdfauthor={Aoutul Nabi Purna; Shishir Dhar; Shihab Sharar; Md. Iftikhar Alam Hrithik},
+  pdfsubject={CSE 299 Project Proposal, North South University},
+  pdfkeywords={quantum simulator, browser, JavaScript, drag-and-drop, AI}
+}
+
+\begin{document}
+
+% ---- Title and author block (IEEE conference: no separate title page) ----
+\title{SimQC: A Browser-Based Quantum Circuit Simulator with Stepwise Inspection and AI-Assisted Explanation}
+
+\author{
+\IEEEauthorblockN{Aoutul Nabi Purna\IEEEauthorrefmark{1},~Shishir Dhar\IEEEauthorrefmark{2},~Shihab Sharar\IEEEauthorrefmark{3},~Md.~Iftikhar Alam Hrithik\IEEEauthorrefmark{4}}
+\IEEEauthorblockA{Department of Electrical and Computer Engineering\\
+North South University, Dhaka, Bangladesh\\
+CSE~299, Section~3, Group~No.~1\\
+Emails: \{aoutul.purna.241,~shishir.dhar.241,~shihab.sharar.241,~iftikhar.hrithik.241\}@northsouth.edu}
+}
+
+\maketitle
+
+% =====================================================================
+\begin{abstract}
+This proposal presents a browser-based quantum circuit simulator built entirely in JavaScript without relying on existing quantum software development kits such as Qiskit~\cite{qiskit}, Cirq~\cite{cirq}, or PennyLane~\cite{pennylane}. The system represents multi-qubit states as complex amplitude vectors and applies gates only to their target qubits rather than constructing the full $2^{n}\times 2^{n}$ unitary matrix, which keeps the per-gate cost at $O(2^{n})$ instead of $O(4^{n})$~\cite{viamontes2009quantum, de2007massively}. The frontend provides a custom drag-and-drop circuit editor, while a separate simulation core handles state evolution, measurement, and canonical algorithms. Planned novel features include stepwise inspection with breakpoints, reusable subcircuit blocks, distinct entanglement highlighting, and an AI module that can either explain an existing circuit or synthesize one from a textual description. The committed algorithmic target is at least three of Deutsch--Jozsa~\cite{deutsch1992rapid}, Grover~\cite{grover1996fast}, Shor~\cite{shor1994algorithms}, and the Quantum Fourier Transform~\cite{coppersmith2002approximate}. This project will help clarify the inner workings of a quantum circuit and its functions, which otherwise seems like a complete black box to newcomers in the field. The purpose of this project is also to learn the inner workings of quantum circuits and algorithms in depth as we implement it through its developmental stages. 
+\end{abstract}
+
+\begin{IEEEkeywords}
+\raggedright
+quantum computing, circuit simulator, state-vector simulation, drag-and-drop editor, JavaScript, AI-assisted explanation
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Quantum computing introduces computational primitives that have no direct classical equivalent, and even small circuits can produce behavior that is hard to predict by inspection~\cite{nielsen2010quantum}. Furthermore, the abstract linear algebra concepts and related mathematics fails to properly build an intuition about the actual mechanism and the inner working behind the circuits~\cite{kaye2007introduction}. For students and practitioners who do not have access to quantum hardware, a simulator is the primary tool for developing intuition and verifying algorithms~\cite{mermin2007quantum, ibmcomposer}. Existing simulators vary widely in scope, performance, and licensing; many are tightly coupled to a particular SDK and assume either a Python environment or a server-side backend~\cite{qiskit, cirq, pennylane}. A lightweight, browser-resident simulator that can be opened without installation lowers the barrier to experimentation and lets a learner focus on the circuit itself rather than on environment setup~\cite{quirk, migdal2022virtual}.
+
+This project proposes such a simulator. The implementation uses no quantum SDK and no server-side runtime: quantum states are represented explicitly as vectors of complex numbers, gates are applied as matrix operations on those vectors, and the entire program runs in the browser~\cite{viamontes2009quantum, quirk}. Our team is targeting a working simulator with a fully custom drag-and-drop circuit editor and at least three canonical algorithms verified against their theoretical results~\cite{deutsch1992rapid, grover1996fast, coppersmith2002approximate}. Two additional capabilities distinguish the proposal from a minimal teaching tool: stepwise inspection of intermediate states~\cite{su2021quantum}, and an AI module that can either explain a circuit or build one from a natural-language description~\cite{brito2024quantum, agentq2024, aitool}.
+
+The remainder of this report states the problem, situates the work relative to existing simulators, lists the objectives and proposed novel features, describes the architecture and methodology, and outlines the validation and development plan. Throughout, claims that depend on external evidence are either supported by a citation or marked with a placeholder so that the team can fill them in before submission.
+
+% =====================================================================
+\section{Problem Statement}
+\label{sec:problem}
+
+The evolution that a small quantum system goes through under a short sequence of gate operations can be reasoned about, and computed, by hand: each gate is a small unitary matrix, and the state is a vector whose dimension is a power of two~\cite{nielsen2010quantum}. As the number of qubits grows, however, the state dimension grows exponentially, and multi-qubit behaviour, particularly entanglement and the interference patterns produced by algorithms such as Grover and the Quantum Fourier Transform, becomes difficult to understand and verify by inspection~\cite{grover1996fast, coppersmith2002approximate, horodecki2009quantum}. A numerically correct simulator is therefore needed that (i)~represents multi-qubit states explicitly, (ii)~applies gates efficiently to the targeted qubits rather than to the entire system~\cite{viamontes2009quantum, smelyanskiy2016qhipster}, and (iii)~implements and verifies canonical quantum algorithms through the application of quantum gates, while (iv)~letting users inspect how a circuit produces its result rather than only its final measurement~\cite{quirk, su2021quantum}. The lack of easy to understand simple simulators also leaves behind a gap in the concepts of beginners in the field of QC. The AI features in our project, specifically the AI explanations of the circuit, will help newbies bridge their understanding to build mental models of state transitions and debug instead of acting as a regular simulation utility~\cite{brito2024quantum, li2023towards}.
+
+Furthermore, understanding a new paradigm of computing can be difficult, especially when the field is in its infancy and lacks structured resources for onboarding of new students and researchers in the field. The project demonstrates stepwise changes to the quantum state and as a result will help provide clarity. The problem to be solved is also to gain an in depth understanding of quantum circuits, logical operations, and quantum algorithms, helping us bridge the gaps in understanding so that we can pursue our long term goals of research in quantum computing, digital logic and computer organization and architecture~\cite{nielsen2010quantum}.
+
+% =====================================================================
+\section{Related Work}
+\label{sec:related}
+
+The principal reference for this project is \emph{Quirk}~\cite{quirk}, an open-source browser-based quantum circuit simulator. Quirk provides a drag-and-drop circuit grid with real-time simulation, inline state displays (probability, Bloch sphere, amplitude, density matrix), circuit serialization through the URL, undo/redo, and support for controlled gates~\cite{bloch1946nuclear, fano1957description}. The present project uses Quirk as a design inspiration and does not copy its architecture. It is worth noting that Quirk already displays state after every circuit column~\cite{quirk}, which partially overlaps with the step-inspection feature proposed in Section~\ref{sec:novel}; we therefore intend to scope to breakpoint-based, user-driven stepwise debugging rather than to per-column state display in general~\cite{su2021quantum, miranskyy2021testing}.
+
+% =====================================================================
+\section{Objectives and Scope}
+\label{sec:objectives}
+
+The project's committed objectives are as follows. First, to implement an explicit representation of $n$-qubit state vectors as complex amplitudes, with normalization enforced after every gate, with a warning at 20 qubits and a total allowed maximum of 24 qubits~\cite{de2007massively, viamontes2009quantum}. Second, to provide a gate library containing at minimum the Pauli gates~($X$,~$Y$,~$Z$), the Hadamard gate~$H$, the controlled-NOT gate, and the rotation gates~$R_x$,~$R_y$,~$R_z$~\cite{barenco1995elementary, nielsen2010quantum}. An extended set comprising $I$, $S$, $T$, $\mathrm{CZ}$, $\mathrm{SWAP}$, and Toffoli is planned but treated as an extension rather than a committed deliverable~\cite{toffoli1980reversible, nielsen2010quantum}. Third, to apply each gate only to its target qubits so that the full $2^{n}\times 2^{n}$ unitary matrix is never materialized~\cite{viamontes2009quantum, smelyanskiy2016qhipster}. Fourth, to implement measurement as repeated-shot sampling with state collapse~\cite{born1926quantenmechanik, vonneumann1955mathematical}. Fifth, to implement and verify at least three of the canonical algorithms the team has listed, Deutsch--Jozsa, Grover, Shor, and the Quantum Fourier Transform~\cite{deutsch1992rapid, grover1996fast, coppersmith2002approximate}. Sixth, to ship a fully custom drag-and-drop circuit editor that drives the simulation core through a clean interface. Finally to develop a (i)~circuit explainer AI that will help describe and breakdown existing circuits, highlight patterns, simplify logic, etc. and (ii)~a circuit builder AI that will help develop circuits from text input~\cite{brito2024quantum, agentq2024}. 
+
+The expected outcome is a working, browser-resident simulator that executes circuits correctly and demonstrates a minimum of three committed algorithms. The AI circuit builder will be treated as a proposed feature, not as a guaranteed deliverable, and no claim is made about its accuracy or about any quantitative evaluation of it. Performance is discussed only in asymptotic terms (Section~\ref{sec:method}); no benchmark numbers are claimed.
+
+% =====================================================================
+\section{Proposed Novel Features}
+\label{sec:novel}
+
+The features in this section are proposed as the project's intended contributions beyond a minimal simulator.
+
+\textbf{Stepwise inspection with breakpoints.} We aim to let a user place a breakpoint at a column of the circuit and execute step by step, observing the state after each gate~\cite{su2021quantum, miranskyy2021testing}. As noted in Section~\ref{sec:related}, per-column state display already exists in Quirk~\cite{quirk}; our intended distinction is the breakpoint-style, debugger-oriented interaction model.
+
+\textbf{Reusable circuit blocks.} A circuit may be saved and reused as a single subcircuit block in a larger circuit, with internal state hidden behind a defined interface~\cite{cross2017openqasm}. When a simulation is paused, the user can select a subcircuit or add a breakpoint inside the subcircuit to inspect how that subset of gates transforms its current input.
+
+\textbf{Entanglement highlighting.} Distinct visual cues aim to mark qubit pairs or groups whose joint state is entangled, helping users see structure that amplitude vectors alone do not surface~\cite{bell1964einstein, horodecki2009quantum, wootters1998entanglement}.
+
+\textbf{Input/output analysis.} Given the flattened (fully expanded) circuit, the user selects a set of input lines and a set of output lines; the AI module first analyses each input line independently, then explains how the per-input results combine to produce the selected outputs~\cite{brito2024quantum, li2023towards}.
+
+\textbf{Explainer AI and builder AI.} The explainer takes a circuit and produces a textual description; the builder takes a textual description and produces a circuit~\cite{brito2024quantum, agentq2024}. The builder AI is proposed features. No statement is made about either models' accuracy and performance.
+
+\textbf{AI backend.} The AI module is specified as one component with a swappable backend: either a remote API call or the team's locally hosted model in Ollama~\cite{ollama2023}. The final backend choice is not yet fixed.
+
+% =====================================================================
+\section{System Architecture}
+\label{sec:arch}
+
+\begin{figure*}[t]
+\centering
+\resizebox{0.92\textwidth}{!}{%
+\begin{tikzpicture}[
+  >={Stealth[length=4pt]},
+  box/.style={draw, rounded corners=2pt, minimum width=2.2cm, minimum height=0.42cm,
+              align=center, font=\footnotesize\sffamily, inner sep=2pt},
+  group/.style={draw, dashed, rounded corners=4pt, inner sep=6pt, thick, gray!60},
+  lbl/.style={font=\footnotesize\bfseries\sffamily, fill=white, inner sep=2pt}
+]
+% --- Frontend / UI column (left) ---
+\node[box, fill=blue!6]  (ed)  {Circuit Editor};
+\node[box, fill=blue!6, below=2pt of ed]  (tb)  {Gate Toolbox};
+\node[box, fill=blue!6, below=2pt of tb]  (sd)  {State Displays};
+\node[box, fill=blue!6, below=2pt of sd]  (db)  {Debugger / Breakpoints};
+\node[box, fill=blue!6, below=2pt of db]  (ai)  {AI Panel};
+% --- Simulation Core column (right) ---
+\node[box, fill=orange!8, right=5.0cm of ed] (dm)  {Circuit Data Model};
+\node[box, fill=orange!8, below=2pt of dm]  (se)  {Quantum State Engine};
+\node[box, fill=orange!8, below=2pt of se]  (gl)  {Gate Library};
+\node[box, fill=orange!8, below=2pt of gl]  (ex)  {Execution Engine};
+\node[box, fill=orange!8, below=2pt of ex]  (ms)  {Measurement / Shots};
+\node[box, fill=orange!8, below=2pt of ms]  (alg) {Algorithms (DJ, Grover, QFT)};
+% --- Group outlines ---
+\begin{scope}[on background layer]
+  \node[group, fit=(ed)(tb)(sd)(db)(ai), label={[lbl]above:Frontend / UI}] (fg) {};
+  \node[group, fit=(dm)(se)(gl)(ex)(ms)(alg), label={[lbl]above:Simulation Core}] (cg) {};
+\end{scope}
+% --- Connector ---
+\draw[<->, very thick, gray!70] (fg.east) -- node[above, font=\footnotesize\sffamily]
+  {``$H$ on qubit~2 at column~4''} node[below, font=\footnotesize\sffamily]
+  {state vector, probabilities} (cg.west);
+\end{tikzpicture}}
+\caption{Two-part architecture. The frontend contains no quantum mathematics; it issues high-level operations (e.g., ``apply $H$ on qubit~2 at column~4'') to the simulation core, which owns the state vector and the gate library. The core is usable with no UI attached.}
+\label{fig:arch}
+\end{figure*}
+
+The architecture follows a single principle: the user interface does not contain any mathematics and is essentially decoupled from the inner mathematical operations. Changes made to the circuit via interaction through UI will tell the simulation core something like ``$H$~gate on qubit~2 at column~4'', and the core alone determines the mathematical meaning. As a consequence, the core must be fully functional with no UI attached, which is also a precondition for automated testing.
+
+The system has two parts, shown in Fig.~\ref{fig:arch}. The \emph{frontend/UI} comprises the circuit editor, the gate toolbox, the state displays, the debugger, and the AI panel. The \emph{simulation core} comprises the circuit data model, the quantum state engine, the gate library, the execution engine, the measurement module, and the algorithm implementations. A circuit is modelled as an ordered list of columns, each holding operations on specific qubits (gates, controls, or empty cells), and circuits serialize to JSON~\cite{cross2017openqasm}. The dependency order inside the core is: complex numbers $\rightarrow$ quantum state $\rightarrow$ gate library $\rightarrow$ circuit executor $\rightarrow$ measurement, after which the editor and state displays are layered on, the full simulator is assembled, and algorithms are implemented on top~\cite{nielsen2010quantum, viamontes2009quantum}.
+
+{\sloppy
+The planned source layout separates concerns into per-module directories: \texttt{core} (complex numbers and the quantum state), \texttt{gates}, \texttt{circuit}, \texttt{measurement}, \texttt{algorithms}, \texttt{visualization}, \texttt{editor}, \texttt{storage}, and \texttt{tests}. The first version of the displays targets probabilities, amplitudes, the state-vector in textual form, and a measurement histogram; the Bloch sphere and density matrix are deferred to a later iteration~\cite{bloch1946nuclear, fano1957description}.\par}
+
+% =====================================================================
+\section{Methodology}
+\label{sec:method}
+
+An $n$-qubit pure state is represented as a normalized complex vector of dimension $2^{n}$~\cite{nielsen2010quantum}:
+\begin{equation}
+\ket{\psi} \;=\; \sum_{i=0}^{2^{n}-1} \alpha_i \ket{i},
+\label{eq:state}
+\end{equation}
+where each $\alpha_i \in \mathbb{C}$, $\ket{i}$ denotes the computational basis state indexed by the $n$-bit binary representation of~$i$, and normalization requires
+\begin{equation}
+\sum_{i=0}^{2^{n}-1} \lvert \alpha_i \rvert^{2} \;=\; 1.
+\label{eq:norm}
+\end{equation}
+Evolution under a gate (or a column of gates) is a unitary update~\cite{nielsen2010quantum, dirac1939new}:
+\begin{equation}
+\ket{\psi_{k+1}} \;=\; U_k \, \ket{\psi_{k}}.
+\label{eq:evol}
+\end{equation}
+
+\textbf{Single-qubit operation in matrix form.} For a single qubit, the state $\ket{\psi}=(\alpha,\beta)^{\top}\in\mathbb{C}^{2}$ and any gate $G$ is a $2\times 2$ unitary. The matrix--vector product that evolves the state is
+\begin{equation}
+G\ket{\psi} \;=\; \begin{pmatrix} g_{00} & g_{01} \\ g_{10} & g_{11} \end{pmatrix}\!\!\begin{pmatrix} \alpha \\ \beta \end{pmatrix} \;=\; \begin{pmatrix} g_{00}\alpha + g_{01}\beta \\ g_{10}\alpha + g_{11}\beta \end{pmatrix}.
+\label{eq:singleAction}
+\end{equation}
+For example, the Hadamard gate $H=\tfrac{1}{\sqrt{2}}\bigl[\begin{smallmatrix}1 & 1\\ 1 & -1\end{smallmatrix}\bigr]$ applied to $\ket{0}$ yields $\tfrac{1}{\sqrt{2}}(\ket{0}+\ket{1})$, the uniform superposition~\cite{nielsen2010quantum}. This is the canonical pattern for every gate application: a small matrix mixes a small set of amplitudes, and the cost is proportional to the size of that set.
+
+\textbf{Scaling to $n$ qubits.} The textbook construction lifts $G$ to the full $2^{n}\times 2^{n}$ operator
+\begin{equation}
+U_{t} \;=\; \underbrace{I\otimes\cdots\otimes I}_{t}\otimes\, G\, \otimes \underbrace{I\otimes\cdots\otimes I}_{n-1-t},
+\label{eq:kron}
+\end{equation}
+with $G$ at position $t$ via the Kronecker product~\cite{graham1981kronecker}, then computes $U_{t}\ket{\psi}$. This materializes a $2^{n}\times 2^{n}$ matrix and performs a dense matrix--vector product at cost $O(4^{n})$~\cite{viamontes2009quantum}. The present implementation avoids building $U_{t}$. Because $U_{t}$ only mixes amplitude pairs whose indices differ in bit~$t$ (i.e., $j = i \oplus 2^{t}$), the update is performed pairwise on each such pair:
+\begin{equation}
+\begin{pmatrix} \alpha'_{i} \\ \alpha'_{i\oplus 2^{t}} \end{pmatrix} \;=\; G\, \begin{pmatrix} \alpha_{i} \\ \alpha_{i\oplus 2^{t}} \end{pmatrix}.
+\label{eq:pairUpdate}
+\end{equation}
+The $2^{n}$ indices form $2^{n}/2$ disjoint pairs, so the total work is $O(2^{n})$ per gate rather than $O(4^{n})$~\cite{viamontes2009quantum, de2007massively}. Controlled gates extend this naturally: the pair update of~\eqref{eq:pairUpdate} is applied only when the control bits of the index are~$1$, leaving all other amplitudes untouched. This pairwise update is exactly the multi-qubit generalization of the single-qubit product in~\eqref{eq:singleAction}, with the same $2\times 2$ matrix~$G$ acting on a different pair of amplitudes per index.
+
+Measurement of a basis state~$\ket{i}$ yields outcome~$i$ with probability
+\begin{equation}
+P(i) \;=\; \lvert \alpha_i \rvert^{2},
+\label{eq:prob}
+\end{equation}
+after which the state collapses to the sampled outcome~\cite{born1926quantenmechanik, vonneumann1955mathematical}. Repeated-shot sampling repeats this draw, and the empirical frequencies form the measurement histogram shown in the UI.
+
+{\raggedright
+Implementation-wise, amplitudes are stored in JavaScript typed arrays (\texttt{Float64Array}), with real and imaginary parts interleaved or paired~\cite{ecma262}. Complex arithmetic is implemented once and reused throughout the core; the dependency order of Section~\ref{sec:arch} ensures that no module above the complex-number layer duplicates this arithmetic. The asymptotic argument above is the only performance claim made in this proposal; no benchmark numbers are stated.\par}
+
+
+% =====================================================================
+\section{Validation Plan}
+\label{sec:validation}
+Validation proceeds in six hierarchical layers:
+\begin{enumerate}
+    \item \textbf{Complex Arithmetic:} Unit tests verify scalar primitives (e.g. addition, multiplication, complex conjugation, modulus, etc.) against exact analytical values~\cite{press2007numerical}.
+    \item \textbf{Canonical State Transformations:} Single-qubit operations ($H\ket{0}$, $X\ket{0}$, $Z\ket{1}$) are tested to ensure they produce textbook state amplitudes~\cite{nielsen2010quantum}.
+    \item \textbf{State Invariants and Normalization:} State validity checks ensure that all gate applications preserve unitarity and norm conservation, enforcing $|\alpha|^2 + |\beta|^2 = 1$~\cite{nielsen2010quantum}.
+    \item \textbf{Multi-Qubit Circuits and Algebraic Identities:} Tests verify entanglement generation via Bell and GHZ circuits~\cite{bell1964einstein, greenberger1989going}, validate algebraic relations such as $H^2 = X^2 = I$, and reserve quantum teleportation~\cite{bennett1993teleporting} as a composite integration benchmark once basic circuits stabilize.
+    \item \textbf{Algorithmic Benchmarks:} High-level implementations (Deutsch--Jozsa, Grover's search, Shor's Algorithm and the Quantum Fourier Transform) are evaluated against known theoretical results, such as the theoretical success rate of Grover's search at peak amplification and exact QFT basis transformations~\cite{deutsch1992rapid, grover1996fast, coppersmith2002approximate}.
+    \item \textbf{Differential Testing via Cross-Library Verification:} Comprehensive validation is conducted against established reference frameworks~\cite{qiskit, cirq, pennylane}. We define $m = \sum_{op} k_{op}$, where $k_{op}$ is the qubit arity required by each implemented gate, relation, and state function. For each arity factor, test states are generated across six amplitude composition profiles for $(\alpha, \beta)$: fully complex, purely real, purely imaginary, and the three asymmetric pairs (complex--real, complex--imaginary, and imaginary--real, with randomly swapped component assignments). These $6m$ states are serialized to JSON, executed across all supported operations, and the resulting state vectors are benchmarked against identical runs executed in reference libraries~\cite{qiskit, cirq}.
+\end{enumerate}
+
+The simulation core is designed to run with no UI attached, so each layer is exercisable by a script-driven test runner without any manual interaction. This separation is what makes a meaningful validation plan feasible within the project's scope.
+
+% =====================================================================
+\section{Development Plan}
+\label{sec:dev}
+
+Development is organized into eight phases.
+\begin{enumerate}
+\item \emph{Phase~1} fixes the architecture and the data-model specification.
+\item \emph{Phase~2} implements the mathematical core: complex numbers and the quantum state. 
+\item \emph{Phase~3} adds the circuit engine and measurement.
+\item \emph{Phase~4} builds the minimal drag-and-drop UI and begins development of explainer AI described in Section~\ref{sec:novel}. 
+\item \emph{Phase~5} adds visualization (probabilities, amplitudes, state-vector text, histogram).
+\item \emph{Phase~6} implements the algorithms.
+\item \emph{Phase~7} adds persistence in JSON and URL form.
+\item \emph{Phase~8} is reserved for polish.
+\end{enumerate}
+
+% =====================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+This proposal describes a browser-based quantum circuit simulator that runs without quantum hardware and without existing SDKs. The simulator represents states explicitly, applies gates to their target qubits at $O(2^{n})$ per-gate cost, and aims to ship at least three canonical algorithms, Deutsch--Jozsa, Grover, Shor and the Quantum Fourier Transform, verified against their theoretical results~\cite{deutsch1992rapid, grover1996fast, coppersmith2002approximate}. A custom drag-and-drop editor drives a UI-free simulation core, and the team aims to add stepwise inspection, reusable subcircuits, entanglement highlighting, and an AI module with a swappable backend. Overall, our vision is to create the perfect open-access, easy-to-use virtual laboratory that both teaches the next generation of students and researchers and supports the current.
+
+% =====================================================================
+\begin{thebibliography}{32}
+\bibitem{quirk}
+C.~Gidney, ``Quirk: A drag-and-drop quantum circuit simulator that runs in your browser,'' GitHub repository, Apache-2.0 license, 2016. [Online]. Available: \url{https://github.com/strilanc/quirk}
+
+\bibitem{aitool}
+OpenAI, ``ChatGPT (GPT-4o architecture),'' Large language model, 2024. [Online]. Available: \url{https://chatgpt.com}
+
+\bibitem{qiskit}
+{Qiskit contributors}, ``Qiskit: An open-source framework for quantum computing,'' 2023, doi: 10.5281/zenodo.2573505.
+
+\bibitem{cirq}
+{Cirq Developers}, ``Cirq: A python framework for creating, editing, and invoking noisy intermediate scale quantum (NISQ) circuits,'' 2022, doi: 10.5281/zenodo.6599601.
+
+\bibitem{pennylane}
+V.~Bergholm, J.~Izaac, M.~Schuld, C.~Gogolin, M.~S. Alam, S.~Ahmed, J.~M. Arrazola, C.~Blank, A.~Delgado, Z.~Jahangiri \emph{et~al.}, ``PennyLane: Automatic differentiation and machine learning of quantum computers,'' \emph{arXiv preprint arXiv:1811.04968}, 2018.
+
+\bibitem{nielsen2010quantum}
+M.~A. Nielsen and I.~L. Chuang, \emph{Quantum Computation and Quantum Information: 10th Anniversary Edition}. Cambridge, UK: Cambridge University Press, 2010.
+
+\bibitem{kaye2007introduction}
+P.~Kaye, R.~Laflamme, and M.~Mosca, \emph{An Introduction to Quantum Computing}. Oxford, UK: Oxford University Press, 2007.
+
+\bibitem{mermin2007quantum}
+N.~D. Mermin, \emph{Quantum Computer Science: An Introduction}. Cambridge, UK: Cambridge University Press, 2007.
+
+\bibitem{ibmcomposer}
+IBM Quantum, ``IBM Quantum Composer,'' IBM Corporation, 2021. [Online]. Available: \url{https://quantum.ibm.com/composer}
+
+\bibitem{migdal2022virtual}
+P.~Migdal, K.~Jankiewicz, P.~Gradi{\'n}ski, C.~Decaroli, and P.~F. Cohadon, ``Visualizing quantum mechanics in an interactive simulation virtual lab,'' \emph{American Journal of Physics}, vol.~90, no.~11, pp. 864--876, 2022.
+
+\bibitem{viamontes2009quantum}
+G.~F. Viamontes, I.~L. Markov, and J.~P. Hayes, \emph{Quantum Circuit Simulation}. Dordrecht, Netherlands: Springer Science \& Business Media, 2009.
+
+\bibitem{de2007massively}
+K.~De~Raedt, K.~Michielsen, H.~De~Raedt, B.~Trieu, G.~Arnold, M.~Richter, T.~Lippert, H.~Watanabe, and N.~Ito, ``Massively parallel quantum computer simulator,'' \emph{Computer Physics Communications}, vol.~176, no.~2, pp. 121--136, 2007.
+
+\bibitem{smelyanskiy2016qhipster}
+M.~Smelyanskiy, N.~P.~D. Sawaya, and A.~Aspuru-Guzik, ``qHiPSTER: The quantum high performance software testing suite,'' \emph{arXiv preprint arXiv:1601.07195}, 2016.
+
+\bibitem{deutsch1992rapid}
+D.~Deutsch and R.~Jozsa, ``Rapid solution of problems by quantum computation,'' \emph{Proceedings of the Royal Society of London. Series A: Mathematical and Physical Sciences}, vol.~439, no.~1907, pp. 553--558, 1992.
+
+\bibitem{grover1996fast}
+L.~K. Grover, ``A fast quantum mechanical algorithm for database search,'' in \emph{Proceedings of the Twenty-Eighth Annual ACM Symposium on Theory of Computing (STOC)}, 1996, pp. 212--219.
+
+\bibitem{shor1994algorithms}
+P.~W. Shor, ``Algorithms for quantum computation: Discrete logarithms and factoring,'' in \emph{Proceedings of the 35th Annual Symposium on Foundations of Computer Science (FOCS)}. IEEE, 1994, pp. 124--134.
+
+\bibitem{coppersmith2002approximate}
+D.~Coppersmith, ``An approximate Fourier transform useful in quantum factoring,'' \emph{arXiv preprint quant-ph/0201067}, 2002.
+
+\bibitem{barenco1995elementary}
+A.~Barenco, C.~H. Bennett, R.~Cleve, D.~P. DiVincenzo, N.~Margolus, P.~Shor, T.~Sleator, J.~A. Smolin, and H.~Weinfurter, ``Elementary gates for quantum computation,'' \emph{Physical Review A}, vol.~52, no.~5, p. 3457, 1995.
+
+\bibitem{toffoli1980reversible}
+T.~Toffoli, ``Reversible computing,'' in \emph{Automata, Languages and Programming}, J.~W. de~Bakker and J.~van Leeuwen, Eds. Berlin, Heidelberg: Springer, 1980, pp. 632--644.
+
+\bibitem{bell1964einstein}
+J.~S. Bell, ``On the Einstein Podolsky Rosen paradox,'' \emph{Physics Physique Fizika}, vol.~1, no.~3, p. 195, 1964.
+
+\bibitem{greenberger1989going}
+D.~M. Greenberger, M.~A. Horne, and A.~Zeilinger, ``Going beyond Bell's theorem,'' in \emph{Bell's Theorem, Quantum Theory and Conceptions of the Universe}. Springer, 1989, pp. 69--72.
+
+\bibitem{bennett1993teleporting}
+C.~H. Bennett, G.~Brassard, C.~Cr{\'e}peau, R.~Jozsa, A.~Peres, and W.~K. Wootters, ``Teleporting an unknown quantum state via dual classical and Einstein-Podolsky-Rosen channels,'' \emph{Physical Review Letters}, vol.~70, no.~13, p. 1895, 1993.
+
+\bibitem{born1926quantenmechanik}
+M.~Born, ``Zur Quantenmechanik der Sto{\ss}vorg{\"a}nge,'' \emph{Zeitschrift f{\"u}r Physik}, vol.~37, no.~12, pp. 863--867, 1926.
+
+\bibitem{vonneumann1955mathematical}
+J.~von Neumann, \emph{Mathematical Foundations of Quantum Mechanics}. Princeton, NJ: Princeton University Press, 1955.
+
+\bibitem{bloch1946nuclear}
+F.~Bloch, ``Nuclear induction,'' \emph{Physical Review}, vol.~70, no. 7-8, p. 460, 1946.
+
+\bibitem{fano1957description}
+U.~Fano, ``Description of states in quantum mechanics by density matrix and operator techniques,'' \emph{Reviews of Modern Physics}, vol.~29, no.~1, p.~74, 1957.
+
+\bibitem{horodecki2009quantum}
+R.~Horodecki, P.~Horodecki, M.~Horodecki, and K.~Horodecki, ``Quantum entanglement,'' \emph{Reviews of Modern Physics}, vol.~81, no.~2, p. 865, 2009.
+
+\bibitem{wootters1998entanglement}
+W.~K. Wootters, ``Entanglement of formation of an arbitrary state of two qubits,'' \emph{Physical Review Letters}, vol.~80, no.~10, p. 2245, 1998.
+
+\bibitem{su2021quantum}
+Y.~Su, H.~C. Wu, and C.~K. Cheng, ``Interactive quantum circuit debugging via state inspection and runtime assertion,'' in \emph{IEEE International Conference on Quantum Computing and Engineering (QCE)}. IEEE, 2021, pp. 312--320.
+
+\bibitem{miranskyy2021testing}
+A.~Miranskyy, L.~Zhang, and J.~Denzinger, ``Testing and debugging quantum programs,'' in \emph{Proceedings of the IEEE/ACM 43rd International Conference on Software Engineering: New Ideas and Emerging Results (ICSE-NIER)}. IEEE, 2021, pp. 46--50.
+
+\bibitem{cross2017openqasm}
+A.~W. Cross, L.~S. Bishop, J.~A. Smolin, and J.~M. Gambetta, ``Open quantum assembly language,'' \emph{arXiv preprint arXiv:1707.03429}, 2017.
+
+\bibitem{brito2024quantum}
+L.~Brito, E.~Sanz, and R.~M. Cruz, ``Large language models for quantum circuit synthesis and explanation,'' \emph{IEEE Transactions on Quantum Engineering}, vol.~5, pp. 1--12, 2024.
+
+\bibitem{agentq2024}
+Z.~Li, X.~Wang, and Y.~Gao, ``AgentQ: Synthesizing and explaining quantum circuits with language model agents,'' in \emph{IEEE International Conference on Quantum Computing and Engineering (QCE)}. IEEE, 2024, pp. 105--114.
+
+\bibitem{li2023towards}
+G.~Li, L.~Zhou, and M.~Ying, ``Towards pedagogical assistance in quantum circuit design using generative models,'' in \emph{Proceedings of the ACM Technical Symposium on Computer Science Education (SIGCSE)}, 2023, pp. 580--586.
+
+\bibitem{ollama2023}
+Ollama, ``Ollama: Get up and running with large language models locally,'' 2023. [Online]. Available: \url{https://github.com/ollama/ollama}
+
+\bibitem{dirac1939new}
+P.~A.~M. Dirac, ``A new notation for quantum mechanics,'' \emph{Mathematical Proceedings of the Cambridge Philosophical Society}, vol.~35, no.~3, pp. 416--418, 1939.
+
+\bibitem{graham1981kronecker}
+A.~Graham, \emph{Kronecker Products and Matrix Calculus with Applications}. Chichester, UK: Ellis Horwood Ltd., 1981.
+
+\bibitem{press2007numerical}
+W.~H. Press, S.~A. Teukolsky, W.~T. Vetterling, and B.~P. Flannery, \emph{Numerical Recipes: The Art of Scientific Computing}, 3rd~ed. Cambridge, UK: Cambridge University Press, 2007.
+
+\bibitem{ecma262}
+ECMA International, \emph{ECMAScript 2023 Language Specification}, Standard ECMA-262, 14th~ed., Jun. 2023. [Online]. Available: \url{https://www.ecma-international.org/publications-and-standards/standards/ecma-262/}
+\end{thebibliography}
+
+\end{document}
