@@ -1,0 +1,378 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{url}
+
+\begin{document}
+
+\title{SimQC -- Full Project Report\\}
+\author{
+    \IEEEauthorblockN{Aoutul Nabi Purna\IEEEauthorrefmark{1}, Shishir Dhar\IEEEauthorrefmark{2}, Shihab Sharar\IEEEauthorrefmark{3}, and Md. Iftikhar Alam Hrithik\IEEEauthorrefmark{4}}
+    \IEEEauthorblockA{Department of Electrical and Computer Engineering, North South University, Dhaka, Bangladesh}
+}
+
+\maketitle
+
+\begin{abstract}
+This report consolidates the full development history of SimQC, a zero-dependency, browser-resident quantum circuit simulator with a bare Node.js command-line runner. It covers 252 agent-log entries recorded between 27 October and 5 December 2026 and the five sprint reports U1--U5. The engine implements a matrix-free $O(2^n)$ state-vector kernel over split \texttt{Float64Array} buffers, a tiered step trace with dense and ephemeral modes, canonical v1 JSON serialization, and the canonical algorithms Quantum Fourier Transform (QFT), Deutsch--Jozsa, Grover and Shor. A cross-validation suite checks results against Node.js \texttt{crypto}, NumPy and Qiskit. An optional AI subsystem provides circuit explanation, natural-language circuit construction and causal input/output analysis through local or OpenAI-compatible endpoints. The browser interface is a VS Code-style dockable editor. The test count grew from 132 to 2,348 passing tests. Open issues are listed in Section XI.
+\end{abstract}
+
+\section{Introduction}
+Quantum computing courses depend on simulators that expose intermediate states, yet most browser tools either hide the state vector or require installation. SimQC targets that gap. Its goals are:
+\begin{enumerate}
+    \item exact state-vector simulation that runs unmodified in modern browsers and in bare Node.js;
+    \item a deterministic headless runner whose \texttt{stdout} is valid JSON;
+    \item step-level inspection, breakpoints and reversible editing;
+    \item independent validation of every numerical result against established libraries;
+    \item optional AI explanations that can be removed without touching the engine.
+\end{enumerate}
+
+The project operates under strict constraints. There are zero external runtime dependencies, no bundler, and no quantum libraries in the shipped code. All modules use named exports only, and the engine layers (\texttt{core/}, \texttt{circuit/}, \texttt{sim/}) never reference a DOM global. Every source file is capped at 400 lines, and every source module has a one-to-one mirrored test under \texttt{test/}. Qubit positions are called \emph{rows}, and circuit positions are discrete \emph{columns}. Variables default to \texttt{const}.
+
+\section{Development Timeline}
+Development proceeded in sprints, with frequent in-sprint hardening. Table~\ref{tab:timeline} summarizes the phases and the passing-test count at the end of each one. The five sprint reports U1--U5 were written at the close of Sprints 1 to 5 and serve as the design record for their periods. Each report states the frozen decisions in force at that time, the exit criterion, and the risks that were open.
+
+\begin{table}[htbp]
+\caption{Development phases and outcomes}
+\label{tab:timeline}
+\centering
+\begin{tabular}{@{}p{2.3cm}p{2.0cm}p{2.9cm}r@{}}
+\toprule
+Phase & Dates (2026) & Outcome & Tests \\
+\midrule
+Compliance restructure & 27 Oct & Canonical folder layout, leaf stubs, 1:1 tests & 132 \\
+Sprint 3 analysis core & 27--28 Oct & Limits, analytic states, StepTrace, QFT, Shor & 291 \\
+Test hardening & 28 Oct--2 Nov & Coverage of core, circuit, sim, gates & 393 \\
+AI leaf (Step 11) & 12--13 Nov & Cache, explainer, builder, I/O analyzer & 431 \\
+Sprint 4 cross-validation & 13--21 Nov & Node crypto, NumPy, Qiskit references & 700 \\
+Sprint 5 UI shell & 20--24 Nov & Canvas, editor, panels, history, controller & 964 \\
+P0/P1 UI QA & 24--29 Nov & Controller split, real-browser harness, layout & 1,140 \\
+Reviews and refactors & 29 Nov--3 Dec & Naming, subcircuit boxes, lint gate & 1,342 \\
+UI overhaul and AI hardening & 3--5 Dec & Insights, providers, prompts, breakpoints & 2,348 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Phase 1: Foundation (27 October)}
+The repository was restructured to match the frozen conventions in \texttt{SOURCE\_OF\_TRUTH.md}, \texttt{CONVENTIONS.md} and \texttt{FOLDER\_STRUCTURE.md}. The \texttt{core/} modules moved into \texttt{gates/}, \texttt{sim/} and \texttt{circuit/}. A single entry point, \texttt{src/main.js}, became the only importer of the gate catalog and the optional leaves. Diagnostics were moved to \texttt{stderr} to keep the CLI contract. Logging began with this phase, and every later non-trivial change was recorded.
+
+\subsection{Phase 2: Analysis Core (27--28 October)}
+Sprint 3 added the limits module, analytic state constructors, the tiered step trace, and the first two canonical algorithms. Each milestone was verified against the analytic QFT state to $10^{-12}$ for $n\le 5$. The Shor builder reproduced the expected peaks for $N=15$ with $a\in\{7,11,13\}$. Test count rose from 182 to 291 during this phase.
+
+\subsection{Phase 3: Hardening (28 October--2 November)}
+Test-only passes addressed audit items coded H-, M- and L- across \texttt{sim/}, \texttt{circuit/}, \texttt{gates/} and \texttt{measurement/}. Two compliance fixes were required. Default exports were removed from the debugger modules, and the limits diagnostic was moved to \texttt{stderr}. A pre-existing floating-point failure in the parameterized gate tests was resolved by rewriting those tests as up-to-global-phase comparisons. Hardcoded tuples were removed from them.
+
+\subsection{Phase 4: AI Leaf and Bug Repair (12--16 November)}
+The optional \texttt{ai/} leaf was implemented as a deletable module. A logic error in the SHA-256 padding of \texttt{Cache.js} was found by the cross-validation work, and a set of big-endian mask errors in the inspector was corrected. The package test script was changed to \texttt{node --test} so that it runs in bare environments.
+
+\subsection{Phase 5: Cross-Validation (13--21 November)}
+Sprint 4 introduced independent reference checks, described in Section IX. Three classes of defect surfaced during this phase: Qiskit 2.x API incompatibilities in the reference scripts, an invalid Grover oracle passed by a test helper, and a \texttt{spawnSync} output buffer that was too small for the larger Shor fixtures. The buffer was raised to 64 MB. Expected values were taken from analytic formulas or reference runs, not hardcoded where the output is not constant.
+
+\subsection{Phase 6: Browser Shell (20--24 November)}
+Sprint 5 built the dark-mode dockable shell. The pure models for panels, layout, theme and history were written first and tested in Node without a DOM. A DOM-shim suite then exercised the browser wiring. Startup blockers, duplicate imports and an invalid \texttt{main} export were fixed in this period.
+
+\subsection{Phase 7: Quality Assurance and Refactoring (24 November--5 December)}
+Large files were split into focused modules. Examples are \texttt{StepTrace} (432 to 341 lines), \texttt{Debugger} (484 to 236 lines) and \texttt{AppController} (428 to 168 lines). Mixin files were combined by \texttt{Object.assign} on the prototype. A real-browser CDP harness was added, but it skips when no browser binary is present. Naming was normalized to PascalCase for classes and camelCase for functions. Dead code was removed, and a lint gate was added with rules for export form, dynamic imports and DOM access in the engine.
+
+\section{System Architecture}
+\subsection{Layering}
+Imports follow a strict direction. \texttt{core/} imports only internal \texttt{core/} modules. \texttt{circuit/} imports \texttt{core/} and internal \texttt{circuit/}. \texttt{sim/} and \texttt{measurement/} import \texttt{core/} and \texttt{circuit/}. The gate catalog and the optional leaves \texttt{debugger/}, \texttt{inspector/} and \texttt{ai/} are imported only by \texttt{main.js}. Leaves have no imports between one another. The \texttt{ui/} and \texttt{canvas/} folders import the engine only through public APIs.
+
+Layering is enforced by a rule set in \texttt{scripts/lint.js}. The rules flag re-export forms, dynamic \texttt{import()} outside \texttt{main.js}, DOM globals in the engine, and \texttt{ui/canvas/editor/state} modules that import \texttt{main.js}.
+
+\subsection{Deletability of Optional Leaves}
+The leaves are designed so that removing any one of them costs at most a two-line change in \texttt{main.js}. Since the later refactor, leaves load through a \texttt{loadLeaf(path)} helper using a dynamic \texttt{import()} inside a \texttt{try} block. A missing leaf yields \texttt{undefined}. Dependent code paths then degrade: the cache falls back to memory, the inspector and debugger are skipped, and the browser still starts. A discardability test deletes each leaf in a temporary copy and runs the Bell example through the CLI.
+
+\subsection{Data Format}
+The simulator state is held as two flat \texttt{Float64Array} buffers, \texttt{re} and \texttt{im}, behind a \texttt{StateVector} facade. Each amplitude occupies 16 bytes, against 40 to 56 bytes for a V8 object. Gates are flattened at definition time into 8-number tuples $[g_{00}^r,g_{00}^i,g_{01}^r,g_{01}^i,g_{10}^r,g_{10}^i,g_{11}^r,g_{11}^i]$. The on-disk and on-wire form is canonical v1 JSON with \texttt{format: "simqc-circuit"}, \texttt{version: 1} and \texttt{bitOrder: "little-endian"}. Controls are explicit objects, and subcircuit tables are optional.
+
+\section{Simulation Core}
+\subsection{Motivation for a Matrix-Free Kernel}
+Applying a single-qubit gate $G$ on target $t$ through a Kronecker lift $I\otimes\cdots\otimes G\otimes\cdots\otimes I$ costs $O(4^n)$ operations and, at 16 qubits, about 34 GB of memory for the lifted operator. The SimQC kernel instead updates the $2^{n-1}$ amplitude pairs $(i,\,j)$ with $j=i\oplus 2^t$ in place, for $O(2^n)$ work per gate. Two concrete examples motivated this choice. On three qubits, $I\otimes I\otimes H$ has 48 zero entries out of 64. A CNOT reduces to an amplitude swap with no floating-point multiplication.
+
+\subsection{Entanglement and Lazy Products}
+Per-qubit $2\times 1$ vectors can represent a state only while it is separable. For two qubits, separability requires $c_{00}c_{11}-c_{01}c_{10}=0$. This holds after single-qubit gates and fails after CNOT or CZ, since CNOT is not of the form $A\otimes B$. The simulator therefore keeps the full $2^n$ vector from the first column onward.
+
+\subsection{Conventions}
+Conventions were frozen before the state-vector code was written, because endianness propagates into every kernel. Table~\ref{tab:conv} lists the decisions.
+
+\begin{table}[htbp]
+\caption{Frozen simulation conventions}
+\label{tab:conv}
+\centering
+\begin{tabular}{@{}p{2.2cm}p{5.4cm}@{}}
+\toprule
+Topic & Decision \\
+\midrule
+Qubit order & Little-endian: qubit $q$ is bit $q$ of the index. The UI reverses bits for display only. \\
+Kernel arithmetic & Raw doubles only; no \texttt{Complex} instances in gate loops. \\
+Controlled gates & Update only when $(i \,\&\, \text{mask}) = \text{mask}$; other amplitudes stay bit-identical. \\
+Normalization & Norm checked after each gate; renormalize only when drift exceeds $10^{-9}$, with a warning. \\
+Column semantics & Gates in one column act on disjoint rows. Overlap is rejected at construction. \\
+Serialization & Explicit indices in JSON; endianness declared in the schema. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The literature confirms that conventions diverge across tools. Qiskit is little-endian internally but displays qubit 0 at the top of a diagram. OpenQASM takes the order from the \texttt{qreg} declaration. Quirk hides indices behind per-column probabilities. SimQC separates the core, which uses indices, from the UI, which uses labels.
+
+\subsection{Gates, Parameters and the Registry}
+The static gates I, X, Y, Z, H, S and T are defined from the \texttt{Matrix} class and flattened at module load. The parameterized gates $R_x$, $R_y$, $R_z$ and $\mathrm{CU}_1$ are generated from $\theta$. Controlled and anti-controlled variants share the same kernel. Table~\ref{tab:gates} lists the catalog as registered in the engine.
+
+\begin{table}[htbp]
+\caption{Gate catalog}
+\label{tab:gates}
+\centering
+\begin{tabular}{@{}llp{3.2cm}@{}}
+\toprule
+Gate & Rows & Parameter and notes \\
+\midrule
+I, X, Y, Z, H, S, T & 1 & Fixed single-qubit unitaries \\
+$R_x$, $R_y$, $R_z$ & 1 & Angle $\theta$; throws \texttt{TypeError} on non-numeric input \\
+CNOT, CZ & 2 & One positive control and one target; control count is locked \\
+$\mathrm{CU}_1$ & 2 & Controlled phase $\theta$; control count is locked \\
+SWAP & 2 & Two targets; no control allowed \\
+Toffoli & 3 & Two controls and one target; control count is locked \\
+\bottomrule
+\end{tabular}
+\end{table} The \texttt{GateRegistry} is a frozen map from string identifiers to tuples or generators. A debug assertion checks unitarity to within $10^{-12}$ at registration. The registry is sealed after construction, which breaks the circuit-to-gates import cycle.
+
+\subsection{Circuit Model}
+A \texttt{GateColumn} holds one time slice, with asserted disjointness across target, control and spanned rows. A \texttt{Circuit} is an immutable list of columns, and every edit returns a new circuit. Subcircuits are stored in a frozen table and may nest. Cycles and missing references are rejected. Each gate may have \texttt{rowSpan} and an \texttt{expanded} flag for boxes.
+
+\texttt{Flatten} works in two layers. The first layer inlines subcircuits recursively, shifts rows, and records a \texttt{virtualColumn} for each instruction. The second groups instructions that share a virtual column into execution batches. A collapsed box occupies one column, and an expanded box runs step $k$ at column $c+k$.
+
+\subsection{Serialization and Sharing}
+\texttt{Serializer.toJson} and \texttt{fromJson} implement strict canonical validation. Unexpected fields, out-of-range rows and non-identifier gate names are rejected. The share URL is a lossless encoding: canonical JSON is compressed with a zero-dependency RFC 1951 deflate-raw implementation and then written in URL-safe Base64 without padding. Corrupt input is rejected by \texttt{inflateRaw}. A test checks interoperability with \texttt{zlib}.
+
+\subsection{Undo and Redo}
+Editing history is a linear stack of immutable circuit references. Undo and redo restore an earlier entry without truncating the redo branch. A circuit identical to the current one is not pushed. A round-trip test applies 100 random operations and checks each restored circuit with structural equality. Copy, cut and paste mirror canonical JSON to the system clipboard, so a circuit can move between documents or browser tabs. Dirty state is tracked against the last saved circuit, and a warning is shown before any unsaved document is replaced.
+
+\subsection{Resource Limits}
+The limits module sets \texttt{MAX\_DENSE\_QUBITS}=12, \texttt{MAX\_EPHEMERAL\_QUBITS}=20 and \texttt{HARD\_CLI\_CAP}=24. Between 15 and 20 qubits, the system issues an advisory; above 24, the CLI refuses the circuit before allocating state. At 24 qubits the amplitude buffers take about 256 MB. The CLI prints its diagnostics to \texttt{stderr}, and a 25-qubit input exits with status 1 and empty \texttt{stdout}.
+
+\section{Analysis and Debugging Tools}
+\subsection{Tiered Step Trace}
+Materializing every column snapshot costs $O(n\cdot 2^n)$ memory and blocks interactive scrubbing. The \texttt{StepTrace} therefore has two modes. Dense mode, for $n\le 12$, stores cloned buffer pairs and gives $O(1)$ access to any step. Ephemeral mode, for $n>12$, keeps one buffer pair and replays from the nearest checkpoint on \texttt{seek}. The API is \texttt{reset}, \texttt{next}, \texttt{seek}, \texttt{findStepWhere}, \texttt{verify} and a read-only \texttt{currentState}. Dense and ephemeral modes were checked to give identical results on the same circuits.
+
+\subsection{Read-Only Inspector}
+The inspector reads only the step trace. It produces amplitude and probability tables, a top-$k$ amplitude selection, single-qubit purity $\gamma_q=\mathrm{Tr}(\rho_q^2)$, linear entropy $S_L(q)=1-\gamma_q$, and Bloch vectors $\vec r_q=(2\,\mathrm{Re}\,\rho_{01},\,-2\,\mathrm{Im}\,\rho_{01},\,\rho_{00}-\rho_{11})$. Histograms are produced by a binary-search sampler that does not mutate the source state. Heavy readouts, such as density matrices, are deferred above 14 qubits and computed on request. Per-qubit readouts run automatically only up to 12 qubits.
+
+\subsection{Debugger and Breakpoints}
+The debugger wraps the trace and provides \texttt{reset}, \texttt{next}, \texttt{seek}, \texttt{runToBreakpoint} and \texttt{runToPreviousBreakpoint}. Breakpoints come in three kinds, and the set of saved breakpoints is keyed by an FNV-1a hash of the canonical JSON. Step breakpoints halt before a column, predicate breakpoints test the complex amplitude vector, and conditional breakpoints use the analysis condition model. Step 0 is $\lvert 0\cdots 0\rangle$, and a breakpoint at step $k$ halts before column $k$. Breakpoints survive edits when they fall within the new schedule length. They are stored per document.
+
+\subsection{Analysis Models}
+The analysis layer provides a \emph{scope} (the whole circuit or a selection, at a step), a \emph{condition} (basis probability, qubit $P(1)$, entanglement or step), a \emph{result}, and an \emph{analysis registry}. Entanglement is $1-|\vec r|^2$, which equals $2S_L$ for single qubits. Columns are numbered from 1 in the UI, while rows stay zero-based as $q_0, q_1,\ldots$. Output is labelled ``step $k$ of $N$'' where a step is a debugger position and a column is a canvas position.
+
+\section{Quantum Algorithms}
+Four canonical algorithms are built on the core. Each has a circuit builder and a test against an analytic or reference result.
+
+\begin{itemize}
+    \item \textbf{QFT:} For each $q$ from $n-1$ down to $0$, apply $H$ on $q$, then controlled phase $\mathrm{CU}_1(2\pi/2^{q-m+1})$ for each lower $m<q$, followed by the bit-reversal swaps. The output matched the analytic QFT state to within $10^{-12}$ for $n\le 5$.
+    \item \textbf{Deutsch--Jozsa:} The builder uses $n+1$ rows, with the ancilla at row $n$. The all-zero input subspace is the pair of basis states $\{0,2^n\}$, so the test sums both probabilities. A constant oracle leaves this subspace with probability 1. A balanced oracle leaves it with probability below $1-10^{-9}$.
+    \item \textbf{Grover:} The builder applies $H^{\otimes n}$, then repeats oracle and diffusion. Gates are packed greedily into row-disjoint columns, which fixed an earlier failure where a single column held conflicting gates. For $n=2$, one iteration yields $\lvert 11\rangle$ with probability 1.
+    \item \textbf{Shor:} The builder uses a controlled modular-multiplication permutation on the work register, with an inverse QFT on the count register. Multi-controlled gates use clean ancillae and Toffoli--CNOT decomposition, and the detection flag is uncomputed. For $N=15$, $a=7$ the peaks are $\{0,64,128,192\}$ with probability $0.25$ each, giving period $r=4$. For $N=15$, $a=11$ the period is $r=2$.
+\end{itemize}
+
+The Shor cross-validation runs only when Qiskit and NumPy are present. Its output for $N=15$ is about 7.3 MB, and for $N=21$ about 29 MB, which is why the test harness raised \texttt{maxBuffer} to 64 MB.
+
+\section{AI Subsystem}
+The \texttt{ai/} leaf provides four services: explanation, construction, causal analysis and caching. It is deletable under the rule in Section III. Its design follows a simple rule: the simulation core is the ground-truth oracle, and language models only describe results that the core has already computed.
+
+\subsection{Model Selection and Hardware Budget}
+Training a language model from scratch was judged infeasible at course scale. The team adopted a pretrained, openly licensed instruction-tuned model and an adaptation ladder: prompting, grounding, few-shot exemplars, evaluation, and then parameter-efficient fine-tuning with LoRA or QLoRA. Each rung is useful on its own. The development machine has 16 GB of system RAM and a 4 GB VRAM laptop GPU. Table~\ref{tab:models} records the candidate models evaluated under this budget.
+
+\begin{table}[htbp]
+\caption{Candidate models under the hardware budget (GGUF Q4\_K\_M)}
+\label{tab:models}
+\centering
+\begin{tabular}{@{}llll@{}}
+\toprule
+Model & Disk & Fit & Role \\
+\midrule
+\texttt{qwen2.5:3b} & 1.9 GB & 100\% GPU, about 40 tokens/s & Default development explainer \\
+\texttt{qwen2.5-coder:7b} & 4.7 GB & CPU/GPU offload & Quality reference \\
+\texttt{qwen2.5:14b} & 9.0 GB & Exceeds budget & Teacher model on Colab \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two integration constraints were recorded. The Ollama default context of 2,048 tokens is too small for circuit JSON, so the context was raised to 4,096 by default. Browser cross-origin requests in development require the \texttt{OLLAMA\_ORIGINS} setting. The simulation core also supplies exact per-column states for grounding and for a future fine-tuning dataset, which removes the need for manual annotation.
+
+\subsection{Explanation and Grounding}
+\texttt{AIExplainer} builds a prompt from the flattened instruction list and from per-column sparse summaries. A summary keeps the top $k=16$ basis states with $P>10^{-4}$, the per-qubit marginals $\rho_{00}$ and $S_L$, and $\gamma$. Each virtual column is grounded at the state after that column. The explainer can stop at the final state or at a chosen step. The persona and rules are placed in a system message, and the user message contains the circuit context. Outputs are cached under a key that includes the model name, the prompt version, the sparse-summary parameters and the state identity.
+
+\subsection{Construction from Natural Language}
+\texttt{AIBuilder} turns a natural-language request into canonical v1 JSON and validates the result with \texttt{Serializer.fromJson}. It extracts the first balanced JSON object from the model output, even when the output contains prose or code fences. If parsing or validation fails, the builder re-prompts with the exact error, up to a configurable number of repairs (default 2). A model may return an \texttt{\{"error": ...\}} object for impossible requests, and such errors are not retried. Requests above 24 qubits are rejected before any network call.
+
+\subsection{Causal Input/Output Analysis}
+\texttt{IOAnalyzer} groups instructions by virtual column and tags which columns affect the selected input rows and output rows. Results are returned as a causal chain. A boundary selector chooses between the final state and a virtual step. The cache key covers the instruction list, rows, qubit count and step. A cache hit is accepted only when its stored state identity matches the current one.
+
+\subsection{Providers and Prompts}
+Two endpoint kinds are supported: local Ollama, which is the default, and OpenAI-compatible services that take a bearer key. The default development model is \texttt{qwen2.5:3b}. A health check and a model fallback are run first, and a JSON output mode is requested where it is available. If that mode is rejected with HTTP 400 or 422, the request is retried once without it. Streaming is supported through NDJSON, and a fetch timeout guards every call. The provider list is stored in local storage together with a cost disclaimer.
+
+\subsection{Cache and Determinism}
+\texttt{Cache} is a pure-JavaScript content-addressed store. Keys are SHA-256 digests of the canonical JSON, the schema version and the prompt version. Entries are optionally persisted with a \texttt{FileSystemStorage} adapter under \texttt{.dump/ai-cache}, which is only used when Node.js is present. Sampling uses a fixed seed and low temperature to keep repeated requests stable.
+
+\section{Browser Interface}
+\subsection{Shell and Layout}
+The interface follows a VS Code layout. A title bar holds the brand, the document name with a dirty indicator, and a command search. An activity bar on the left switches the sidebar among Gates, Library, Examples and Breakpoints views, and a status bar at the bottom shows the AI connection state. The editor column stacks document tabs, a toolbar and a floating debug bar above a scrolling canvas. A bottom panel holds Output, Code, Insights, Shots and State. Side and bottom panels can be collapsed, resized and docked. Narrow screens below 900 px turn the side panels into drawers. Layout is saved under a versioned key.
+
+\subsection{Canvas Rendering}
+The renderer emits a list of draw commands from pure functions. The commands cover gates, row lines, control lines, control dots, CNOT and Toffoli targets, SWAP crosses, CZ phase markers, breakpoint markers and a ruler with a playhead. Row labels and per-row readouts, such as $P(1)$, the Bloch vector and linear entropy, are pinned to the canvas edges as overlays. Symbol gates render as glyphs only. Zoom is a render scale rather than a CSS transform, so the canvas stays sharp.
+
+\subsection{Editing}
+Editing is direct manipulation. Dragging from the palette shows a ghost and a snap shadow, and a click arms a gate for placement. Dragging an existing gate moves it. Alt-click or control-dot drag cycles a control through none, positive and anti states. The selection model supports rubber-band selection over cells, rows and column ranges. Copy, cut, paste and duplicate use a canonical clipboard format. Row and column insertion and removal are transforms on the circuit and refuse to remove used rows. Every edit is an undoable step in a linear history.
+
+Controls on fixed-count gates, such as CNOT, CZ, Toffoli and SWAP, are locked so that the control count cannot be changed. An earlier version allowed this and produced invalid circuits.
+
+\subsection{Subcircuits and Library}
+Selections can be grouped into a named subcircuit. Saved circuits are kept in a library, and each is published to the palette as a subcircuit entry. Subcircuit boxes can be collapsed or expanded, and a conflict dialog asks what to do when a width change would overlap other boxes. Built-in subcircuits (Bell, QFT, Grover) are read-only. Saving to the library requires a name that is not a built-in and not already in use.
+
+\subsection{Inspection and Learning}
+The Details panel adapts to the selection. It shows a gate card with the matrix, an angle slider from $-2\pi$ to $2\pi$, and a control editor. A column card shows the state before and after the column. A row card shows the Bloch vector, purity and linear entropy. The State tab shows the amplitude table, which uses big-endian ket labels, and the Bloch tab shows one sphere per qubit. Shots and Measure Once sample the current state. Examples are sized from 2 to 5 qubits where applicable, and walkthroughs guide the user through superposition, entanglement, interference and phase kickback. A glossary and a shortcut sheet are available from the command palette.
+
+\subsection{Insights Panel}
+The Insights tab collects the analysis and AI features. Six analyses are available. \emph{Explain} describes each column by its state change, relative phase and entanglement effects. \emph{Explain with AI} sends the sparse summary of each column to the explainer. \emph{Influence} lists the instructions that affect the selected rows, using the I/O analyzer. \emph{Find step} searches the trace for the first step that satisfies a condition. \emph{Verify} compares the state with an analytic Bell, GHZ, QFT or basis state and reports the fidelity $\lvert\langle\psi\vert\phi\rangle\rvert^2$ against the nearest candidate. \emph{Generate} previews an AI-built circuit, which the user can apply or discard. Hovering a result highlights the related cells on the canvas. The provider state is shown in the status bar as online, offline or not installed.
+
+\subsection{Commands and Keyboard}
+Every toolbar and keyboard action is a registered command. A single keydown dispatcher routes shortcuts, which include Ctrl+Enter to simulate, F10 to step, Shift+F10 to step back, F8 to play or pause, and Ctrl+Shift+P for the command palette. Escape cancels drags. Keyboard cursor movement is supported on empty cells.
+
+\subsection{Themes and Design Tokens}
+Colors, type scale and spacing are defined once in a token stylesheet. It has separate blocks for the default dark theme and a light theme. The theme module exports the same palette as CSS custom properties, and a test verifies that both sources agree. A head script applies the saved theme before first paint, so the page does not flash the wrong palette. The canvas reads the active theme at draw time. A test checks the palette against WCAG AA contrast for each text and background pair. Accessibility work added ARIA tab roles, labelled inputs, a live status region, a focus trap in the command palette, and keyboard navigation for the canvas.
+
+\section{Testing and Verification}
+\subsection{Structure}
+Tests live under \texttt{test/}, mirroring \texttt{src/}, and run with \texttt{node --test} from the repository root. Helpers in \texttt{test/helpers/} provide a seeded Mulberry32 generator, random circuit generation and a naive $O(4^n)$ reference. A DOM shim allows the browser modules to be tested in Node. A runner, \texttt{scripts/run-tests.js}, passes explicit file lists and fails on an empty glob. Lint runs in CI on Node 22.
+
+\subsection{Failing-First Hardening}
+The suite-hardening pass of 4 December wrote tests that failed before the corresponding fix. The tests exposed real defects. The evaluator ignored anti-controls. Rows at or beyond the register size, duplicate controls, and control equal to target were accepted. NaN and infinite rotation angles were accepted by the CLI, which then exited with status 0. A corrupt deflate stream was accepted by URL decoding. Measurement accepted a zero-norm state. Each defect was fixed only after its failing test was observed.
+
+\subsection{Cross-Validation}
+The Sprint 4 suite validates each component against an independent reference that shares no implementation code. Table~\ref{tab:xval} lists the references and the tolerances.
+
+\begin{table}[htbp]
+\caption{Cross-validation references and tolerances}
+\label{tab:xval}
+\centering
+\begin{tabular}{@{}p{2.5cm}p{3.1cm}p{1.6cm}@{}}
+\toprule
+Component & Reference & Tolerance \\
+\midrule
+SHA-256 & Node.js \texttt{crypto} & byte-exact \\
+Complex, matrix & Analytic values, NumPy & $10^{-12}$ \\
+State vector, gates & Qiskit \texttt{Statevector} & $10^{-12}$ ($n\le 8$) \\
+Algorithms & Qiskit circuits & $10^{-12}$ / $10^{-9}$ \\
+Purity, Bloch & Qiskit partial trace & $10^{-9}$ \\
+Measurement & Qiskit counts & statistical \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Sprint 4 delivered the following checks.
+\begin{itemize}
+    \item Complex arithmetic: addition, subtraction, multiplication, division, conjugation, magnitude, phase and \texttt{fromPolar}, with quadrant-correct \texttt{atan2} phase and a \texttt{RangeError} on division by zero.
+    \item Matrix algebra: multiplication, Kronecker product, conjugate transpose, unitarity and Frobenius norm on random complex matrices up to $4\times 4$.
+    \item State vector: initialization to $\lvert 0\cdots 0\rangle$, probabilities and norm for random circuits with $n=1$ to $6$.
+    \item Measurement: Born-rule collapse and shot histograms, with the source state left unchanged.
+    \item Purity and Bloch: single-qubit $\gamma_q$, $S_L(q)$ and Bloch coordinates for product, Bell and GHZ states.
+    \item SHA-256 cache keys: empty input, random strings up to 2,048 characters, Unicode surrogate pairs and real circuit JSON.
+\end{itemize}
+
+The differential CLI harness spawns \texttt{cli/cli.js}, feeds canonical JSON on \texttt{stdin}, parses the \texttt{stdout} JSON, and asserts that \texttt{stderr} is empty for valid input. The Python Qiskit runner reads the same JSON and emits reference amplitudes. Row mapping is little-endian, so SimQC row $q$ corresponds to Qiskit qubit $q$. The gate-level tests include bidirectional CNOT pairs that guard against endianness errors.
+
+Qiskit and NumPy are optional. When either is absent, the dependent tests skip, so bare \texttt{node --test} passes everywhere. The Python interpreter is resolved from \texttt{SIMQC\_VENV}, then \texttt{SIMQC\_PYTHON}, then the default.
+
+\subsection{Shot and Measurement Checks}
+Measurement tests use a chi-square comparison against exact Born probabilities. Applying Hadamard to $\lvert 0\rangle$ gives $\lvert +\rangle$, and the counts from 10,000 shots must fall within $[4800,5200]$ for each outcome. Collapse on a unit-probability outcome is deterministic across 100 repetitions. The sampler does not mutate its input buffers.
+
+\subsection{Verification Results}
+Table~\ref{tab:counts} gives the test counts at selected points in the log.
+
+\begin{table}[htbp]
+\caption{Passing tests at selected points}
+\label{tab:counts}
+\centering
+\begin{tabular}{@{}lr@{}}
+\toprule
+Point & Passing \\
+\midrule
+27 October (compliance) & 132 \\
+13 November (AI leaf) & 431 \\
+21 November (cross-validation) & 700 \\
+24 November (controller split) & 1,068 \\
+3 December (final UI review) & 1,342 \\
+5 December (AI prompts) & 2,348 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Team Contributions}
+The Sprint 4 report assigns the AI feature leaf to Shihab Sharar, who delivered the \texttt{AI\_INTERFACE.md} contract and the \texttt{ai/} modules with their tests. It assigns critical-bug remediation to Md. Iftikhar Alam Hrithik, whose work covered the SHA-256 implementation, the big-endian masks in the inspector, the test runner and the package scripts. The Sprint 1 and Sprint 2 reports establish the mathematical foundation, the frozen conventions and the pairwise kernel. The Sprint 3 and Sprint 5 reports document the analysis core and the UI shell. The logs do not attribute the remaining work to individuals.
+
+\section{Known Issues and Open Items}
+The following items are recorded as open or limited in the logs. Each is stated as the last record reported it.
+\begin{enumerate}
+    \item \textbf{Real-browser acceptance:} The CDP harness skips when no Chromium or Firefox binary is present. In the sprints where no browser was available, acceptance relied on DOM-shim tests, which are supplemental only.
+    \item \textbf{URL length:} The specification target of under 150 characters is not met for a $15\times 5$ circuit (about 344 characters for a mixed circuit, 158 for a $15$-by-$H$ circuit).
+    \item \textbf{Platform-specific paths:} Some cross-validation failures in earlier logs came from Windows path handling. These were fixed in later entries, but the same path logic should be re-checked on other platforms.
+    \item \textbf{Intermediate test failures:} Some UI and AI tests failed in intermediate states and were recorded as pre-existing. The last recorded run (5 December) reported 2,348 passing tests.
+    \item \textbf{Naming:} Alias exports listed in \texttt{docs/NamingIssues.md} were resolved on 3 December, and the remaining unused aliases were removed on 5 December.
+    \item \textbf{Local-only merges:} Several branch merges on 3 December were recorded as local only and not pushed.
+\end{enumerate}
+
+\section{Next Steps and Conclusion}
+The reports propose the following next steps.
+\begin{enumerate}
+    \item Run the browser acceptance suite on a machine with a Chromium runtime and record the results.
+    \item Extend cross-validation to further gate mixtures, deeper random circuits and the Cirq or PennyLane reference, using the template in \texttt{test/cross-validation/README.md}.
+    \item Begin the later AI phases from the Sprint 4 plan, including evaluation and parameter-efficient fine-tuning (LoRA, QLoRA) under the frozen \texttt{AI\_INTERFACE.md} contract.
+    \item Explore Worker-thread parallelization of the kernel block iteration over independent amplitude pairs.
+\end{enumerate}
+
+SimQC now provides an exact, dependency-free state-vector engine with explicit conventions, a tiered step trace, and a browser editor that exposes intermediate states. Its numerical results are checked against established libraries, and its optional AI features are grounded in those results and can be removed without affecting the engine. The main open risks are the environment-dependent real-browser checks and the URL-length target, both recorded above. The real-browser harness passed on 29 November in an environment with Chromium, but it skips where no browser is installed.
+
+\begin{thebibliography}{00}
+
+\bibitem{quirk}
+C.~Gidney, ``Quirk: A drag-and-drop quantum circuit simulator that runs in your browser,'' GitHub repository, Apache-2.0 license. [Online]. Available: \url{https://github.com/strilanc/quirk}
+
+\bibitem{qiskit}
+A.~Javadi-Abhari \emph{et~al.}, ``Qiskit: An open-source framework for quantum computing,'' IBM, 2017. [Online]. Available: \url{https://qiskit.org}
+
+\bibitem{numpy}
+C.~R.~Harris \emph{et~al.}, ``Array programming with NumPy,'' \emph{Nature}, vol. 585, pp. 357--362, 2020. [Online]. Available: \url{https://numpy.org}
+
+\bibitem{deraedt}
+H.~De~Raedt and K.~Michielsen, ``Computational methods for simulating quantum computers,'' in \emph{Quantum Computing and Quantum Bits in Mesoscopic Systems}. Hoboken, NJ, USA: Wiley, 2004.
+
+\bibitem{qhipster}
+M.~Smelyanskiy, N.~P.~D.~Sawaya and A.~Aspuru-Guzik, ``qHiPSTER: The Quantum High Performance Software Toolkit,'' arXiv:1601.07195, 2016.
+
+\bibitem{openqasm}
+A.~W.~Cross \emph{et~al.}, ``OpenQASM 3 specification,'' 2021.
+
+\bibitem{press}
+W.~H.~Press \emph{et~al.}, \emph{Numerical Recipes: The Art of Scientific Computing}, 3rd ed. Cambridge, UK: Cambridge Univ. Press, 2007.
+
+\bibitem{ollama}
+Ollama, ``Run large language models locally,'' 2023.
+
+\bibitem{llamacpp}
+G.~Gerganov, ``llama.cpp: Port of Facebook's LLaMA model in C/C++,'' 2023.
+
+\bibitem{lora}
+E.~J.~Hu \emph{et~al.}, ``LoRA: Low-rank adaptation of large language models,'' arXiv:2106.09685, 2021.
+
+\bibitem{qlora}
+T.~Dettmers \emph{et~al.}, ``QLoRA: Efficient finetuning of quantized LLMs,'' arXiv:2305.14314, 2023.
+
+\end{thebibliography}
+
+\end{document}
