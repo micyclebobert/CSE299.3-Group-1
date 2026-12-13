@@ -38,11 +38,11 @@ The project operates under strict constraints. There are zero external runtime d
 \section{Development Timeline}
 Development proceeded in sprints, with frequent in-sprint hardening. Table~\ref{tab:timeline} summarizes the phases and the passing-test count at the end of each one. The five sprint reports U1--U5 were written at the close of Sprints 1 to 5 and serve as the design record for their periods. Each report states the frozen decisions in force at that time, the exit criterion, and the risks that were open.
 
-\begin{table}[htbp]
+\begin{table*}[htbp]
 \caption{Development phases and outcomes}
 \label{tab:timeline}
 \centering
-\begin{tabular}{@{}p{2.3cm}p{2.0cm}p{2.9cm}r@{}}
+\begin{tabular}{@{}llll@{}}
 \toprule
 Phase & Dates (2026) & Outcome & Tests \\
 \midrule
@@ -57,7 +57,7 @@ Reviews and refactors & 29 Nov--3 Dec & Naming, subcircuit boxes, lint gate & 1,
 UI overhaul and AI hardening & 3--5 Dec & Insights, providers, prompts, breakpoints & 2,348 \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
 \subsection{Phase 1: Foundation (27 October)}
 The repository was restructured to match the frozen conventions in \texttt{SOURCE\_OF\_TRUTH.md}, \texttt{CONVENTIONS.md} and \texttt{FOLDER\_STRUCTURE.md}. The \texttt{core/} modules moved into \texttt{gates/}, \texttt{sim/} and \texttt{circuit/}. A single entry point, \texttt{src/main.js}, became the only importer of the gate catalog and the optional leaves. Diagnostics were moved to \texttt{stderr} to keep the CLI contract. Logging began with this phase, and every later non-trivial change was recorded.
@@ -106,7 +106,7 @@ Conventions were frozen before the state-vector code was written, because endian
 \caption{Frozen simulation conventions}
 \label{tab:conv}
 \centering
-\begin{tabular}{@{}p{2.2cm}p{5.4cm}@{}}
+\begin{tabular}{@{}p{2cm}p{5.4cm}@{}}
 \toprule
 Topic & Decision \\
 \midrule
@@ -125,11 +125,11 @@ The literature confirms that conventions diverge across tools. Qiskit is little-
 \subsection{Gates, Parameters and the Registry}
 The static gates I, X, Y, Z, H, S and T are defined from the \texttt{Matrix} class and flattened at module load. The parameterized gates $R_x$, $R_y$, $R_z$ and $\mathrm{CU}_1$ are generated from $\theta$. Controlled and anti-controlled variants share the same kernel. Table~\ref{tab:gates} lists the catalog as registered in the engine.
 
-\begin{table}[htbp]
+\begin{table*}[htbp]
 \caption{Gate catalog}
 \label{tab:gates}
 \centering
-\begin{tabular}{@{}llp{3.2cm}@{}}
+\begin{tabular}{@{}lll@{}}
 \toprule
 Gate & Rows & Parameter and notes \\
 \midrule
@@ -141,7 +141,7 @@ SWAP & 2 & Two targets; no control allowed \\
 Toffoli & 3 & Two controls and one target; control count is locked \\
 \bottomrule
 \end{tabular}
-\end{table} The \texttt{GateRegistry} is a frozen map from string identifiers to tuples or generators. A debug assertion checks unitarity to within $10^{-12}$ at registration. The registry is sealed after construction, which breaks the circuit-to-gates import cycle.
+\end{table*} The \texttt{GateRegistry} is a frozen map from string identifiers to tuples or generators. A debug assertion checks unitarity to within $10^{-12}$ at registration. The registry is sealed after construction, which breaks the circuit-to-gates import cycle.
 
 \subsection{Circuit Model}
 A \texttt{GateColumn} holds one time slice, with asserted disjointness across target, control and spanned rows. A \texttt{Circuit} is an immutable list of columns, and every edit returns a new circuit. Subcircuits are stored in a frozen table and may nest. Cycles and missing references are rejected. Each gate may have \texttt{rowSpan} and an \texttt{expanded} flag for boxes.
@@ -188,7 +188,7 @@ The \texttt{ai/} leaf provides four services: explanation, construction, causal 
 \subsection{Model Selection and Hardware Budget}
 Training a language model from scratch was judged infeasible at course scale. The team adopted a pretrained, openly licensed instruction-tuned model and an adaptation ladder: prompting, grounding, few-shot exemplars, evaluation, and then parameter-efficient fine-tuning with LoRA or QLoRA. Each rung is useful on its own. The development machine has 16 GB of system RAM and a 4 GB VRAM laptop GPU. Table~\ref{tab:models} records the candidate models evaluated under this budget.
 
-\begin{table}[htbp]
+\begin{table*}[htbp]
 \caption{Candidate models under the hardware budget (GGUF Q4\_K\_M)}
 \label{tab:models}
 \centering
@@ -201,7 +201,7 @@ Model & Disk & Fit & Role \\
 \texttt{qwen2.5:14b} & 9.0 GB & Exceeds budget & Teacher model on Colab \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
 Two integration constraints were recorded. The Ollama default context of 2,048 tokens is too small for circuit JSON, so the context was raised to 4,096 by default. Browser cross-origin requests in development require the \texttt{OLLAMA\_ORIGINS} setting. The simulation core also supplies exact per-column states for grounding and for a future fine-tuning dataset, which removes the need for manual annotation.
 
@@ -261,7 +261,7 @@ The Sprint 4 suite validates each component against an independent reference tha
 \caption{Cross-validation references and tolerances}
 \label{tab:xval}
 \centering
-\begin{tabular}{@{}p{2.5cm}p{3.1cm}p{1.6cm}@{}}
+\begin{tabular}{@{}p{2.5cm}p{3.1cm}r@{}}
 \toprule
 Component & Reference & Tolerance \\
 \midrule
